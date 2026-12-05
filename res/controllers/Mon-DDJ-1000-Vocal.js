@@ -622,6 +622,7 @@
     P.setBeatFx = function(on) {
         if (!on) { pitchNeutre(); }
         setBeatFxDeBase.call(P, on);
+        if (on) { P.dernierOn = Date.now(); }
         mobius(on);
         if (P.rbConnecte) {
             // comme VirtualDJ : le voyant ON/OFF du DDJ suit l'etat (note 0x4D), et le DDJ
@@ -642,6 +643,13 @@
     // En mode rekordbox, le DDJ annonce l'etat de BEAT FX ON (note 0x46).
     P.fxOnStateRb = function(_channel, _control, value, status) {
         var on = (status & 0xF0) === 0x90 && value > 0;
+        // Protection : le DDJ repond 46 00 un peu apres chaque 4D 00 (ex. changement
+        // d'effet). Si cette reponse tardive arrive juste apres un ON, elle eteignait l'effet.
+        if (!on && P.beatFx.on && Date.now() - (P.dernierOn || 0) < 300) {
+            journal("ON/OFF : OFF tardif du DDJ ignore (" + (Date.now() - P.dernierOn) + " ms apres ON)");
+            midi.sendShortMsg(0x94, 0x4D, 0x7F);
+            return;
+        }
         if (on !== P.beatFx.on) {
             P.setBeatFx(on);
         }

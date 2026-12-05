@@ -1,0 +1,540 @@
+"""Ecrans des jogs du DDJ-1000 pour Mixxx, version Windows.
+
+Adapte de ddj1000-linux-mixxx (RudolfsUiska, GPL-2.0-or-later), protocole decode
+a partir de captures USB de rekordbox. Differences sous Windows :
+  * la connexion "rekordbox" (SysEx + keepalive) est faite par le mapping Mixxx,
+    car Windows ne laisse qu'un seul programme ouvrir le port MIDI du DDJ ;
+  * le pilote Pioneer fait deja l'annonce "audio driver" ;
+  * l'etat des decks arrive par le port loopMIDI "DDJ-1000 Screens" ;
+  * l'ecran est pilote en HID avec hidapi.
+"""
+import hashlib
+import io
+import logging
+import sys
+import os
+import queue
+import sqlite3
+import subprocess
+import threading
+import time
+
+import hid
+import numpy as np
+import rtmidi
+from PIL import Image, ImageDraw
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+log = logging.getLogger("ecrans")
+MIXXX_DB = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Mixxx", "mixxxdb.sqlite")
+PORT = "DDJ-1000 Screens"
+CACHE = os.path.join(ICI, "cache_waveforms")
+VID, PID, USAGE_PAGE = 0x2B73, 0x0020, 0xFFA0
+MAGIC = [0x7D, 0x44, 0x31]
+MAGIC_CUES = [0x7D, 0x44, 0x32]
+MAX_JPEG = 32 * 58 - 2
+TICK, IDLE_EVERY = 0.01, 10
+MAX_EXTRAPOLATION, SNAP_MS, CORRECTION_GAIN, MAX_CORRECTION = 0.25, 100.0, 1 / 800.0, 0.05
+CUE_SLOTS = bytes.fromhex("0a00") + bytes.fromhex("9e2f270100") * 10
+KEY_CODES = [0x00, 0x01, 0x03, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x11, 0x13, 0x15, 0x17,
+             0x08, 0x0A, 0x0C, 0x0E, 0x10, 0x12, 0x14, 0x16, 0x18, 0x02, 0x04, 0x06]
+
+
+def trouver_ffmpeg():
+    racine = os.path.join(ICI, "..", "outils", "ffmpeg")
+    for dossier, _, fichiers in os.walk(racine):
+        if "ffmpeg.exe" in fichiers:
+            return os.path.join(dossier, "ffmpeg.exe")
+    return "ffmpeg"
+
+
+FFMPEG = trouver_ffmpeg()
+
+
+def time_field(ms):
+    ms = max(0, int(ms))
+    return bytes([min(ms // 60000, 255), (ms // 1000) % 60]) + (ms % 1000).to_bytes(2, "little")
+
+
+def chunked(deck, cmd, payload):
+    total = max(1, -(-len(payload) // 58))
+    payload += bytes(total * 58 - len(payload))
+    return [bytes([deck << 4, cmd]) + (i + 1).to_bytes(2, "little") + total.to_bytes(2, "little")
+            + payload[i * 58:(i + 1) * 58] for i in range(total)]
+
+
+# ---- waveform ---------------------------------------------------------------
+COLONNES, HAUTEUR, RATE = 600, 40, 11025
+POIDS = np.array([1.0, 1.7, 3.2])
+
+
+def rgb565(r, g, b):
+    r, g, b = (int(max(0, min(1, c)) * m + 0.5) for c, m in ((r, 31), (g, 63), (b, 31)))
+    return ((r << 11) | (g << 5) | b).to_bytes(2, "little")
+
+
+def construire_waveform(path):
+    raw = subprocess.run([FFMPEG, "-v", "error", "-nostdin", "-i", path, "-ac", "1", "-ar", str(RATE),
+                          "-f", "s16le", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                         check=True, timeout=120,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+    s = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    bords = np.linspace(0, len(s), COLONNES + 1).astype(int)
+    pics, rms, bandes = np.zeros(COLONNES), np.zeros(COLONNES), np.zeros((COLONNES, 3))
+    for i in range(COLONNES):
+        c = s[bords[i]:bords[i + 1]]
+        if len(c) < 16:
+            continue
+        pics[i] = np.max(np.abs(c))
+        rms[i] = np.sqrt(np.mean(c * c))
+        spec = np.abs(np.fft.rfft(c * np.hanning(len(c))))
+        f = np.fft.rfftfreq(len(c), 1 / RATE)
+        bandes[i] = [np.sqrt(np.sum(spec[(f >= lo) & (f < hi)] ** 2))
+                     for lo, hi in ((20, 250), (250, 2500), (2500, RATE / 2))]
+    echelle = max(np.max(pics), 1e-6)
+    out = bytearray([0x80])
+    for i in range(COLONNES):
+        mix = bandes[i] * POIDS
+        top = np.max(mix)
+        r, g, b = (mix / top) if top > 0 else (0, 0, 0)
+        ext = int(round(pics[i] / echelle * HAUTEUR))
+        intr = min(ext, int(round(rms[i] / echelle * HAUTEUR * 1.6)))
+        out += rgb565(r * 0.6, g * 0.6, b * 0.6) + rgb565(r, g, b) + bytes([ext, intr, 0])
+    return bytes(out)
+
+
+def avec_hot_cues(data, cues, duree):
+    """Dessine chaque hot cue comme une barre pleine hauteur, de la couleur du pad."""
+    if not data or not cues or duree <= 0:
+        return data
+    out = bytearray(data)
+    for _num, ms, rgb in cues:
+        col = int(ms / duree * COLONNES)
+        r, g, b = ((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255
+        if rgb <= 0:
+            r, g, b = 1.0, 0.3, 0.3
+        for c in range(col - 2, col + 4):
+            if 0 <= c < COLONNES:
+                i = 1 + c * 7
+                out[i:i + 7] = rgb565(r, g, b) + rgb565(r, g, b) + bytes([HAUTEUR, HAUTEUR, 0])
+    return bytes(out)
+
+
+def waveform_cache(path):
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    cle = hashlib.sha1(("%s|%d|%d|v1" % (path, st.st_size, int(st.st_mtime))).encode()).hexdigest()
+    fichier = os.path.join(CACHE, cle + ".bin")
+    if os.path.isfile(fichier):
+        return open(fichier, "rb").read()
+    data = construire_waveform(path)
+    os.makedirs(CACHE, exist_ok=True)
+    with open(fichier + ".tmp", "wb") as f:
+        f.write(data)
+    os.replace(fichier + ".tmp", fichier)
+    return data
+
+
+# ---- decks ------------------------------------------------------------------
+class Deck:
+    def __init__(self, n):
+        self.number, self.loaded, self.playing, self.leader = n, False, False, False
+        self.position = self.duration = 0
+        self.bpm = self.file_bpm = self.pitch = 0.0
+        self.key = self.shift = self.phase = 0
+        self.cue = -1
+        self.hotcues = ()
+        self.cues_changes = False
+        self.clock, self.clock_running, self.last_shown, self.track = None, False, None, None
+        self.grille_envoyee = False
+        # scratch : on suit directement les positions de Mixxx (avec leur vitesse mesuree)
+        self.obs = None          # (instant, position, vitesse en ms par seconde)
+        self.scratch_jusqua = 0.0
+
+    def speed(self):
+        return 1 + self.pitch / 100
+
+    def observe(self, now):
+        """Nouvelle position recue de Mixxx (toutes les ~20 ms)."""
+        pos = float(self.position)
+        # vitesse REELLE mesuree sur ~60 ms (tempo, sync, scratch, frein... tout compris)
+        hist = getattr(self, "hist", [])
+        if hist and abs(pos - hist[-1][1]) > 400:
+            hist = []                       # saut (hot cue, chargement...) : on repart de zero
+            self.vit = 0.0
+        self.hist = [h for h in hist if now - h[0] < 0.3] + [(now, pos)]
+        vieux = [h for h in self.hist if now - h[0] >= 0.05]
+        if vieux:
+            t0, p0 = vieux[-1]
+            mesure = (pos - p0) / (now - t0)
+            ancien = getattr(self, "vit", 0.0)
+            # lissage, sauf changement franc (scratch, frein, depart) ou la mesure passe tout de suite
+            self.vit = mesure if abs(mesure - ancien) > 300 else ancien + 0.35 * (mesure - ancien)
+        elif not hasattr(self, "vit"):
+            self.vit = 0.0
+        # ce que l'aiguille montrait a l'instant : l'ecart est resorbe en douceur (100 ms)
+        if getattr(self, "t_obs", None) is not None and self.loaded:
+            ecart = self.current_position(now) - pos
+            self.off = ecart if 3 < abs(ecart) < 150 else (0.0 if abs(ecart) >= 150 else ecart)
+        else:
+            self.off = 0.0
+        self.t_obs, self.pos_obs, self.off_t = now, pos, now
+        # mesure de regularite des messages (journal toutes les 10 s)
+        if self.playing:
+            if getattr(self, "dernier_msg", None) is not None:
+                self.stat = getattr(self, "stat", [0, 0.0, 0.0])
+                e = now - self.dernier_msg
+                self.stat[0] += 1; self.stat[1] += e; self.stat[2] = max(self.stat[2], e)
+                if not hasattr(self, "stat_debut"):
+                    self.stat_debut = now
+                elif now - self.stat_debut > 10:
+                    st = self.stat
+                    log.info("deck %d : %d messages en 10 s, moyenne %.1f ms, pire %.0f ms",
+                             self.number, st[0], 1000 * st[1] / max(1, st[0]), 1000 * st[2])
+                    self.stat, self.stat_debut = [0, 0.0, 0.0], now
+        self.dernier_msg = now
+
+    def current_position(self, now):
+        if getattr(self, "t_obs", None) is None:
+            return max(0, min(self.position, self.duration))
+        dt = min(max(now - self.t_obs, 0.0), 0.06)
+        base = self.pos_obs + self.vit * dt
+        reste = max(0.0, 1.0 - (now - self.off_t) / 0.15)
+        return max(0, min(base + self.off * reste, self.duration))
+
+    def status(self, now):
+        f = bytearray(64)
+        f[0], f[1], f[4] = self.number << 4, 0x21, 0x21
+        pos = self.current_position(now)
+        at_cue = self.cue >= 0 and abs(pos - self.cue) < 50
+        f[2] = 0x18 if self.playing or not self.loaded or at_cue else 0x1A
+        f[3] = 0x0A if self.leader else 0x08
+        f[5] = 0x81 if self.leader else 0x01
+        f[27], f[61], f[60] = 0x80, 0x0D, 0x80
+        if not self.loaded:
+            f[9] = 0x10
+            return bytes(f)
+        f[9], f[58] = 0xB4, 0x01
+        f[11:15] = time_field(pos)
+        f[15:19] = time_field(self.duration)
+        bpm = round(self.bpm * 10)
+        f[21], f[22] = min(bpm // 10, 255), (bpm % 10) << 4
+        f[38], f[39] = f[21], f[22]
+        f[23:25] = max(-32768, min(32767, round(self.pitch * 100))).to_bytes(2, "little", signed=True)
+        if self.cue >= 0:
+            f[29:33] = time_field(self.cue)
+            f[53:57] = time_field(self.cue)
+        if 0 < self.key < len(KEY_CODES):
+            f[60] = 0x80 | KEY_CODES[self.key]
+            f[61] = 0x0D + max(-12, min(12, self.shift))
+        return bytes(f)
+
+
+# ---- service ------------------------------------------------------------------
+class Ecrans:
+    def __init__(self):
+        self.decks = {n: Deck(n) for n in (1, 2, 3, 4)}
+        self.lock = threading.Lock()
+        self.dev = None
+        self.last_state = 0
+        self.covers = {}
+        self.waves = {}
+        self.ondes = {}          # derniere waveform envoyee par deck (sans les hot cues)
+        self.jobs = queue.Queue()
+        self.labels = {}
+        threading.Thread(target=self.worker, daemon=True).start()
+
+    # HID
+    def connecter(self):
+        for d in hid.enumerate(VID, PID):
+            if d.get("usage_page") == USAGE_PAGE or d.get("interface_number") == 3:
+                dev = hid.device()
+                dev.open_path(d["path"])
+                self.dev = dev
+                log.info("ecrans du DDJ-1000 trouves (HID)")
+                for deck in self.decks.values():
+                    deck.track = "force"
+                return True
+        return False
+
+    def ecrire(self, rapports):
+        for r in rapports:
+            if self.dev.write(b"\x00" + r) < 0:
+                raise OSError("ecriture HID refusee")
+
+    # Mixxx
+    def sur_cues(self, msg):
+        v = msg[4:-1]
+        deck = self.decks.get(v[0] + 1)
+        if deck is None or len(v) < 1 + 8 * 9:
+            return
+        cues = []
+        for i in range(8):
+            e = v[1 + i * 9:1 + (i + 1) * 9]
+            ms = (e[1] << 21) | (e[2] << 14) | (e[3] << 7) | e[4]
+            rgb = (e[5] << 21) | (e[6] << 14) | (e[7] << 7) | e[8]
+            if e[0]:
+                cues.append((i + 1, ms, rgb))
+        cues = tuple(cues)
+        with self.lock:
+            if cues != deck.hotcues:
+                deck.hotcues = cues
+                deck.cues_changes = True
+                log.info("deck %d : %d hot cue(s) %s", deck.number, len(cues), [(n, ms) for n, ms, _ in cues])
+
+    def sur_mixxx(self, event, _data=None):
+        msg = event[0]
+        if len(msg) > 5 and msg[0] == 0xF0 and list(msg[1:4]) == MAGIC_CUES:
+            self.sur_cues(msg)
+            return
+        if len(msg) < 33 or msg[0] != 0xF0 or list(msg[1:4]) != MAGIC:
+            return
+        v = msg[4:-1]
+
+        def num(i, n):
+            x = 0
+            for b in v[i:i + n]:
+                x = (x << 7) | b
+            return x
+
+        deck = self.decks.get(v[0] + 1)
+        if deck is None:
+            return
+        with self.lock:
+            deck.loaded, deck.playing, deck.leader = bool(v[1] & 1), bool(v[1] & 2), bool(v[1] & 4)
+            deck.position, deck.duration = num(2, 4), num(6, 4)
+            deck.bpm, deck.file_bpm = num(10, 3) / 100, num(13, 3) / 100
+            deck.pitch = (num(16, 3) - 100000) / 100
+            deck.key, deck.shift = v[19], v[20] - 64
+            cue = num(21, 4)
+            deck.cue = -1 if cue == 0x0FFFFFFF else cue
+            deck.phase = num(25, 3)
+            deck.observe(time.monotonic())
+        if time.time() - self.last_state > 2:
+            log.info("etat des decks recu de Mixxx")
+        self.last_state = time.time()
+
+    def chercher_piste(self, deck):
+        try:
+            db = sqlite3.connect("file:%s?mode=ro" % MIXXX_DB.replace("\\", "/"), uri=True, timeout=2)
+            rows = db.execute(
+                "SELECT t.location, l.bpm, l.coverart_location, abs(l.duration * 1000 - ?) FROM library l "
+                "JOIN track_locations t ON l.location = t.id "
+                "WHERE l.mixxx_deleted = 0 AND abs(l.duration * 1000 - ?) < 30",
+                (deck.duration, deck.duration)).fetchall()
+            db.close()
+        except sqlite3.Error as e:
+            log.warning("bibliotheque Mixxx illisible : %s", e)
+            return None
+        if not rows:
+            return None
+        def ecart_bpm(bpm):
+            if not bpm or deck.file_bpm <= 0:
+                return 50
+            return min(abs(bpm * k - deck.file_bpm) for k in (0.5, 1, 2))
+        # d'abord la duree la plus proche, puis le BPM (en tolerant double / moitie)
+        rows.sort(key=lambda r: (round(r[3]), ecart_bpm(r[1])))
+        return rows[0][:3]
+
+    @staticmethod
+    def jpeg80(image):
+        image = image.convert("RGB")
+        w, h = image.size
+        c = min(w, h)
+        image = image.crop(((w - c) // 2, (h - c) // 2, (w + c) // 2, (h + c) // 2)).resize((80, 80), Image.LANCZOS)
+        for q in range(85, 15, -5):
+            buf = io.BytesIO()
+            image.save(buf, "JPEG", quality=q, subsampling=2, progressive=False)
+            if len(buf.getvalue()) <= MAX_JPEG:
+                return buf.getvalue()
+        return None
+
+    def pochette(self, piste):
+        if piste is None:
+            return None
+        path, _, cover_loc = piste
+        if path in self.covers:
+            return self.covers[path]
+        image = None
+        try:
+            import mutagen
+            f = mutagen.File(path)
+            data = None
+            if f is not None and f.tags is not None:
+                if hasattr(f.tags, "getall"):
+                    pics = f.tags.getall("APIC")
+                    data = pics[0].data if pics else None
+                elif "covr" in f.tags:
+                    data = bytes(f.tags["covr"][0])
+            if data is None and hasattr(f, "pictures") and f.pictures:
+                data = f.pictures[0].data
+            if data:
+                image = Image.open(io.BytesIO(data))
+        except Exception as e:
+            log.debug("pas de pochette dans %s : %s", path, e)
+        if image is None:
+            dossier = os.path.dirname(path)
+            for nom in ([cover_loc] if cover_loc else []) + ["cover.jpg", "folder.jpg", "front.jpg", "cover.png"]:
+                p = os.path.join(dossier, nom)
+                if nom and os.path.isfile(p):
+                    try:
+                        image = Image.open(p)
+                        break
+                    except Exception:
+                        pass
+        jpeg = self.jpeg80(image) if image is not None else None
+        self.covers[path] = jpeg
+        return jpeg
+
+    def etiquette(self, numero):
+        cote = "A" if numero in (1, 3) else "B"
+        if cote not in self.labels:
+            img = Image.new("RGB", (80, 80), (20, 20, 28))
+            d = ImageDraw.Draw(img)
+            d.ellipse((8, 8, 72, 72), outline=(0, 170, 255), width=3)
+            d.text((34, 20), cote, fill=(255, 255, 255))
+            self.labels[cote] = self.jpeg80(img)
+        return self.labels[cote]
+
+    def grille(self, deck):
+        if deck.file_bpm <= 0:
+            return (0).to_bytes(2, "little")
+        beat = 60000 / deck.file_bpm
+        t, n, out = deck.phase, 0, bytearray()
+        while t < deck.duration and n < 4000:
+            out += bytes([n % 4 + 1]) + int(t).to_bytes(3, "little")
+            t += beat
+            n += 1
+        return n.to_bytes(2, "little") + bytes(out)
+
+    def worker(self):
+        while True:
+            numero, cle, path = self.jobs.get()
+            try:
+                data = waveform_cache(path)
+            except Exception as e:
+                log.warning("waveform de %s impossible : %s", path, e)
+                continue
+            if data:
+                with self.lock:
+                    self.waves[numero] = (cle, data)
+
+    def envoyer_piste(self, deck):
+        n = deck.number
+        with self.lock:
+            self.ondes.pop(n, None)
+        if not deck.loaded:
+            self.ecrire(chunked(n, 0x30, bytes(116)))
+            self.ecrire(chunked(n, 0x2F, bytes(58)))
+            self.ecrire(chunked(n, 0x2B, bytes(58)))
+            return
+        longueur = time_field(deck.duration)
+        piste = self.chercher_piste(deck)
+        jpeg = self.pochette(piste) or self.etiquette(n)
+        self.ecrire(chunked(n, 0x30, longueur + bytes(112)))
+        self.ecrire(chunked(n, 0x2D, longueur + CUE_SLOTS))
+        self.ecrire(chunked(n, 0x2F, self.grille(deck)))
+        self.ecrire(chunked(n, 0x2C, bytes(73 * 58)))
+        if piste:
+            self.jobs.put((n, deck.track, piste[0]))
+        self.ecrire(chunked(n, 0x2B, len(jpeg).to_bytes(2, "little") + jpeg))
+        log.info("deck %d : %s", n, piste[0] if piste else "piste introuvable dans la bibliotheque")
+
+    def ouvrir_port(self):
+        entree = rtmidi.MidiIn()
+        entree.ignore_types(sysex=False, timing=True, active_sense=True)
+        for i, nom in enumerate(entree.get_ports()):
+            if PORT.lower() in nom.lower():
+                entree.open_port(i)
+                entree.set_callback(self.sur_mixxx)
+                log.info("port loopMIDI ouvert : %s", nom)
+                return entree
+        return None
+
+    def run(self):
+        entree = None
+        while entree is None:
+            entree = self.ouvrir_port()
+            if entree is None:
+                log.warning("port loopMIDI '%s' introuvable ; cree-le dans loopMIDI", PORT)
+                time.sleep(5)
+        tick, prochain = 0, time.monotonic()
+        debut = reouvert = time.time()
+        while True:
+            # Protection : si Mixxx n'envoie plus rien depuis 8 s (port loopMIDI coince au
+            # demarrage), on referme et rouvre le port ; les ecrans sont alors renvoyes.
+            maintenant = time.time()
+            if maintenant - max(self.last_state, debut) > 8 and maintenant - reouvert > 8:
+                reouvert = maintenant
+                log.warning("aucun etat de Mixxx depuis 8 s : reouverture du port loopMIDI")
+                try:
+                    if entree is not None:
+                        entree.close_port()
+                except Exception:
+                    pass
+                nouveau = self.ouvrir_port()
+                if nouveau is not None:
+                    entree = nouveau
+            if self.dev is None:
+                if not self.connecter():
+                    time.sleep(2)
+                    continue
+            try:
+                if time.time() - self.last_state > 2:
+                    with self.lock:
+                        for d in self.decks.values():
+                            d.loaded = False
+                tick += 1
+                with self.lock:
+                    decks = list(self.decks.values())
+                    mono = time.monotonic()
+                    frames = [d.status(mono) for d in decks
+                              if d.playing or abs(getattr(d, "vit", 0.0)) > 1 or tick % IDLE_EVERY == 0]
+                    # une piste = sa duree ; l'analyse du BPM ne doit pas la faire "changer"
+                    changes = [d for d in decks if d.track != (d.duration if d.loaded else None)
+                               or (d.loaded and d.file_bpm > 0 and not d.grille_envoyee)]
+                    for d in changes:
+                        d.grille_envoyee = d.loaded and d.file_bpm > 0
+                        d.track = d.duration if d.loaded else None
+                for d in changes:
+                    self.envoyer_piste(d)
+                with self.lock:
+                    prets = [(n, data) for n, (cle, data) in self.waves.items() if self.decks[n].track == cle]
+                    self.waves.clear()
+                    for n, data in prets:
+                        self.ondes[n] = data
+                        self.decks[n].cues_changes = True
+                    a_redessiner = []
+                    for d in decks:
+                        if d.cues_changes and self.ondes.get(d.number) and d.loaded:
+                            d.cues_changes = False
+                            a_redessiner.append((d.number, avec_hot_cues(self.ondes[d.number], d.hotcues, d.duration)))
+                for n, data in a_redessiner:
+                    self.ecrire(chunked(n, 0x2C, data))
+                    log.info("deck %d : waveform envoyee avec %d hot cue(s)", n, len(self.decks[n].hotcues))
+                for f in frames:
+                    self.ecrire([f])
+                prochain += TICK
+                attente = prochain - time.monotonic()
+                if attente > 0:
+                    time.sleep(attente)
+                else:
+                    prochain = time.monotonic()
+            except (OSError, ValueError, IOError) as e:
+                log.warning("connexion HID perdue : %s", e)
+                try:
+                    self.dev.close()
+                except Exception:
+                    pass
+                self.dev = None
+                time.sleep(2)
+                prochain = time.monotonic()
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
+                        handlers=([logging.StreamHandler()] if sys.stderr else []) +
+                                 [logging.FileHandler(os.path.join(ICI, "ecrans.log"), mode="w", encoding="utf-8")])
+    Ecrans().run()

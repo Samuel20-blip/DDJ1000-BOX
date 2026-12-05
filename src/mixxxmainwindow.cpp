@@ -1,5 +1,7 @@
 #include "mixxxmainwindow.h"
 
+#include <QThread>
+
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QDebug>
@@ -374,6 +376,16 @@ void MixxxMainWindow::initialize() {
     do {
         retryClicked = false;
         SoundDeviceStatus result = m_pCoreServices->getSoundManager()->setupDevices();
+        // MonDJ : un pilote ASIO encore occupe (DDJ qui vient de s'allumer, autre logiciel
+        // qui le relache) refuse parfois de demarrer. On recharge le pilote et on reessaie
+        // tout seul, en laissant de plus en plus de temps, avant d'afficher la fenetre d'erreur.
+        for (int essai = 1; essai <= 4 && result != SoundDeviceStatus::Ok; ++essai) {
+            qWarning() << "MonDJ : le son n'a pas demarre, nouvel essai automatique" << essai
+                       << "sur 4";
+            QThread::msleep(static_cast<unsigned long>(1000 * essai));
+            m_pCoreServices->getSoundManager()->clearAndQueryDevices();
+            result = m_pCoreServices->getSoundManager()->setupDevices();
+        }
         if (result == SoundDeviceStatus::ErrorDeviceCount ||
                 result == SoundDeviceStatus::ErrorExcessiveOutputChannel) {
             if (soundDeviceBusyDlg(&retryClicked) != QDialog::Accepted) {
