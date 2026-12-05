@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MixxxMIDIPreset schemaVersion="1" mixxxVersion="2.5">
+    <info>
+        <name>Pioneer DDJ-1000 Screens (ecrans des jogs)</name>
+        <author>Mon logiciel DJ (d'apres RudolfsUiska)</author>
+        <description>A activer sur le port loopMIDI "DDJ-1000 Screens" : envoie l'etat des decks au service des ecrans des jogs.</description>
+    </info>
+    <controller id="DDJ-1000 Screens">
+        <scriptfiles>
+            <file functionprefix="PioneerDDJ1000Screens" filename="Pioneer-DDJ-1000-Screens-script.js"/>
+        </scriptfiles>
+        <controls/>
+        <outputs/>
+    </controller>
+</MixxxMIDIPreset>

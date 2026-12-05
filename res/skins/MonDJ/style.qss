@@ -1,0 +1,115 @@
+/* MonDJ - theme sombre facon Virtual DJ / rekordbox */
+#Mixxx, WWidget, QWidget { font-family: "Segoe UI", Arial; color: #dddddd; }
+#Mixxx { background-color: #161616; }
+#Waveforms { background-color: #0d0d0d; border-bottom: 1px solid #2a2a2a; }
+#Deck1, #Deck2 { background-color: #1e1e1e; border: 1px solid #2c2c2c; border-radius: 0px; margin: 3px; padding: 4px; }
+#Mixer { background-color: #1a1a1a; border: 1px solid #2c2c2c; border-radius: 0px; margin: 3px; padding: 4px; }
+#LibArea { background-color: #141414; }
+#DeckLetter { background-color: #00a3e0; color: #000; font-size: 18px; font-weight: bold; qproperty-alignment: AlignCenter; }
+#Title { font-size: 17px; font-weight: bold; color: #ffffff; padding-left: 6px; }
+#Artist { font-size: 13px; color: #bbbbbb; padding-left: 6px; }
+#Time { font-size: 12px; color: #00a3e0; padding-left: 6px; }
+#Bpm { font-size: 26px; font-weight: bold; color: #ffffff; qproperty-alignment: AlignRight; }
+#Key { font-size: 15px; font-weight: bold; color: #00a3e0; qproperty-alignment: AlignRight; }
+#KnobLbl { font-size: 9px; color: #999999; qproperty-alignment: AlignCenter; }
+#FxTitle { font-size: 10px; font-weight: bold; color: #00a3e0; padding-top: 6px; qproperty-alignment: AlignCenter; }
+#FxName { font-size: 14px; font-weight: bold; color: #ffffff; background-color: #0b0b0b; border: 1px solid #00a3e0;
+          border-radius: 0px; padding: 3px; qproperty-alignment: AlignCenter; }
+#FxValue { font-size: 12px; font-weight: bold; color: #ffd000; background-color: #0b0b0b; border-radius: 0px; padding: 2px;
+           qproperty-alignment: AlignCenter; }
+#FxOn { font-weight: bold; color: #000; background-color: #ff3030; border-radius: 0px; qproperty-alignment: AlignCenter; }
+#FxOff { font-weight: bold; color: #888; background-color: #2a2a2a; border-radius: 0px; qproperty-alignment: AlignCenter; }
+
+WPushButton { background-color: #2b2b2b; border: 1px solid #3c3c3c; border-radius: 0px; font-size: 11px; font-weight: bold; color: #dddddd; margin: 1px; }
+WPushButton:hover { border-color: #00a3e0; }
+WPushButton[displayValue="1"] { background-color: #00a3e0; color: #000000; }
+#Tab { font-size: 9px; background-color: #222; }
+#Cue { color: #ff9000; }
+#Play[displayValue="1"] { background-color: #2fbf4f; color: #000; }
+#Sync[displayValue="1"] { background-color: #00a3e0; color: #000; }
+#Loop[displayValue="1"] { background-color: #2fbf4f; color: #000; }
+
+/* Pads : memes couleurs que sur le DDJ */
+#PadGrid { background-color: #121212; border-radius: 0px; padding: 2px; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey { border-radius: 0px; font-weight: bold; color: #000; margin: 2px; qproperty-alignment: AlignCenter; }
+WLabel#Pad1 { background-color: #e53935; } WLabel#Pad2 { background-color: #fb8c00; }
+WLabel#Pad3 { background-color: #fdd835; } WLabel#Pad4 { background-color: #43a047; }
+WLabel#Pad5 { background-color: #00bcd4; } WLabel#Pad6 { background-color: #1e88e5; }
+WLabel#Pad7 { background-color: #8e24aa; } WLabel#Pad8 { background-color: #ec407a; }
+#PadKey { background-color: #6a3fd8; color: #fff; }
+WHotcueButton { font-size: 14px; font-weight: bold; border-radius: 0px; margin: 2px; }
+#Jump1 { background-color: #00bcd4; color: #000; } #Jump2 { background-color: #43a047; color: #000; }
+#Jump4 { background-color: #1e88e5; color: #000; } #Jump8 { background-color: #8e24aa; color: #fff; }
+#Jump16 { background-color: #e53935; color: #fff; } #Jump32 { background-color: #fdd835; color: #000; }
+#Jump64 { background-color: #fb8c00; color: #000; } #Jump128 { background-color: #ec407a; color: #000; }
+#Stem1 { background-color: #43a047; color: #000; } #Stem2 { background-color: #fb8c00; color: #000; }
+#Stem3 { background-color: #ec407a; color: #000; } #Stem4 { background-color: #00bcd4; color: #000; }
+#Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
+
+/* Bibliotheque */
+WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-color: #141414; alternate-background-color: #1a1a1a;
+  color: #dddddd; selection-background-color: #00a3e0; selection-color: #000; border: none; font-size: 13px; }
+QHeaderView::section { background-color: #222; color: #aaa; border: none; border-right: 1px solid #333; padding: 3px; }
+WSearchLineEdit { background-color: #0d0d0d; border: 1px solid #333; border-radius: 0px; color: #fff; padding: 3px; }
+QScrollBar:vertical { background: #141414; width: 16px; margin: 0px; }
+QScrollBar::handle:vertical { background: #5a5a5a; min-height: 60px; border-radius: 0px; margin: 1px 2px; }
+QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: #00a3e0; }
+QScrollBar:horizontal { background: #141414; height: 14px; margin: 0px; }
+QScrollBar::handle:horizontal { background: #5a5a5a; min-width: 60px; border-radius: 0px; margin: 2px 1px; }
+QScrollBar::handle:horizontal:hover, QScrollBar::handle:horizontal:pressed { background: #00a3e0; }
+
+/* ---- v2 : mixeur 2 canaux, colonne vu-metre, colonne BEAT FX ---- */
+#Mixer { background-color: #171717; }
+#Channel { background-color: #1c1c1c; border: 1px solid #262626; border-radius: 0px; margin: 1px; padding: 2px; }
+#ChNum { font-size: 12px; font-weight: bold; color: #00a3e0; qproperty-alignment: AlignCenter; }
+#KnobLbl { font-size: 8px; font-weight: bold; color: #8c8c8c; qproperty-alignment: AlignCenter; }
+#Pfl { font-size: 10px; }
+#Pfl[displayValue="1"] { background-color: #ff9000; color: #000; }
+#MasterBox { background-color: #121212; border-radius: 0px; padding: 2px; margin: 1px; }
+#FxSection { background-color: #121212; border: 1px solid #262626; border-radius: 0px; margin: 1px; padding: 3px; }
+#FxScreen { background-color: #06121a; border: 1px solid #0f3a4d; border-radius: 0px; padding: 2px; margin: 2px; }
+#FxName { font-size: 12px; font-weight: bold; color: #7fe3ff; background: transparent; border: none; qproperty-alignment: AlignCenter; }
+#FxBeat { font-size: 12px; font-weight: bold; color: #ffd000; qproperty-alignment: AlignCenter; }
+#FxSmall { font-size: 9px; color: #7fa7b8; qproperty-alignment: AlignCenter; }
+#FxSmallC { font-size: 8px; font-weight: bold; color: #8c8c8c; qproperty-alignment: AlignCenter; }
+#FxOn { font-size: 11px; font-weight: bold; color: #000; background-color: #ff3030; border-radius: 0px; qproperty-alignment: AlignCenter; margin: 4px; }
+#FxOff { font-size: 10px; font-weight: bold; color: #777; background-color: #262626; border: 1px solid #3a3a3a; border-radius: 0px; qproperty-alignment: AlignCenter; margin: 4px; }
+#Cfx, #Cfx1 { font-size: 9px; font-weight: bold; border-radius: 0px; margin: 1px; qproperty-alignment: AlignCenter; }
+#Cfx { color: #777; background-color: #222; border: 1px solid #333; }
+#Cfx1 { color: #000; background-color: #ffb000; }
+
+/* ---- v4 : coins droits, modes de pads facon DDJ, colonne BEAT FX facon DDJ ---- */
+#Channel { padding: 1px; margin: 1px; }
+#KnobLbl { font-size: 7px; }
+#Pfl { font-size: 9px; }
+#Tab { font-size: 8px; font-weight: bold; color: #9a9a9a; background-color: #141414; border: 1px solid #2e2e2e;
+       border-bottom: 2px solid #2e2e2e; margin: 0px 1px; padding: 0px; }
+#Tab:hover { color: #ffffff; }
+#Tab[displayValue="1"] { color: #ffffff; background-color: #1d2a33; border-bottom: 2px solid #00a3e0; }
+#TabRow { margin: 0px; padding: 0px; }
+#FxScreen { background-color: #04080b; border: 1px solid #1d4a5e; }
+#FxName { font-size: 13px; color: #e8f8ff; }
+#FxCh { font-size: 10px; font-weight: bold; color: #7fe3ff; qproperty-alignment: AlignCenter; }
+#FxArrows { font-size: 8px; font-weight: bold; color: #8c8c8c; qproperty-alignment: AlignCenter; }
+#FxOn { border-radius: 0px; margin: 3px; }
+#FxOff { border-radius: 0px; margin: 3px; }
+#MasterBox { padding: 1px; }
+
+/* ---- v5 : pads reglables (clic droit), colonne BEAT FX plus compacte ---- */
+WPushButton#PadReg1 { background-color: #e53935; color: #000; font-size: 9px; font-weight: bold; margin: 2px; }
+WPushButton#PadReg4 { background-color: #43a047; color: #000; font-size: 9px; font-weight: bold; margin: 2px; }
+#FxName { font-size: 12px; }
+#FxBeat { font-size: 11px; }
+#FxCh { font-size: 9px; }
+#FxTitle { font-size: 9px; padding-top: 2px; }
+#Cfx, #Cfx1 { font-size: 8px; }
+#FxSection { padding: 2px; }
+
+/* ---- barre de menus lisible ---- */
+QMenuBar, WMainMenuBar { background-color: #1a1a1a; color: #dddddd; }
+QMenuBar::item, WMainMenuBar::item { background: transparent; color: #dddddd; padding: 3px 8px; }
+QMenuBar::item:selected, WMainMenuBar::item:selected { background-color: #333333; color: #ffffff; }
+QMenu { background-color: #222222; color: #dddddd; border: 1px solid #444444; }
+QMenu::item:selected { background-color: #00a3e0; color: #000000; }
+QMenu::item:disabled { color: #777777; }
+QMenu::separator { height: 1px; background: #444444; }

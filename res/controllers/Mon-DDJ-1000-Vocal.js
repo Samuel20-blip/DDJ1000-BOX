@@ -1,0 +1,1058 @@
+// Mon-DDJ-1000-Vocal.js  (version 8, sur la base du mapping DDJ-1000 de
+// Serhii O. Pashchenko, proposition officielle a Mixxx #17174, GPL)
+//
+// Ajouts :
+//  * COLOR FX : DUB ECHO = Filter Echo, PITCH = hauteur tonale,
+//               NOISE = VOCAL (stems : gauche beat seul, droite voix seule),
+//               FILTER = filtre. Le nom s'affiche sous le knob dans Mixxx.
+//  * Pads : 8 couleurs distinctes en Hot Cue et Pad FX ; Beat Jump colore
+//           selon la valeur (1 cyan, 2 vert, 4 bleu, 8 violet, 16 rouge,
+//           32 jaune, 64 orange, 128 rose) ; blanc quand on appuie.
+//  * SAMPLER -> STEMS : rangee du haut = couper/remettre Drums, Bass, Other, Vocals ;
+//                       rangee du bas = isoler ce stem (2e appui = tout remettre).
+//  * Connexion "rekordbox" (poignee de main SysEx decodee par RudolfsUiska) :
+//    le DDJ laisse alors le logiciel faire les BEAT FX, canal par canal.
+//    Si la connexion echoue, les BEAT FX restent ceux du DDJ (sur tout le mix)
+//    et Mixxx n'ajoute rien par-dessus.
+//  * BEAT FX : combinaisons d'effets Mixxx imitant chaque position Pioneer.
+//  * PAD FX : unites 3 et 4 remplies + pad ECHO OUT (unite 2).
+
+(function() {
+    var P = PioneerDDJ1000;
+
+    // ---- Reglages ---------------------------------------------------------
+    // Preréglages "effet rapide" (Preferences > Effets, liste de droite ; 0 = vide).
+    // "Vocal" est ajoute par l'installateur et se place en tete de liste.
+    var CHAINE = {vocal: 1, dubEcho: 3, pitch: 11, filtre: 14};
+    // Position dans "Effets visibles" (1 = premier de la liste).
+    var EFFET = {tremolo: 1, reverb: 2, phaser: 3, flanger: 8, filtre: 10, echo: 13, pitch: 16,
+        bitcrusher: 20, autopan: 24};
+    var E = EFFET;
+    // Chaque position Pioneer -> jusqu'a 3 effets [index, {parametre: valeur}]
+    // Parametres : Filtre 1=passe-bas 3=passe-haut ; Echo 2=retour 3=ping-pong 4=envoi
+    var BEAT_FX_COMBO = {
+        "LOW CUT ECHO": [[E.filtre, {parameter3: 0.45}], [E.echo, {}]],
+        "ECHO": [[E.echo, {}]],
+        "MT DELAY": [[E.echo, {parameter3: 1, parameter2: 0.5}]],
+        "SPIRAL": [[E.echo, {parameter2: 0.75}], [E.reverb, {}]],
+        "REVERB": [[E.reverb, {}]],
+        "TRANS": [[E.tremolo, {parameter3: 0.45}]],                    // coupure franche (onde carree)
+        "ENIGMA JET": [[E.flanger, {parameter2: 0.7, parameter4: 0.6, parameter5: 0.9}],
+                       [E.phaser, {parameter2: 0.85, parameter5: 1}]],    // plus fort
+        "FLANGER": [[E.flanger, {}]],
+        "PHASER": [[E.phaser, {}]],
+        "PITCH": [[E.pitch, {}]],
+        // MOBIUS : le balayage du flanger est pilote par le script (voir mobius()),
+        // en dents de scie (SAW : monte puis repart) ou en triangle (TRI : monte et redescend)
+        "MOBIUS SAW": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
+        "MOBIUS TRI": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
+        // ROLL / SLIP ROLL : un echo qui capture un temps de musique puis le repete
+        // (retour au maximum) ; LEVEL/DEPTH dose la boucle comme sur un mixeur Pioneer.
+        "SLIP ROLL": [[E.echo, {parameter2: 1, parameter3: 0, parameter4: 0}]],
+        "ROLL": [[E.echo, {parameter2: 1, parameter3: 0, parameter4: 0}]],
+    };
+    var EST_ROLL = {"SLIP ROLL": true, "ROLL": true};
+    var PAD_UNITE = {3: [E.echo, E.reverb, E.flanger], 4: [E.phaser, E.bitcrusher, E.tremolo]};
+    // Bouton "meta" de chaque effet. Il pilote le parametre principal (envoi de l'echo et
+    // de la reverb, mix du flanger, profondeur du tremolo...). A 0, l'effet ne fait rien :
+    // c'etait la cause des effets muets en v4. null = ne pas toucher (le filtre est regle a part).
+    var META = {};
+    META[E.bitcrusher] = 0.6;
+    META[E.filtre] = null;
+    META[E.pitch] = 0.75;
+    // Parametre "temps" (en temps musicaux) que les fleches BEAT < > reglent.
+    // Reglages qui rendent chaque effet audible, fixes directement : Mixxx fait suivre
+    // les parametres lies au meta en "prise douce", ils restaient donc bloques a 0
+    // (echo, reverb, flanger muets en v5 et v6).
+    // Valeurs normalisees 0..1.
+    var REGLAGES = {};
+    REGLAGES[E.echo] = {parameter2: 0.55, parameter4: 1};                       // retour, envoi
+    REGLAGES[E.reverb] = {parameter1: 0.45, parameter2: 0.7, parameter3: 0.45, parameter4: 0.55}; // duree, bande, amorti, envoi
+    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7};   // largeur, manuel, regen, mix
+    REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
+    REGLAGES[E.tremolo] = {parameter1: 1};                                      // profondeur
+    REGLAGES[E.bitcrusher] = {parameter1: 0.35, parameter2: 0.35};
+    REGLAGES[E.autopan] = {parameter3: 1};                                      // largeur
+    var TEMPS = {};
+    TEMPS[E.echo] = 1; TEMPS[E.flanger] = 1; TEMPS[E.phaser] = 1; TEMPS[E.autopan] = 1;
+    var PAGES_SAUT = [1, 4, 16];    // BEAT JUMP : 1-8, puis 4-32, puis 16-128 temps
+    var META_DEFAUT = 1;
+    var DIAGNOSTIC = true;          // ecrit la connexion et les BEAT FX dans le journal de Mixxx
+    var journal = function(t) { if (DIAGNOSTIC) { console.log("[MonDJ] " + t); } };
+    // "externe" : la connexion est faite par outils/connexion_ddj.py juste avant l'ouverture
+    // de Mixxx (Mixxx 2.6 ne laisse pas les scripts lire les SysEx du DDJ). Le mapping
+    // garde ensuite la connexion vivante (keepalive) et considere le DDJ connecte.
+    var CONNEXION_REKORDBOX = "externe";   // true = essayer depuis Mixxx, false = rien
+    var VOCAL_STEM = 4;             // ordre NI Stems : 1 Drums, 2 Bass, 3 Other, 4 Vocals
+    var ZONE_MORTE = 0.04;
+    // -----------------------------------------------------------------------
+
+    var c = P.color;
+    var HUIT = [c.red, c.orange, c.yellow, c.green, c.cyan, c.blue, c.purple, c.pink];
+    var STEM_COULEUR = [c.green, c.orange, c.pink, c.cyan];
+    var SAUT_COULEUR = {1: c.cyan, 2: c.green, 4: c.blue, 8: c.purple,
+        16: c.red, 32: c.yellow, 64: c.orange, 128: c.pink};
+
+    P.colorKnobPos = {1: 0.5, 2: 0.5, 3: 0.5, 4: 0.5};
+
+    var groupe = function(deck) { return "[Channel" + deck + "]"; };
+    var rapide = function(deck) { return "[QuickEffectRack1_" + groupe(deck) + "]"; };
+    var stemGroupe = function(deck, s) { return "[Channel" + deck + "_Stem" + s + "]"; };
+    var aDesStems = function(deck) { return engine.getValue(groupe(deck), "stem_count") >= 2; };
+
+    function volumesStems(deck, vocal, autres) {
+        var n = engine.getValue(groupe(deck), "stem_count");
+        for (var s = 1; s <= n; s++) {
+            engine.setValue(stemGroupe(deck, s), "volume", s === VOCAL_STEM ? vocal : autres);
+        }
+    }
+
+    // ---- SOUND COLOR FX ---------------------------------------------------
+    // P.colorFx : 0 aucun, 1 DUB ECHO, 2 PITCH, 3 NOISE (Vocal), 4 FILTER
+    function chaineDuMode() {
+        switch (P.colorFx) {
+        case 1: return CHAINE.dubEcho;
+        case 2: return CHAINE.pitch;
+        case 3: return CHAINE.vocal;
+        default: return CHAINE.filtre;
+        }
+    }
+
+    function appliquer(deck) {
+        var unit = rapide(deck);
+        var chaine = chaineDuMode();
+        if (chaine < engine.getValue(unit, "num_chain_presets")
+                && engine.getValue(unit, "loaded_chain_preset") !== chaine) {
+            engine.setValue(unit, "loaded_chain_preset", chaine);
+        }
+        engine.setValue(unit, "enabled", 1);
+        var v = P.colorKnobPos[deck];
+        var ecart = Math.abs(v - 0.5);
+        var actif = ecart > ZONE_MORTE;
+        var intensite = actif ? Math.min(1, (ecart - ZONE_MORTE) / (0.5 - ZONE_MORTE)) : 0;
+
+        if (P.colorFx === 3) {                       // VOCAL
+            engine.setParameter(unit, "super1", 0.5);
+            engine.setParameter(unit, "mix", 0);
+            if (aDesStems(deck)) {
+                volumesStems(deck, v < 0.5 ? 1 - intensite : 1, v > 0.5 ? 1 - intensite : 1);
+            }
+            return;
+        }
+        if (aDesStems(deck)) {
+            volumesStems(deck, 1, 1);
+        }
+        if (P.colorFx === 2) {                       // PITCH : courbe douce, sans retour en arriere
+            var signe = v < 0.5 ? -1 : 1;
+            var slot = "[QuickEffectRack1_[Channel" + deck + "]_Effect1]";
+            if (engine.getValue(slot, "loaded_effect") === E.pitch) {
+                // on regle directement la hauteur : jusqu'a une octave de chaque cote
+                engine.setValue(slot, "parameter2", 1);      // plage : 1 octave
+                engine.setValue(slot, "parameter3", 0);      // glissement continu
+                engine.setValue(slot, "parameter1", signe * Math.pow(intensite, 1.5));
+            } else {
+                engine.setParameter(unit, "super1", 0.5 + signe * 0.5 * intensite * intensite);
+            }
+            engine.setParameter(unit, "mix", actif ? 1 : 0);
+        } else if (P.colorFx === 1) {                // DUB ECHO : filtre + echo progressif
+            engine.setParameter(unit, "super1", v);
+            engine.setParameter(unit, "mix", Math.sqrt(intensite));
+        } else {                                     // FILTER
+            engine.setParameter(unit, "super1", v);
+            engine.setParameter(unit, "mix", 1);
+        }
+    }
+
+    P.colorKnob = function(_channel, control, value, status) {
+        var pos = P.readHighRes(status, control, value);
+        if (pos === undefined) {
+            return;
+        }
+        var deck = (control & 0x1F) - 0x17 + 1;
+        P.colorKnobPos[deck] = pos;
+        appliquer(deck);
+    };
+
+    P.applyColorFx = function() {
+        P.decks.forEach(function(deck) { appliquer(deck); });
+        P.updateColorFxLeds();
+    };
+
+    // ---- Couleurs des pads -----------------------------------------------
+    P.hotCueColor = function(deck, number) {
+        var status = engine.getValue(groupe(deck), "hotcue_" + number + "_status");
+        if (!status) {
+            return c.off;
+        }
+        var couleur = HUIT[(number - 1) % 8];
+        if (status === 2 && engine.getValue(groupe(deck), "hotcue_" + number + "_type") === 4) {
+            return P.blinkColor(couleur, c.off);
+        }
+        return couleur;
+    };
+
+    [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
+        P.padFx[mode].forEach(function(page) {
+            page.forEach(function(entree, pad) { entree.color = HUIT[pad]; });
+        });
+    });
+
+    P.beatJumpColor = function(deck, pad) {
+        if (P.isPressed(deck, P.mode.beatJump, pad)) {
+            return c.white;
+        }
+        var beats = Math.abs(P.beatJumpBeats[pad] * (P.deck[deck].jumpScale || 1));
+        return SAUT_COULEUR[beats] || c.white;
+    };
+
+    // ---- ROLL / SLIP ROLL par echo, PITCH par LEVEL/DEPTH ------------------------------
+    P.rollType = function() { return null; };       // plus de boucle de la base : on passe par l'echo
+    var SLOT_BFX = "[EffectRack1_EffectUnit1_Effect1]";
+    var capture = 0;
+    function positionNom() { return P.beatFxPositions[P.beatFx.position]; }
+    function bpmCible() {
+        var t = P.beatFx.target;
+        if (typeof t === "number" && engine.getValue(groupe(t), "bpm") > 0) {
+            return engine.getValue(groupe(t), "bpm");
+        }
+        for (var d = 1; d <= 4; d++) {
+            if (engine.getValue(groupe(d), "play") > 0 && engine.getValue(groupe(d), "bpm") > 0) {
+                return engine.getValue(groupe(d), "bpm");
+            }
+        }
+        return 120;
+    }
+    // Ouvre l'entree de l'echo le temps d'une boucle, puis la ferme : la boucle tourne seule.
+    function capturer() {
+        if (capture) { engine.stopTimer(capture); capture = 0; }
+        engine.setValue(SLOT_BFX, "parameter1", P.beatValue());
+        engine.setParameter(SLOT_BFX, "parameter2", 1);
+        engine.setParameter(SLOT_BFX, "parameter4", 1);
+        var ms = Math.max(30, Math.round(P.beatValue() * 60000 / bpmCible()));
+        capture = engine.beginTimer(ms, function() {
+            capture = 0;
+            engine.setParameter(SLOT_BFX, "parameter4", 0);
+        }, true);
+    }
+    var bfxOnDeBase = P.setBeatFx;
+    P.setBeatFx = function(on) {
+        bfxOnDeBase.apply(P, arguments);
+        if (P.beatFx.position === null || !EST_ROLL[positionNom()]) {
+            return;
+        }
+        if (on) {
+            capturer();
+        } else {
+            if (capture) { engine.stopTimer(capture); capture = 0; }
+            engine.setParameter(SLOT_BFX, "parameter4", 0);
+            engine.setParameter(SLOT_BFX, "parameter2", 0);   // vide la boucle
+        }
+    };
+    // PITCH : LEVEL/DEPTH regle la hauteur (gauche plus grave, centre normal, droite plus aigu).
+    var niveauDeBase = P.beatFxLevel;
+    P.beatFxLevel = function(_channel, control, value, status) {
+        if (P.beatFx.position !== null && positionNom() === "PITCH") {
+            var niveau = P.readHighRes(status, control, value);
+            if (niveau !== undefined) {
+                P.beatFx.levelMoved = true;
+                pitchFx.niveau = niveau < 0.02 ? 0 : niveau;
+                appliquerPitch();
+            }
+            return;
+        }
+        niveauDeBase.apply(P, arguments);
+    };
+
+    // ---- Reglages choisis dans la skin (clic droit sur les pads) ---------------------
+    var TEMPS_ECHO = [0.5, 0.75, 1, 2];          // [Skin],mondj_echo
+    var FIN_ECHO_OUT = [0, 4, 8, 16];            // [Skin],mondj_echoout : 0 = la musique continue
+    function choix(cle, liste, defaut) {
+        var i = engine.getValue("[Skin]", cle);
+        return (i >= 0 && i < liste.length) ? liste[Math.round(i)] : defaut;
+    }
+    // Mixxx traite toujours le clic droit comme un bouton-poussoir : le pad de la skin
+    // met [Skin],<cle>_r a 1 pendant le clic, et on fait avancer le choix ici.
+    var clicsSkin = { mondj_echo: TEMPS_ECHO.length, mondj_echoout: FIN_ECHO_OUT.length };
+    var clicsBranches = {};
+    var clicsTimer = 0;
+    var clicsEssais = 0;
+    function brancherClics() {
+        clicsEssais++;
+        var reste = 0;
+        Object.keys(clicsSkin).forEach(function(cle) {
+            if (clicsBranches[cle]) { return; }
+            var c = engine.makeConnection("[Skin]", cle + "_r", function(v) {
+                if (v > 0) {
+                    var n = (Math.round(engine.getValue("[Skin]", cle)) + 1) % clicsSkin[cle];
+                    engine.setValue("[Skin]", cle, n);
+                    journal("choix skin " + cle + " = " + n);
+                }
+            });
+            if (c) { clicsBranches[cle] = c; journal("clic droit branche : " + cle); } else { reste++; }
+        });
+        if ((reste === 0 || clicsEssais > 150) && clicsTimer) { engine.stopTimer(clicsTimer); clicsTimer = 0; }
+    }
+    // CUE comme sur un lecteur Pioneer : pendant la lecture, CUE ramene au point CUE et arrete,
+    // quel que soit le mode CUE choisi dans les preferences de Mixxx.
+    var cueArret = {};
+    P.cue = function(_channel, _control, value, _status, group) {
+        if (value && engine.getValue(group, "play")) {
+            cueArret[group] = true;
+            engine.setValue(group, "cue_gotoandstop", 1);
+            return;
+        }
+        if (!value && cueArret[group]) {
+            delete cueArret[group];
+            return;
+        }
+        engine.setValue(group, "cue_default", value ? 1 : 0);
+    };
+    var holdDeBase = P.holdUnit;
+    P.holdUnit = function(deck, unite, slot) {
+        if (unite === 3 && slot === 1) {           // pad ECHO : duree choisie dans la skin
+            engine.setValue("[EffectRack1_EffectUnit3_Effect1]", "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.5));
+        }
+        holdDeBase.apply(P, arguments);
+    };
+
+    // ---- BEAT JUMP : pages avec PARAMETER < / > -----------------------------------
+    // Page 1 : 1 2 4 8, page 2 : 4 8 16 32, page 3 : 16 32 64 128 (gauche = recul).
+    function pageSaut(deck, direction) {
+        var etat = P.deck[deck];
+        var actuelle = PAGES_SAUT.indexOf(etat.jumpScale);
+        if (actuelle < 0) { actuelle = 0; }
+        var nouvelle = P.clamp(actuelle + direction, 0, PAGES_SAUT.length - 1);
+        etat.jumpScale = PAGES_SAUT[nouvelle];
+        etat.mode = P.mode.beatJump;
+        engine.setValue("[Skin]", "ddj_jump_" + deck, nouvelle);
+        P.updateModeLeds(deck);
+        P.renderMode(deck, P.mode.beatJump);          // les LED changent tout de suite
+    }
+    function avecPagesSaut(deBase, notes, direction) {
+        return function(_channel, control, value, _status, group) {
+            if (notes.indexOf(control) === P.mode.beatJump) {
+                if (value) { pageSaut(P.deckFromGroup(group), direction); }
+                return;
+            }
+            deBase.apply(P, arguments);
+        };
+    }
+    P.pagePrev = avecPagesSaut(P.pagePrev, P.pagePrevNotes, -1);
+    P.pageNext = avecPagesSaut(P.pageNext, P.pageNextNotes, 1);
+
+    // ---- PAD FX : BRAKE (freinage de vinyle) et SPIN BACK --------------------------
+    // Keylock coupe pendant l'effet (sinon le son se deforme), freinage plus lent,
+    // spin back plus doux et moins fort. Slip : la piste continue dessous.
+    P.padTrick = function(deck, spinback, value) {
+        var g = groupe(deck);
+        var etat = P.deck[deck];
+        if (value) {
+            if (!etat.truc) {
+                etat.truc = {play: engine.getValue(g, "play"), slip: engine.getValue(g, "slip_enabled"),
+                    keylock: engine.getValue(g, "keylock"), gain: engine.getValue(g, "pregain")};
+                engine.setValue(g, "slip_enabled", 1);
+                engine.setValue(g, "keylock", 0);
+            } else if (etat.trucActif !== undefined) {
+                lancer(deck, etat.trucActif, false);
+            }
+            engine.setValue(g, "pregain", spinback ? etat.truc.gain * 0.6 : etat.truc.gain);
+            etat.trucActif = spinback;
+            lancer(deck, spinback, true);
+            return;
+        }
+        if (!etat.truc || etat.trucActif !== spinback) {
+            return;
+        }
+        lancer(deck, spinback, false);
+        var r = etat.truc;
+        if (r.play) { engine.setValue(g, "play", 1); }
+        engine.setValue(g, "slip_enabled", r.slip);
+        engine.setValue(g, "keylock", r.keylock);
+        engine.setValue(g, "pregain", r.gain);
+        etat.truc = null;
+        etat.trucActif = undefined;
+    };
+    function lancer(deck, spinback, on) {
+        if (spinback) {
+            engine.spinback(deck, on, 1.4, -6);      // plus long et plus lent que par defaut (1.8, -10)
+        } else {
+            engine.brake(deck, on, 0.35);           // freinage de vinyle (defaut 1.0 = arret sec)
+        }
+    }
+
+    // ---- SAMPLER -> STEMS ---------------------------------------------------
+    function stemsAudibles(deck) {
+        var liste = [];
+        for (var s = 1; s <= 4; s++) {
+            if (!engine.getValue(stemGroupe(deck, s), "mute")) { liste.push(s); }
+        }
+        return liste;
+    }
+
+    P.padColors[P.mode.sampler] = function(deck, page, pad) {
+        if (!aDesStems(deck)) {
+            return c.off;
+        }
+        var s = (pad % 4) + 1;
+        if (pad < 4) {
+            return engine.getValue(stemGroupe(deck, s), "mute") ? c.off : STEM_COULEUR[s - 1];
+        }
+        var seuls = stemsAudibles(deck);
+        return (seuls.length === 1 && seuls[0] === s) ? c.white : STEM_COULEUR[s - 1];
+    };
+
+    P.padActions[P.mode.sampler] = function(deck, page, pad, value) {
+        if (!value || !aDesStems(deck)) {
+            return;
+        }
+        var s = (pad % 4) + 1;
+        if (pad < 4) {
+            P.toggle(stemGroupe(deck, s), "mute");
+            return;
+        }
+        var seuls = stemsAudibles(deck);
+        var dejaSeul = seuls.length === 1 && seuls[0] === s;
+        for (var k = 1; k <= 4; k++) {
+            engine.setValue(stemGroupe(deck, k), "mute", dejaSeul || k === s ? 0 : 1);
+        }
+    };
+
+    // ---- BEAT FX ----------------------------------------------------------
+    function chargerSlots(unite, liste) {
+        for (var i = 1; i <= 3; i++) {
+            var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + i + "]";
+            var item = liste[i - 1];
+            var voulu = item ? (item.length ? item[0] : item) : 0;
+            if (engine.getValue(g, "loaded_effect") !== voulu) {
+                engine.setValue(g, "loaded_effect", voulu);
+            }
+            var meta = voulu in META ? META[voulu] : META_DEFAUT;
+            if (voulu && meta !== null) {
+                engine.setParameter(g, "meta", meta);
+            }
+            var reglages = REGLAGES[voulu];
+            if (reglages) {
+                Object.keys(reglages).forEach(function(k) {
+                    engine.setParameter(g, k, reglages[k]);
+                });
+            }
+            if (item && item.length) {
+                var params = item[1];
+                Object.keys(params).forEach(function(k) { engine.setParameter(g, k, params[k]); });
+            }
+            engine.setValue(g, "enabled", item ? 1 : 0);
+        }
+    }
+
+    // MOBIUS : un balayage continu cale sur le tempo. La duree d'un cycle = la valeur BEAT.
+    var mob = {timer: 0, phase: 0};
+    function tempoActuel() {
+        var bpm = 0;
+        P.decks.forEach(function(d) {
+            var g = groupe(d);
+            if (!bpm && engine.getValue(g, "play")) { bpm = engine.getValue(g, "bpm"); }
+        });
+        return bpm > 40 ? bpm : 120;
+    }
+    function mobius(on) {
+        var nom = positionNom() || "";
+        if (mob.timer) { engine.stopTimer(mob.timer); mob.timer = 0; }
+        if (!on || nom.indexOf("MOBIUS") !== 0) { return; }
+        var dent = nom === "MOBIUS SAW";
+        mob.phase = 0;
+        mob.timer = engine.beginTimer(25, function() {
+            var cycle = Math.max(1, P.beatValue()) * 60 / tempoActuel();      // secondes
+            mob.phase = (mob.phase + 0.025 / cycle) % 1;
+            var v = dent ? 1 - mob.phase                                      // monte sans fin
+                : (mob.phase < 0.5 ? 1 - mob.phase * 2 : (mob.phase - 0.5) * 2);
+            engine.setParameter(SLOT_BFX, "parameter3", 0.04 + 0.92 * v);
+        });
+    }
+    function pitchNeutre() {
+        // le pitch ne doit jamais rester applique quand on change d'effet ou qu'on coupe
+        for (var i = 1; i <= 3; i++) {
+            var g = "[EffectRack1_EffectUnit1_Effect" + i + "]";
+            if (engine.getValue(g, "loaded_effect") === E.pitch) {
+                engine.setValue(g, "parameter1", 0);
+                engine.setValue(g, "enabled", 0);
+            }
+        }
+    }
+    function chargerBeatFx(position) {
+        pitchNeutre();
+        if (pitchFx.mixAvant !== undefined && P.beatFxPositions[position] !== "PITCH") {
+            // PITCH met le mix a 100 % ; les autres effets retrouvent le dosage d'avant
+            engine.setParameter(P.beatFxUnit, "mix", pitchFx.mixAvant);
+            delete pitchFx.mixAvant;
+        }
+        var combo = BEAT_FX_COMBO[P.beatFxPositions[position]];
+        if (combo) {
+            chargerSlots(1, combo);                  // SLIP ROLL / ROLL : geres par la base
+            appliquerTemps(P.beatValue());
+            if (P.beatFxPositions[position] === "PITCH") { appliquerPitch(); }
+            afficherBeat();
+        }
+    }
+
+    // Regle le temps (delai de l'echo, vitesse du flanger, du phaser, de l'autopan) en temps.
+    function appliquerTemps(temps) {
+        for (var i = 1; i <= 3; i++) {
+            var g = "[EffectRack1_EffectUnit1_Effect" + i + "]";
+            var eff = engine.getValue(g, "loaded_effect");
+            var p = TEMPS[eff];
+            if (p) {
+                engine.setValue(g, "parameter" + p, temps);
+            }
+            if (eff === E.tremolo) {
+                // TRANS : la vitesse du tremolo est en coupures par temps (1/temps)
+                engine.setValue(g, "parameter2", Math.max(0.25, Math.min(8, 1 / temps)));
+                engine.setValue(g, "parameter4", 0.005);           // onde carree : ca coupe net
+                engine.setValue(g, "parameter6", 1);               // cale sur le temps
+            }
+        }
+    }
+
+    // PITCH : le selecteur BEAT choisit la tonalite (-12 ... +12 demi-tons),
+    // LEVEL/DEPTH va de "aucun changement" (minimum) a la tonalite choisie (maximum).
+    var TONS = [-12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    var NB_BEATS_SKIN = 11;                     // pages 0-10 = temps, 11+ = tonalites dans la skin
+    var pitchFx = {ton: TONS.indexOf(3), niveau: 0};
+    function appliquerPitch() {
+        if (pitchFx.mixAvant === undefined) {
+            pitchFx.mixAvant = engine.getParameter(P.beatFxUnit, "mix");   // rendu en quittant PITCH
+        }
+        engine.setParameter(P.beatFxUnit, "mix", 1);
+        engine.setValue(SLOT_BFX, "parameter2", 1);            // plage : 1 octave
+        engine.setValue(SLOT_BFX, "parameter3", 0);            // glissement continu
+        engine.setValue(SLOT_BFX, "parameter1", pitchFx.niveau * TONS[pitchFx.ton] / 12);
+    }
+    function afficherBeat() {
+        engine.setValue("[Skin]", "ddj_fx_beat",
+            positionNom() === "PITCH" ? NB_BEATS_SKIN + pitchFx.ton : P.beatFx.beatIndex);
+        ecranDdj();
+    }
+
+    // ---- Ecran BEAT FX du DDJ (decode d'apres VirtualDJ) ------------------------------
+    // 00 0A 00 28 00 26 + nom de l'effet, 00 0B + valeur BEAT ; texte ASCII range en 7 bits.
+    function ranger7(octets, taille) {
+        var out = [], acc = 0, n = 0;
+        octets.forEach(function(o) {
+            acc |= o << n; n += 8;
+            while (n >= 7) { out.push(acc & 0x7F); acc >>= 7; n -= 7; }
+        });
+        if (n) { out.push(acc & 0x7F); }
+        while (out.length < taille) { out.push(0); }
+        return out;
+    }
+    function ascii(t) {
+        var o = [];
+        for (var i = 0; i < t.length; i++) { o.push(t.charCodeAt(i) & 0x7F); }
+        return o;
+    }
+    function texteBeat(v) {
+        var fr = {0.0625: "1/16", 0.125: "1/8", 0.25: "1/4", 0.5: "1/2", 0.75: "3/4"};
+        return fr[v] || String(v);
+    }
+    function ecranDdj() {
+        if (!P.rbConnecte || !rb.ecranPret) { return; }
+        var nom = positionNom() || "";
+        var t = TONS[pitchFx.ton];
+        var beat = nom === "PITCH" ? (t > 0 ? "+" + t : String(t)) : texteBeat(P.beatValue());
+        envoyer([0x00, 0x0A, 0x00, 0x28, 0x00, 0x26].concat(ranger7([0x00].concat(ascii(nom)), 38)));
+        var b = ascii(beat);
+        envoyer([0x00, 0x0B].concat(ranger7(b, Math.max(6, Math.ceil(b.length * 8 / 7) + 2))));
+    }
+
+    // BEAT < / > : toujours la valeur Pioneer (1/16 ... 32), affichee dans la skin,
+    // appliquee au roll ou au temps de l'effet.
+    function pasBeat(direction, note) {
+        return function(_channel, _control, value) {
+            P.beatFxLed(note, value > 0);
+            if (!value) {
+                return;
+            }
+            var fx = P.beatFx;
+            if (positionNom() === "PITCH") {
+                pitchFx.ton = P.clamp(pitchFx.ton + direction, 0, TONS.length - 1);
+                appliquerPitch();
+                afficherBeat();
+                journal("PITCH : " + TONS[pitchFx.ton] + " demi-tons");
+                return;
+            }
+            fx.beatIndex = P.clamp(fx.beatIndex + direction, 0, P.config.beatValues.length - 1);
+            var temps = P.beatValue();
+            appliquerTemps(temps);
+            if (P.beatFx.on && EST_ROLL[positionNom()]) {
+                capturer();                        // nouvelle longueur de boucle
+            }
+            engine.setValue("[Skin]", "ddj_fx_beat", fx.beatIndex);
+            ecranDdj();
+            journal("BEAT : " + temps);
+        };
+    }
+    P.beatDown = pasBeat(-1, P.beatFxNote.beatDown);
+    P.beatUp = pasBeat(1, P.beatFxNote.beatUp);
+
+    P.beatFxSelect = function(_channel, control, value) {
+        var position = control - P.beatFxNote.select;
+        if (!value || position === P.beatFx.position) {
+            return;
+        }
+        var etaitOn = P.beatFx.on;
+        P.setBeatFx(false);
+        P.beatFx.position = position;
+        journal("BEAT FX : " + P.beatFxPositions[position] + " (connecte rekordbox : " + P.rbConnecte + ")");
+        if (!P.rollType()) {
+            chargerBeatFx(position);
+        }
+        // comme sur le DDJ : changer d'effet remet le Beat FX a OFF (voyant compris,
+        // renvoye un peu plus tard au cas ou le DDJ le rallume lui-meme)
+        if (etaitOn) {
+            journal("BEAT FX remis a OFF (nouvel effet)");
+            engine.beginTimer(150, function() {
+                if (!P.beatFx.on) { P.beatFxLed(P.beatFxNote.on, false); }
+            }, true);
+        }
+    };
+
+    // Sans connexion rekordbox, le DDJ applique deja ses effets au mix : Mixxx n'ajoute rien.
+    var setBeatFxDeBase = P.setBeatFx;
+    P.setBeatFx = function(on) {
+        if (!on) { pitchNeutre(); }
+        setBeatFxDeBase.call(P, on);
+        mobius(on);
+        if (P.rbConnecte) {
+            // comme VirtualDJ : le voyant ON/OFF du DDJ suit l'etat (note 0x4D), et le DDJ
+            // remet alors son propre etat ON a jour -> plus besoin d'appuyer deux fois
+            midi.sendShortMsg(0x94, 0x4D, on ? 0x7F : 0x00);
+        }
+        if (on && positionNom() === "PITCH") {
+            engine.setValue(SLOT_BFX, "enabled", 1);
+            appliquerPitch();
+        }
+        journal("BEAT FX " + (on ? "ON" : "OFF") + " ; connecte : " + P.rbConnecte
+            + " ; mix : " + engine.getParameter(P.beatFxUnit, "mix").toFixed(2));
+        if (!P.rbConnecte) {
+            engine.setValue(P.beatFxUnit, "enabled", 0);
+        }
+    };
+
+    // En mode rekordbox, le DDJ annonce l'etat de BEAT FX ON (note 0x46).
+    P.fxOnStateRb = function(_channel, _control, value, status) {
+        var on = (status & 0xF0) === 0x90 && value > 0;
+        if (on !== P.beatFx.on) {
+            P.setBeatFx(on);
+        }
+    };
+
+    // ---- BEAT FX ON/OFF : un seul appui, quel que soit l'etat que le DDJ croit avoir ----
+    // Bouton-poussoir : 127 a l'appui puis 0 au relachement (vite). Si le DDJ envoie 0 seul,
+    // c'est qu'il bascule lui-meme : ce 0 compte aussi comme un appui.
+    var bouton = {appui: 0, poussoir: false};
+    P.beatFxOn = function(_channel, _control, value) {
+        var t = Date.now();
+        if (value > 0) {
+            bouton.appui = t;
+            P.setBeatFx(!P.beatFx.on);
+            return;
+        }
+        if (t - bouton.appui < 350) {
+            bouton.poussoir = true;            // relachement normal
+            return;
+        }
+        if (bouton.poussoir) {
+            return;                             // relachement apres un long appui
+        }
+        journal("ON/OFF : bascule du DDJ (0 seul) traitee comme un appui");
+        P.setBeatFx(!P.beatFx.on);
+    };
+
+    // ---- PAD FX : ECHO OUT ----------------------------------------------------
+    // Dans Mixxx, les effets passent APRES le fader du canal : l'echo continue quand on
+    // baisse le fader, et la musique revient a sa place quand on le remonte.
+    // Tenir le pad : la piste entre dans l'echo (la musique continue normalement).
+    // Relacher : plus rien n'entre, l'echo s'eteint tout seul, puis l'unite se coupe.
+    var echoOut = {};
+    var relance = {};
+    var UNITE_ECHO = "[EffectRack1_EffectUnit2]";
+    var SLOT_ECHO = "[EffectRack1_EffectUnit2_Effect2]";   // slot 1 = coupe-basses avant l'echo
+    function padEchoOut(deck, value) {
+        var g = groupe(deck);
+        if (value) {
+            if (echoOut.timer) {
+                engine.stopTimer(echoOut.timer);
+                echoOut.timer = 0;
+            }
+            if (echoOut.fondu) {
+                engine.stopTimer(echoOut.fondu);
+                echoOut.fondu = 0;
+            }
+            if (relance.deck === deck && !engine.getValue(g, "play")) {
+                // la piste a ete arretee par l'ECHO OUT : un nouvel appui la relance au temps
+                relance = {};
+                // instantane : le quantize est coupe le temps de relancer
+                var quantize = engine.getValue(g, "quantize");
+                engine.setValue(g, "quantize", 0);
+                var autre = P.decks.filter(function(d) {
+                    return d !== deck && engine.getValue(groupe(d), "play") && engine.getValue(groupe(d), "volume") > 0;
+                });
+                if (autre.length) { engine.setValue(g, "beatsync_tempo", 1); }   // tempo seulement, sans saut
+                engine.setValue(g, "play", 1);
+                engine.beginTimer(150, function() { engine.setValue(g, "quantize", quantize); }, true);
+                journal("ECHO OUT : relance du deck " + deck + (autre.length ? " synchronisee" : ""));
+                echoOut.ignorerRelache = deck;
+                return;
+            }
+            if (echoOut.deck === deck && echoOut.gain !== undefined) {
+                engine.setValue(g, "pregain", echoOut.gain);    // nouvel appui : la musique revient
+                if (!engine.getValue(g, "play")) {
+                    var q = engine.getValue(g, "quantize");
+                    engine.setValue(g, "quantize", 0);
+                    engine.setValue(g, "play", 1);
+                    engine.beginTimer(150, function() { engine.setValue(g, "quantize", q); }, true);
+                }
+                // sauvetage : la musique continue, on coupe l'echo et on ignore le relachement
+                delete echoOut.gain;
+                finEchoOut();
+                echoOut.ignorerRelache = deck;
+                journal("ECHO OUT : annule, la musique continue");
+                return;
+            }
+            if (echoOut.deck !== deck) {
+                finEchoOut();
+                // Dry+Wet : seul le son qui part dans l'echo passe par le filtre, la musique reste entiere.
+                chargerSlots(2, [[E.filtre, {parameter1: 1, parameter3: 0.3}], [E.echo, {parameter2: 0.5, parameter3: 0}]]);
+                echoOut = {deck: deck, routage: {}, mode: engine.getValue(UNITE_ECHO, "mix_mode"),
+                    mix: engine.getParameter(UNITE_ECHO, "mix")};
+                P.routingGroups().forEach(function(grp) {
+                    var k = "group_" + grp + "_enable";
+                    echoOut.routage[k] = engine.getValue(UNITE_ECHO, k);
+                    engine.setValue(UNITE_ECHO, k, grp === g ? 1 : 0);
+                });
+            }
+            engine.setValue(SLOT_ECHO, "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.75));
+            engine.setValue(UNITE_ECHO, "mix_mode", 1);           // Dry+Wet : le son d'origine reste entier
+            engine.setParameter(UNITE_ECHO, "mix", 0.7);
+            engine.setParameter(SLOT_ECHO, "parameter4", 1);      // tout entre dans l'echo
+            engine.setValue(UNITE_ECHO, "enabled", 1);
+            return;
+        }
+        if (echoOut.ignorerRelache === deck) {
+            delete echoOut.ignorerRelache;
+            return;
+        }
+        if (echoOut.deck !== deck) {
+            return;
+        }
+        // sortie plus forte : plus de retour et plus de son d'echo pendant la queue
+        engine.setParameter(SLOT_ECHO, "parameter2", 0.62);
+        engine.setParameter(UNITE_ECHO, "mix", 0.9);
+        var fin = choix("mondj_echoout", FIN_ECHO_OUT, 0);
+        if (fin > 0) {
+            // Echo Out classique : la musique se coupe, l'echo s'eteint, la piste s'arrete
+            // apres "fin" temps et son volume revient pour la suite.
+            echoOut.gain = engine.getValue(g, "pregain");
+            engine.setValue(g, "pregain", 0);
+            echoOut.timer = engine.beginTimer(Math.round(fin * 60000 / Math.max(60, engine.getValue(g, "bpm") || 120)),
+                function() {
+                    echoOut.timer = 0;
+                    engine.setValue(g, "play", 0);
+                    finEchoOut();
+                    relance = {deck: deck};
+                }, true);
+            return;
+        }
+        // Fondu de l'entree sur environ un temps, puis la queue de l'echo s'eteint seule.
+        var envoi = 1;
+        echoOut.fondu = engine.beginTimer(60, function() {
+            envoi = Math.max(0, envoi - 0.1);
+            engine.setParameter(SLOT_ECHO, "parameter4", envoi);
+            if (envoi <= 0 && echoOut.fondu) {
+                engine.stopTimer(echoOut.fondu);
+                echoOut.fondu = 0;
+            }
+        });
+        echoOut.timer = engine.beginTimer(7000, function() {
+            echoOut.timer = 0;
+            finEchoOut();
+        }, true);
+    }
+    function finEchoOut() {
+        if (echoOut.deck === undefined) {
+            return;
+        }
+        if (echoOut.fondu) { engine.stopTimer(echoOut.fondu); }
+        if (echoOut.gain !== undefined) { engine.setValue(groupe(echoOut.deck), "pregain", echoOut.gain); }
+        engine.setValue(UNITE_ECHO, "enabled", 0);
+        Object.keys(echoOut.routage).forEach(function(k) { engine.setValue(UNITE_ECHO, k, echoOut.routage[k]); });
+        engine.setValue(UNITE_ECHO, "mix_mode", echoOut.mode);
+        engine.setParameter(UNITE_ECHO, "mix", echoOut.mix);
+        echoOut = {};
+    }
+
+    // Le 4e pad "toute l'unite 3" devient ECHO OUT
+    [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
+        P.padFx[mode].forEach(function(page) {
+            page.forEach(function(entree) {
+                if (entree.unit === 3 && !entree.slot) {
+                    entree.echoOut = true;
+                    delete entree.unit;
+                }
+            });
+        });
+    });
+    var padEffectDeBase = P.padEffect;
+    P.padEffect = function(deck, entree, value) {
+        if (entree.echoOut) {
+            padEchoOut(deck, value);
+            return;
+        }
+        padEffectDeBase.call(P, deck, entree, value);
+    };
+
+    // ---- Connexion rekordbox (SysEx) --------------------------------------------
+    var PFX = [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x02, 0x00, 0x00];
+    var SECRET = 0x680131FB;
+    var ID_DDJ = [0x87, 0xA0, 0x8E, 0xEA, 0xC0, 0x90, 0x34, 0x76, 0x0B, 0x90];
+    var texte = function(t) { return t.split("").map(function(ch) { return ch.charCodeAt(0); }); };
+    var VENDEUR = texte("PioneerDJ"), PRODUIT = texte("rekordbox");
+    P.rbConnecte = false;
+    var rb = {etape: 0, seedA: null, timer: 0, essais: 0};
+
+    function fnv1a(octets) {
+        var h = 0x811C9DC5;
+        octets.forEach(function(o) { h = Math.imul(h ^ o, 0x01000193) >>> 0; });
+        return h;
+    }
+    function u32(n) { return [(n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF]; }
+    function etaler(octets) {
+        var out = [];
+        octets.forEach(function(o) { out.push(o >> 4, o & 0x0F); });
+        return out;
+    }
+    function regrouper(n) {
+        var out = [];
+        for (var i = 0; i + 1 < n.length; i += 2) { out.push((n[i] << 4) | n[i + 1]); }
+        return out;
+    }
+    function tlv(tag, valeur) { return [tag, valeur.length + 2].concat(valeur); }
+    function envoyer(corps) {
+        var msg = PFX.concat(corps, [0xF7]);
+        midi.sendSysexMsg(msg, msg.length);
+    }
+    function message(etape) {
+        var args = [];
+        for (var i = 1; i < arguments.length; i++) { args = args.concat(arguments[i]); }
+        envoyer(tlv(etape, args));
+    }
+    function lireTlv(b) {
+        var corps = b.slice(PFX.length, b.length - 1);
+        var res = {etape: corps[0], args: {}};
+        var i = 2;
+        while (i < corps[1] && i + 1 < corps.length) {
+            res.args[corps[i]] = corps.slice(i + 2, i + corps[i + 1]);
+            i += corps[i + 1];
+        }
+        return res;
+    }
+
+    function bonjour() {
+        rb.seedA = [];
+        for (var i = 0; i < 8; i++) { rb.seedA.push(Math.floor(Math.random() * 256)); }
+        rb.etape = 1;
+        rb.attente = 0;
+        journal("connexion rekordbox : envoi du bonjour (essai " + rb.essais + ")");
+        message(0x12, tlv(0x01, VENDEUR), tlv(0x02, PRODUIT), tlv(0x03, etaler(rb.seedA)));
+    }
+
+    function tic() {
+        envoyer([0x50, 0x01]);                       // keepalive toutes les 200 ms
+        if (CONNEXION_REKORDBOX === "externe") {
+            if (rb.reglagesAEnvoyer) {
+                rb.reglagesAEnvoyer = false;
+                envoyer([0x00, 0x0B, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00]);
+                envoyer([0x00, 0x0C, 0x00, 0x00, 0x02, 0x0E, 0x0E, 0x00, 0x00, 0x00]);
+                var setup = [0x00, 0x0A, 0x00, 0x28, 0x00, 0x26, 0x00, 0x08, 0x15, 0x62, 0x14, 0x28, 0x16];
+                for (var z = 0; z < 36; z++) { setup.push(0x00); }
+                envoyer(setup);
+                envoyer([0x03, 0x01]);
+                rb.ecranPret = true;
+                ecranDdj();
+            }
+            return;
+        }
+        if (!P.rbConnecte && rb.etape === 0) {
+            rb.essais++;
+            if (rb.essais <= 10 && rb.essais % 2 === 1) {
+                bonjour();
+            } else if (rb.essais === 11) {
+                journal("connexion rekordbox ECHOUEE apres 5 essais");
+            }
+        } else if (!P.rbConnecte && rb.etape > 0) {
+            rb.attente = (rb.attente || 0) + 1;
+            if (rb.attente > 10) {            // pas de reponse en 2 s : on recommence
+                journal("connexion : pas de reponse a l'etape " + rb.etape);
+                rb.attente = 0;
+                rb.etape = 0;
+            }
+        }
+    }
+
+    var nbAppels = 0;
+    P.incomingData = function(data, length) {
+        nbAppels++;
+        if (nbAppels <= 3) {
+            journal("incomingData appele : type " + Object.prototype.toString.call(data) + ", length " + length
+                + ", byteLength " + (data ? data.byteLength : "?") + ", .length " + (data ? data.length : "?"));
+        }
+        var b = [];
+        var src = data;
+        if (data && data.byteLength !== undefined && data.length === undefined) {
+            src = new Uint8Array(data);          // ArrayBuffer (Mixxx 2.6)
+        }
+        var n = (src && src.length !== undefined) ? src.length : (length || 0);
+        for (var i = 0; i < n; i++) { b.push(src[i] & 0xFF); }
+        if (b.length < PFX.length + 3 || b[0] !== 0xF0) {
+            return;
+        }
+        var hex = b.slice(0, 48).map(function(o) { return (o < 16 ? "0" : "") + o.toString(16); }).join(" ");
+        for (var k = 1; k < PFX.length; k++) {
+            if (b[k] !== PFX[k]) {
+                journal("SysEx inconnu recu : " + hex);
+                return;
+            }
+        }
+        var m = lireTlv(b);
+        if (m.etape !== 0x11 || rb.recus < 3) {
+            journal("SysEx recu, etape 0x" + m.etape.toString(16) + " : " + hex);
+        }
+        if (m.etape === 0x11) { rb.recus = (rb.recus || 0) + 1; }
+        if (m.etape === 0x13 && rb.etape === 1) {
+            var seedE = regrouper(m.args[0x03] || []);
+            var secret = u32(((seedE[0] << 24) | (seedE[1] << 16) | (seedE[2] << 8) | seedE[3]) ^ SECRET);
+            var attendu = u32(fnv1a(rb.seedA.concat(secret)));
+            var recu = regrouper(m.args[0x04] || []);
+            if (attendu.join() !== recu.join()) {
+                journal("connexion : hash du DDJ inattendu (attendu " + attendu + ", recu " + recu + ")");
+                rb.etape = 0;                        // reponse inattendue : on reessaiera
+                return;
+            }
+            rb.etape = 2;
+            message(0x14, tlv(0x01, VENDEUR), tlv(0x02, PRODUIT),
+                tlv(0x04, etaler(u32(fnv1a(seedE.concat(secret))))), tlv(0x05, etaler(ID_DDJ)));
+        } else if (m.etape === 0x15 && rb.etape === 2) {
+            rb.etape = 3;
+            P.rbConnecte = true;
+            journal("connexion rekordbox REUSSIE");
+            envoyer([0x00, 0x0B, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00]);
+            envoyer([0x00, 0x0C, 0x00, 0x00, 0x02, 0x0E, 0x0E, 0x00, 0x00, 0x00]);
+            var setup = [0x00, 0x0A, 0x00, 0x28, 0x00, 0x26, 0x00, 0x08, 0x15, 0x62, 0x14, 0x28, 0x16];
+            for (var z = 0; z < 36; z++) { setup.push(0x00); }
+            envoyer(setup);
+            envoyer([0x03, 0x01]);                   // positions des faders et knobs
+            P.setBeatFx(P.beatFx.on);
+        }
+    };
+
+    // Connecte : plus de messages MIDI d'ecran (ils feraient revenir le DDJ en mode MIDI).
+    var ECRAN_NOTES = [0x42, 0x43, 0x44, 0x49, 0x4A, 0x59, 0x5A, 0x5B, 0x5D];
+    var ECRAN_CC = [0x14, 0x15, 0x16, 0x17, 0x34, 0x35, 0x36, 0x37];
+    var sendDeBase = P.send;
+    P.send = function(status, data1, data2, force) {
+        if (P.rbConnecte) {
+            var type = status & 0xF0, canal = status & 0x0F;
+            if (canal < 4 && ((type === 0x90 && ECRAN_NOTES.indexOf(data1) >= 0)
+                    || (type === 0xB0 && ECRAN_CC.indexOf(data1) >= 0))) {
+                return;
+            }
+        }
+        sendDeBase.call(P, status, data1, data2, force);
+    };
+    var send14DeBase = P.send14;
+    P.send14 = function(status, msb, value) {
+        if (P.rbConnecte && (status & 0x0F) < 4 && ECRAN_CC.indexOf(msb) >= 0) {
+            return;
+        }
+        send14DeBase.apply(P, arguments);
+    };
+
+    // ---- Synchronisation avec la skin MonDJ -------------------------------------
+    function skin(cle, valeur) {
+        engine.setValue("[Skin]", cle, valeur);
+    }
+    var modeLedsDeBase = P.updateModeLeds;
+    P.updateModeLeds = function(deck) {
+        modeLedsDeBase.apply(P, arguments);
+        if (P.deck[deck]) { skin("ddj_pads_" + deck, P.deck[deck].mode); }
+    };
+    var selectDeBase = P.beatFxSelect;
+    P.beatFxSelect = function(_c, control, value) {
+        selectDeBase.apply(P, arguments);
+        if (value) { skin("ddj_fx_pos", control - P.beatFxNote.select); }
+    };
+    var channelDeBase = P.beatFxChannel;
+    P.beatFxChannel = function(_c, control, value) {
+        channelDeBase.apply(P, arguments);
+        if (value) { skin("ddj_fx_ch", control - P.beatFxNote.channel); }
+    };
+    var onDeBase = P.setBeatFx;
+    P.setBeatFx = function(on) {
+        onDeBase.apply(P, arguments);
+        skin("ddj_fx_on", on ? 1 : 0);
+    };
+    var colorDeBase = P.applyColorFx;
+    P.applyColorFx = function() {
+        colorDeBase.apply(P, arguments);
+        skin("ddj_colorfx", P.colorFx || 0);
+    };
+
+    // ---- Demarrage / arret -------------------------------------------------
+    var initDeBase = P.init;
+    P.init = function() {
+        chargerBeatFx(1);                            // ECHO par defaut
+        engine.setValue("[Skin]", "ddj_fx_beat", P.beatFx.beatIndex);
+        P.decks.forEach(function(deck) { engine.setValue("[Skin]", "ddj_jump_" + deck, 0); });
+        chargerSlots(3, PAD_UNITE[3]);
+        chargerSlots(4, PAD_UNITE[4]);
+        [3, 4].forEach(function(u) {
+            var unit = "[EffectRack1_EffectUnit" + u + "]";
+            if (engine.getParameter(unit, "mix") < 0.3) { engine.setParameter(unit, "mix", 0.6); }
+        });
+        initDeBase.apply(P, arguments);
+        clicsTimer = engine.beginTimer(200, brancherClics);
+        if (CONNEXION_REKORDBOX) {
+            rb.timer = engine.beginTimer(200, tic);
+        }
+        if (CONNEXION_REKORDBOX === "externe") {
+            P.rbConnecte = true;
+            journal("connexion rekordbox : faite avant Mixxx, keepalive actif");
+            rb.reglagesAEnvoyer = true;          // envoyes au 1er tic (la sortie MIDI s'ouvre apres init)
+            P.setBeatFx(P.beatFx.on);
+        }
+        P.decks.forEach(function(deck) {
+            P.listen(groupe(deck), "stem_count", function() {
+                appliquer(deck);
+                P.renderMode(deck, P.mode.sampler);
+            });
+            for (var s = 1; s <= 4; s++) {
+                P.listen(stemGroupe(deck, s), "mute", function() {
+                    P.renderMode(deck, P.mode.sampler);
+                });
+            }
+        });
+    };
+
+    var shutdownDeBase = P.shutdown;
+    P.shutdown = function() {
+        if (rb.timer) { engine.stopTimer(rb.timer); rb.timer = 0; }
+        if (echoOut.timer) { engine.stopTimer(echoOut.timer); }
+        finEchoOut();
+        P.decks.forEach(function(deck) {
+            if (aDesStems(deck)) {
+                volumesStems(deck, 1, 1);
+                for (var s = 1; s <= 4; s++) { engine.setValue(stemGroupe(deck, s), "mute", 0); }
+            }
+        });
+        shutdownDeBase.apply(P, arguments);
+    };
+})();
