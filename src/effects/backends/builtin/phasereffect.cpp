@@ -4,10 +4,7 @@
 #include "engine/effects/engineeffectparameter.h"
 #include "util/math.h"
 
-namespace {
-constexpr unsigned int updateCoef = 32;
-constexpr auto kDoublePi = static_cast<CSAMPLE>(2.0 * M_PI);
-} // namespace
+#include <cmath>
 
 // static
 QString PhaserEffect::getId() {
@@ -145,31 +142,46 @@ void PhaserEffect::processChannel(
         // periodParameter is a number of seconds
         periodSamples = std::max(periodParameter, 1 / 4.0) * engineParameters.sampleRate();
     }
-    // freqSkip is used to calculate the phase independently for each channel,
-    // so do not multiply periodSamples by the number of channels.
-    const auto freqSkip = static_cast<CSAMPLE>(1.0f / periodSamples * kDoublePi);
 
-    const auto feedback = static_cast<CSAMPLE>(m_pFeedbackParameter->value());
+    const auto feedback = static_cast<CSAMPLE>(m_pFeedbackParameter->value() * 0.7);
     const auto range = static_cast<CSAMPLE>(m_pRangeParameter->value());
     const auto stages = static_cast<int>(m_pStagesParameter->value());
+
+    // MonDJ : balayage logarithmique (comme un phaser analogique / Pioneer) entre
+    // 200 Hz et jusqu'a 4 kHz selon "range", avec un LFO en triangle cale sur le temps.
+    // L'ancien moteur balayait lineairement jusqu'a 0 Hz : son creux et sifflant.
+    constexpr double kMinHz = 200.0;
+    const double maxHz = kMinHz * std::pow(20.0, static_cast<double>(range));
+    const double nyquistGuard = 0.45 * engineParameters.sampleRate();
+    const double logSpan = std::log(math_min(maxHz, nyquistGuard) / kMinHz);
+    const double piOverRate = M_PI / engineParameters.sampleRate();
+    const double phaseStep = 1.0 / math_max(periodSamples, 1.0);
 
     CSAMPLE* oldInLeft = pState->oldInLeft;
     CSAMPLE* oldOutLeft = pState->oldOutLeft;
     CSAMPLE* oldInRight = pState->oldInRight;
     CSAMPLE* oldOutRight = pState->oldOutRight;
 
-    // Using two sets of coefficients for left and right channel
     CSAMPLE filterCoefLeft = 0;
     CSAMPLE filterCoefRight = 0;
 
-    CSAMPLE left = 0, right = 0;
+    CSAMPLE left = pState->lastLeft;
+    CSAMPLE right = pState->lastRight;
 
     CSAMPLE_GAIN oldDepth = pState->oldDepth;
     const CSAMPLE_GAIN depthDelta = (depth - oldDepth) / engineParameters.framesPerBuffer();
     const CSAMPLE_GAIN depthStart = oldDepth + depthDelta;
 
-    const auto stereoCheck = static_cast<int>(m_pStereoParameter->value());
+    const bool stereo = m_pStereoParameter->toBool();
     int counter = 0;
+
+    auto coefFor = [&](double phase) {
+        // triangle 0..1..0
+        const double tri = phase < 0.5 ? phase * 2.0 : 2.0 - phase * 2.0;
+        const double hz = kMinHz * std::exp(logSpan * tri);
+        const double t = std::tan(hz * piOverRate);
+        return static_cast<CSAMPLE>((1.0 - t) / (1.0 + t));
+    };
 
     for (SINT i = 0;
             i < engineParameters.samplesPerBuffer();
@@ -177,28 +189,15 @@ void PhaserEffect::processChannel(
         left = pInput[i] + std::tanh(left * feedback);
         right = pInput[i + 1] + std::tanh(right * feedback);
 
-        // For stereo enabled, the channels are out of phase
-        pState->leftPhase = fmodf(pState->leftPhase + freqSkip, kDoublePi);
-        pState->rightPhase = fmodf(
-                pState->rightPhase + freqSkip + static_cast<float>(M_PI) * stereoCheck,
-                kDoublePi);
+        double phase = pState->lfoPhase + phaseStep;
+        phase -= std::floor(phase);
+        pState->lfoPhase = phase;
 
-        // Updating filter coefficients once every 'updateCoef' samples to avoid
-        // extra computing
-        if ((counter++) % updateCoef == 0) {
-            const auto delayLeft = static_cast<CSAMPLE>(0.5 + 0.5 * sin(pState->leftPhase));
-            const auto delayRight = static_cast<CSAMPLE>(0.5 + 0.5 * sin(pState->rightPhase));
-
-            // Coefficient computing based on the following:
-            // https://ccrma.stanford.edu/~jos/pasp/Classic_Virtual_Analog_Phase.html
-            CSAMPLE wLeft = range * delayLeft;
-            CSAMPLE wRight = range * delayRight;
-
-            CSAMPLE tanwLeft = std::tanh(wLeft / 2);
-            CSAMPLE tanwRight = std::tanh(wRight / 2);
-
-            filterCoefLeft = (1.0f - tanwLeft) / (1.0f + tanwLeft);
-            filterCoefRight = (1.0f - tanwRight) / (1.0f + tanwRight);
+        if ((counter++) % 8 == 0) {
+            filterCoefLeft = coefFor(phase);
+            double phaseRight = stereo ? phase + 0.5 : phase;
+            phaseRight -= std::floor(phaseRight);
+            filterCoefRight = coefFor(phaseRight);
         }
 
         left = processSample(left, oldInLeft, oldOutLeft, filterCoefLeft, stages);
@@ -206,10 +205,11 @@ void PhaserEffect::processChannel(
 
         const CSAMPLE_GAIN depth = depthStart + depthDelta * (i / engineParameters.channelCount());
 
-        // Computing output combining the original and processed sample
         pOutput[i] = pInput[i] * (1.0f - 0.5f * depth) + left * depth * 0.5f;
         pOutput[i + 1] = pInput[i + 1] * (1.0f - 0.5f * depth) + right * depth * 0.5f;
     }
 
+    pState->lastLeft = left;
+    pState->lastRight = right;
     pState->oldDepth = depth;
 }

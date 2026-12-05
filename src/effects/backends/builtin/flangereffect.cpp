@@ -4,6 +4,8 @@
 #include "engine/effects/engineeffectparameter.h"
 #include "util/math.h"
 
+#include <cmath>
+
 namespace {
 
 // Gain correction was verified with replay gain and default parameters
@@ -95,6 +97,17 @@ EffectManifestPointer FlangerEffect::getManifest() {
     triplet->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
     triplet->setRange(0, 0, 1);
 
+    // MonDJ : mode Mobius (balayage sans fin type Shepard, comme les DJM Pioneer)
+    EffectManifestParameterPointer mobius = pManifest->addParameter();
+    mobius->setId("mobius");
+    mobius->setName(QObject::tr("Mobius"));
+    mobius->setShortName(QObject::tr("Mobius"));
+    mobius->setDescription(QObject::tr(
+            "0 = flanger, 1 = Mobius saw (endless rise), 2 = Mobius triangle"));
+    mobius->setValueScaler(EffectManifestParameter::ValueScaler::Integral);
+    mobius->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
+    mobius->setRange(0, 0, 2);
+
     return pManifest;
 }
 
@@ -106,6 +119,7 @@ void FlangerEffect::loadEngineEffectParameters(
     m_pRegenParameter = parameters.value("regen");
     m_pMixParameter = parameters.value("mix");
     m_pTripletParameter = parameters.value("triplet");
+    m_pMobiusParameter = parameters.value("mobius");
 }
 
 void FlangerEffect::processChannel(
@@ -173,6 +187,19 @@ void FlangerEffect::processChannel(
     CSAMPLE* delayLeft = pState->delayLeft;
     CSAMPLE* delayRight = pState->delayRight;
 
+    const int mobiusMode = static_cast<int>(std::lround(m_pMobiusParameter->value()));
+    const double framesPerMs = engineParameters.sampleRate() / 1000.0;
+    // lecture interpolee dans la ligne a retard
+    auto readDelay = [&](const CSAMPLE* pBuffer, double delayFrames) {
+        const SINT whole = static_cast<SINT>(std::floor(delayFrames));
+        const SINT framePrev = (static_cast<SINT>(pState->delayPos) - whole +
+                                       2 * kBufferLenth) %
+                kBufferLenth;
+        const SINT frameNext = (framePrev - 1 + kBufferLenth) % kBufferLenth;
+        const auto frac = static_cast<CSAMPLE_GAIN>(delayFrames - static_cast<double>(whole));
+        return pBuffer[framePrev] + frac * (pBuffer[frameNext] - pBuffer[framePrev]);
+    };
+
     int rampIndex = 0;
     for (SINT i = 0;
             i < engineParameters.samplesPerBuffer();
@@ -189,27 +216,33 @@ void FlangerEffect::processChannel(
         }
 
         auto periodFraction = pState->lfoFrames / static_cast<float>(lfoPeriodFrames);
-        double delayMs = manual_ramped + width_ramped / 2 * sin(M_PI * 2.0f * periodFraction);
-        double delayFrames = delayMs * engineParameters.sampleRate() / 1000;
-
-        SINT framePrev =
-                (pState->delayPos - static_cast<SINT>(floor(delayFrames)) +
-                        kBufferLenth) %
-                kBufferLenth;
-        SINT frameNext =
-                (pState->delayPos - static_cast<SINT>(ceil(delayFrames)) +
-                        kBufferLenth) %
-                kBufferLenth;
-        CSAMPLE prevLeft = delayLeft[framePrev];
-        CSAMPLE nextLeft = delayLeft[frameNext];
-
-        CSAMPLE prevRight = delayRight[framePrev];
-        CSAMPLE nextRight = delayRight[frameNext];
-
-        const CSAMPLE_GAIN frac = static_cast<CSAMPLE_GAIN>(
-                delayFrames - floorf(static_cast<float>(delayFrames)));
-        CSAMPLE delayedSampleLeft = prevLeft + frac * (nextLeft - prevLeft);
-        CSAMPLE delayedSampleRight = prevRight + frac * (nextRight - prevRight);
+        CSAMPLE delayedSampleLeft;
+        CSAMPLE delayedSampleRight;
+        if (mobiusMode > 0) {
+            // deux voix decalees d'un demi-cycle, chacune en fondu sin^2 (somme = 1) :
+            // l'une s'efface pendant que l'autre arrive -> le balayage monte sans fin.
+            if (pState->lfoFrames == 0) {
+                pState->mobiusDown = mobiusMode == 2 ? !pState->mobiusDown : false;
+            }
+            delayedSampleLeft = 0;
+            delayedSampleRight = 0;
+            for (int voice = 0; voice < 2; ++voice) {
+                double p = periodFraction + 0.5 * voice;
+                p -= std::floor(p);
+                const double s = pState->mobiusDown ? 1.0 - p : p;
+                const double amp = std::pow(std::sin(M_PI * p), 2.0);
+                // 10 ms -> 0.5 ms en exponentiel : les creux montent regulierement
+                const double delayFrames = 10.0 * std::pow(0.05, s) * framesPerMs;
+                delayedSampleLeft += static_cast<CSAMPLE>(amp) * readDelay(delayLeft, delayFrames);
+                delayedSampleRight += static_cast<CSAMPLE>(amp) * readDelay(delayRight, delayFrames);
+            }
+        } else {
+            const double delayMs = manual_ramped +
+                    width_ramped / 2 * sin(M_PI * 2.0f * periodFraction);
+            const double delayFrames = delayMs * framesPerMs;
+            delayedSampleLeft = readDelay(delayLeft, delayFrames);
+            delayedSampleRight = readDelay(delayRight, delayFrames);
+        }
 
         delayLeft[pState->delayPos] = tanh_approx(pInput[i] + regen_ramped * delayedSampleLeft);
         delayRight[pState->delayPos] =

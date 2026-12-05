@@ -16,8 +16,9 @@ class PhaserGroupState final : public EffectState {
     ~PhaserGroupState() override = default;
 
     void clear() {
-        leftPhase = 0;
-        rightPhase = 0;
+        lfoPhase = 0.0;
+        lastLeft = 0;
+        lastRight = 0;
         oldDepth = 0;
         SampleUtil::clear(oldInLeft, MAXSTAGES);
         SampleUtil::clear(oldOutLeft, MAXSTAGES);
@@ -29,8 +30,9 @@ class PhaserGroupState final : public EffectState {
     CSAMPLE oldInRight[MAXSTAGES];
     CSAMPLE oldOutLeft[MAXSTAGES];
     CSAMPLE oldOutRight[MAXSTAGES];
-    CSAMPLE leftPhase;
-    CSAMPLE rightPhase;
+    double lfoPhase;
+    CSAMPLE lastLeft;
+    CSAMPLE lastRight;
     CSAMPLE_GAIN oldDepth;
 };
 

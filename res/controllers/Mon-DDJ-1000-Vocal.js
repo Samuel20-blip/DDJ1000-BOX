@@ -38,14 +38,14 @@
         "REVERB": [[E.reverb, {}]],
         "TRANS": [[E.tremolo, {parameter3: 0.45}]],                    // coupure franche (onde carree)
         "ENIGMA JET": [[E.flanger, {parameter2: 0.7, parameter4: 0.6, parameter5: 0.9}],
-                       [E.phaser, {parameter2: 0.85, parameter5: 1}]],    // plus fort
+                       [E.phaser, {parameter2: 0.8, parameter4: 0.636}]],  // 8 etages, plus de retour
         "FLANGER": [[E.flanger, {}]],
         "PHASER": [[E.phaser, {}]],
         "PITCH": [[E.pitch, {}]],
-        // MOBIUS : le balayage du flanger est pilote par le script (voir mobius()),
-        // en dents de scie (SAW : monte puis repart) ou en triangle (TRI : monte et redescend)
-        "MOBIUS SAW": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
-        "MOBIUS TRI": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
+        // MOBIUS : moteur Mobius integre au flanger (parametre 7) : SAW monte sans fin,
+        // TRI monte puis redescend. Un cycle = la valeur BEAT.
+        "MOBIUS SAW": [[E.flanger, {parameter4: 0.55, parameter5: 0.9, parameter7: 0.5}]],
+        "MOBIUS TRI": [[E.flanger, {parameter4: 0.55, parameter5: 0.9, parameter7: 1}]],
         // ROLL / SLIP ROLL : un echo qui capture un temps de musique puis le repete
         // (retour au maximum) ; LEVEL/DEPTH dose la boucle comme sur un mixeur Pioneer.
         "SLIP ROLL": [[E.echo, {parameter2: 1, parameter3: 0, parameter4: 0}]],
@@ -68,8 +68,9 @@
     var REGLAGES = {};
     REGLAGES[E.echo] = {parameter2: 0.55, parameter4: 1};                       // retour, envoi
     REGLAGES[E.reverb] = {parameter1: 0.45, parameter2: 0.7, parameter3: 0.45, parameter4: 0.55}; // duree, bande, amorti, envoi
-    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7};   // largeur, manuel, regen, mix
-    REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
+    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
+    // nouveau moteur phaser : 200 Hz -> 4 kHz, 6 etages, profondeur max, retour modere
+    REGLAGES[E.phaser] = {parameter2: 0.7, parameter3: 1, parameter4: 0.4545, parameter5: 1, parameter7: 0};
     REGLAGES[E.tremolo] = {parameter1: 1};                                      // profondeur
     REGLAGES[E.bitcrusher] = {parameter1: 0.35, parameter2: 0.35};
     REGLAGES[E.autopan] = {parameter3: 1};                                      // largeur
@@ -460,6 +461,7 @@
         if (!on || nom.indexOf("MOBIUS") !== 0) { return; }
         var dent = nom === "MOBIUS SAW";
         mob.phase = 0;
+        return;   // le balayage est maintenant fait par le moteur audio (flanger, mode Mobius)
         mob.timer = engine.beginTimer(25, function() {
             var cycle = Math.max(1, P.beatValue()) * 60 / tempoActuel();      // secondes
             mob.phase = (mob.phase + 0.025 / cycle) % 1;

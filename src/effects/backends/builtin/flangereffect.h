@@ -28,7 +28,8 @@ struct FlangerGroupState : public EffectState {
               prev_regen(0),
               prev_mix(0),
               prev_width(0),
-              prev_manual(static_cast<CSAMPLE_GAIN>(kCenterDelayMs)) {
+              prev_manual(static_cast<CSAMPLE_GAIN>(kCenterDelayMs)),
+              mobiusDown(false) {
         SampleUtil::clear(delayLeft, kBufferLenth);
         SampleUtil::clear(delayRight, kBufferLenth);
     }
@@ -43,6 +44,7 @@ struct FlangerGroupState : public EffectState {
     CSAMPLE_GAIN prev_mix;
     CSAMPLE_GAIN prev_width;
     CSAMPLE_GAIN prev_manual;
+    bool mobiusDown;
 };
 
 class FlangerEffect : public EffectProcessorImpl<FlangerGroupState> {
@@ -75,6 +77,7 @@ class FlangerEffect : public EffectProcessorImpl<FlangerGroupState> {
     EngineEffectParameterPointer m_pRegenParameter;
     EngineEffectParameterPointer m_pMixParameter;
     EngineEffectParameterPointer m_pTripletParameter;
+    EngineEffectParameterPointer m_pMobiusParameter;
 
     DISALLOW_COPY_AND_ASSIGN(FlangerEffect);
 };
