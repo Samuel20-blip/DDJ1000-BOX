@@ -151,6 +151,11 @@ void WPushButton::setup(const QDomNode& node, const SkinContext& context) {
             if (p) {
                 m_leftButtonMode = p->getButtonMode();
             }
+            // DDJ-1000BOX : <LeftClickIsToggle> = un simple clic allume / eteint (pas
+            // d'appui long, ex. SYNC qui se desactivait au relachement d'un clic court)
+            if (context.selectBool(node, "LeftClickIsToggle", false)) {
+                m_leftButtonMode = mixxx::control::ButtonMode::Toggle;
+            }
         }
         if (leftConnection->getEmitOption() &
                 ControlParameterWidgetConnection::EMIT_DEFAULT) {

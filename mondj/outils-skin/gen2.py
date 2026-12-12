@@ -292,7 +292,8 @@ def platine(d):
     ch = f"[Channel{d}]"
     jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>154f,154f</Size><Channel>{d}</Channel></MondjPlatter>"
     # SYNC discret tout pres de la jog : vers 5 h a gauche, vers 7 h a droite (gris ; blanc quand il est actif)
-    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "46f,16f")
+    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "46f,16f").replace(
+        "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
     bas = H(SP + sync + label("", "Gap", "4f,10f"), policy="me,min") if d == 1 else \
         H(label("", "Gap", "4f,10f") + sync + SP, policy="me,min")
     return V(label("", "Gap", "0me,6f") + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
@@ -374,13 +375,18 @@ def skin():
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
+              '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echo">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", size="0me,96f")
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f")
-    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f")
+    # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
+    # pour agrandir la bibliotheque ; waveforms et infos des morceaux restent visibles
+    cacher = ("<Connection><ConfigKey>[Skin],show_maximized_library</ConfigKey>"
+              "<Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection>")
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f", extra=cacher)
+    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f", extra=cacher)
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>

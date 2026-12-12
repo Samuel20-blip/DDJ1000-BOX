@@ -4,6 +4,10 @@
 
 #include <QThread>
 #include <QTimer>
+#include <QElapsedTimer>
+#include <QLabel>
+#include <QCoreApplication>
+#include <QEventLoop>
 
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -383,15 +387,39 @@ void MixxxMainWindow::initialize() {
     do {
         retryClicked = false;
         SoundDeviceStatus result = m_pCoreServices->getSoundManager()->setupDevices();
-        // MonDJ : un pilote ASIO encore occupe (DDJ qui vient de s'allumer, autre logiciel
-        // qui le relache) refuse parfois de demarrer. On recharge le pilote et on reessaie
-        // tout seul, en laissant de plus en plus de temps, avant d'afficher la fenetre d'erreur.
-        for (int essai = 1; essai <= 4 && result != SoundDeviceStatus::Ok; ++essai) {
-            qWarning() << "MonDJ : le son n'a pas demarre, nouvel essai automatique" << essai
-                       << "sur 4";
-            QThread::msleep(static_cast<unsigned long>(1000 * essai));
-            m_pCoreServices->getSoundManager()->clearAndQueryDevices();
-            result = m_pCoreServices->getSoundManager()->setupDevices();
+        // MonDJ : juste apres la connexion facon rekordbox (faite par Mon DJ.exe), le DDJ-1000
+        // reconfigure son audio et son pilote ASIO refuse de demarrer pendant environ 30 s
+        // (« Unanticipated host error » dans mixxx.log). On reessaie tout seul pendant
+        // 60 s au plus, avec un petit message, avant d'afficher la fenetre d'erreur.
+        if (result != SoundDeviceStatus::Ok) {
+            QLabel attente(tr("Le DDJ-1000 prépare son audio…\nMixxx réessaie tout seul, un instant."));
+            attente.setWindowFlags(Qt::SplashScreen | Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint);
+            attente.setAlignment(Qt::AlignCenter);
+            attente.setStyleSheet(QStringLiteral(
+                    "QLabel { background-color: #1d1e23; color: #e9eaee; font-size: 15px;"
+                    " border: 1px solid #3a3b42; padding: 24px 36px; }"));
+            attente.show();
+            QElapsedTimer chrono;
+            chrono.start();
+            int essai = 0;
+            while (result != SoundDeviceStatus::Ok && chrono.elapsed() < 60000) {
+                ++essai;
+                qWarning() << "MonDJ : le son n'a pas demarre, nouvel essai automatique" << essai
+                           << "apres" << chrono.elapsed() / 1000 << "s";
+                // attente de 2 s sans figer l'affichage du message
+                QElapsedTimer pause;
+                pause.start();
+                while (pause.elapsed() < 2000) {
+                    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents, 50);
+                    QThread::msleep(50);
+                }
+                m_pCoreServices->getSoundManager()->clearAndQueryDevices();
+                result = m_pCoreServices->getSoundManager()->setupDevices();
+            }
+            attente.hide();
+            if (result == SoundDeviceStatus::Ok) {
+                qInfo() << "MonDJ : son demarre apres" << chrono.elapsed() / 1000 << "s";
+            }
         }
         if (result == SoundDeviceStatus::ErrorDeviceCount ||
                 result == SoundDeviceStatus::ErrorExcessiveOutputChannel) {
