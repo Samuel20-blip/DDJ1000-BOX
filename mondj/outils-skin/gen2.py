@@ -5,6 +5,7 @@ import os
 
 S = "skins:MonDJ/"
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "res", "skins", "MonDJ")
+CENTRE = 372                               # largeur du centre (infos, mixeur, crossfader)
 COUL = {1: "#8b6cf6", 2: "#22c3b5"}       # violet deck A, turquoise deck B (anneaux, accents)
 VAGUE = {1: ("#c8e8a317", "#c88b6cf6"), 2: ("#c83b82f6", "#c822c3b5")}  # translucide (alpha c8)
 
@@ -93,17 +94,18 @@ def topbar():
                "<Connection><ConfigKey>[App],audio_latency_usage</ConfigKey></Connection></VuMeter>",
                policy="min,min"), obj="CpuBox", policy="min,min",
              extra="<Connection><ConfigKey>[App],audio_latency_overload</ConfigKey><BindProperty>highlight</BindProperty></Connection>"))
-    edit = toggle("\u270e GRILLE", "[Skin],mondj_grille", "TopBtn", "90f,24f")
-    return H(label("DDJ-1000BOX", "Logo", "160f,0me") + edit + SP + label("DDJ-1000BOX", "AppTitle", "0me,0me") + SP + cpu,
-             obj="TopBar", size="0me,40f")
+    return H(label("", "Logo", "160f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "116f,0me")
+             + label("PRO", "AppPro", "40f,0me") + SP + H(SP + cpu, size="160f,0me"),
+             obj="TopBar", size="0me,38f")
 
 
 # ------------------------------------------------------------------ grandes waveforms
 def waveform(d):
     a, b = VAGUE[d]
-    return (f"<Visual><ObjectName>Wave{d}</ObjectName><SizePolicy>me,me</SizePolicy><Channel>{d}</Channel>"
-            f"<BgColor>#0b0b0e</BgColor><SignalColor>{b}</SignalColor>"
-            f"<SignalHighColor>{b}</SignalHighColor><SignalMidColor>{b}</SignalMidColor><SignalLowColor>{a}</SignalLowColor>"
+    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,60me</Size><Channel>{d}</Channel>"
+            "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor>"
+            "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
+            "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
             "<BeatColor>#40ffffff</BeatColor><AxesColor>#00000000</AxesColor>"
             "<PlayPosColor>#ffffff</PlayPosColor><EndOfTrackColor>#ff3b3b</EndOfTrackColor>"
             "<DefaultMark><Align>top|left</Align><Color>#e8a317</Color><TextColor>#0b0b0e</TextColor><Text> %1 </Text></DefaultMark>"
@@ -114,15 +116,17 @@ def waveform(d):
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,96me")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,124me")
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
 def overview(d):
     a, b = VAGUE[d]
-    return (f"<Overview><ObjectName>Overview</ObjectName><Size>0me,34f</Size><Channel>{d}</Channel>"
-            f"<BgColor>#0b0b0e</BgColor><SignalColor>{COUL[d]}</SignalColor><PlayPosColor>#ffffff</PlayPosColor>"
-            "<EndOfTrackColor>#ff3b3b</EndOfTrackColor><PlayedOverlayColor>#90000000</PlayedOverlayColor>"
+    return (f"<Overview><ObjectName>Overview</ObjectName><Size>0me,28f</Size><Channel>{d}</Channel>"
+            "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor><PlayPosColor>#ffffff</PlayPosColor>"
+            "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
+            "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
+            "<EndOfTrackColor>#ff3b3b</EndOfTrackColor><PlayedOverlayColor>#00000000</PlayedOverlayColor>"
             "<DefaultMark><Align>top|left</Align><Color>#e8a317</Color><TextColor>#0b0b0e</TextColor><Text>%1</Text></DefaultMark>"
             "<Mark><Control>cue_point</Control><Text>C</Text><Align>top|left</Align><Color>#ffffff</Color><TextColor>#0b0b0e</TextColor></Mark>"
             f"<Connection><ConfigKey>[Channel{d}],playposition</ConfigKey></Connection></Overview>")
@@ -141,9 +145,9 @@ def grille(d):
 def deck_info(d):
     ch = f"[Channel{d}]"
     titre = V(f"<TrackProperty><ObjectName>Title</ObjectName><Size>0me,22f</Size><Property>title</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
-              + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0me,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
-                  + f"<Number><ObjectName>BpmSmall</ObjectName><Size>70f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
-                  + label("BPM", "Unit", "28f,18f"), policy="me,min"),
+              + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0min,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
+                  + f"<Number><ObjectName>BpmSmall</ObjectName><Size>56f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
+                  + label("BPM", "Unit", "40f,18f") + SP, policy="me,min"),
               obj="TitleBox", policy="me,min")
     temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>140f,22f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
               + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>140f,18f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
@@ -155,8 +159,8 @@ def deck_info(d):
     art = (f"<CoverArt><ObjectName>Art</ObjectName><Size>42f,42f</Size><Channel>{d}</Channel></CoverArt>")
     ligne = H(art + titre + temps + cle, obj="InfoLine", policy="me,min")
     # bande des sections (remplie par l'analyse des phrases)
-    sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,16f</Size><Channel>{d}</Channel></SectionStrip>"
-    return V(ligne + overview(d) + sections + grille(d), obj=f"Info{d}", policy="me,min")
+    sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,17f</Size><Channel>{d}</Channel></SectionStrip>"
+    return V(ligne + overview(d) + sections + grille(d), obj=f"Info{d}", size="0me,0min")
 
 
 # ------------------------------------------------------------------ centre : PHRASES / EFFETS
@@ -187,7 +191,7 @@ def centre():
                 obj="FxCard", policy="me,me")
     effets = H(beatfx + colorfx, obj="Effets", policy="me,me")
     pages = stack("[Skin],mondj_centre", [("[Skin],mondj_centre_0", phrases), ("[Skin],mondj_centre_1", effets)], "CentreStack", "me,me")
-    return V(onglets + pages, obj="Centre", policy="me,min")
+    return V(onglets + pages, obj="Centre", size=f"{CENTRE}f,0me")
 
 
 # ------------------------------------------------------------------ pads (synchronises avec le DDJ)
@@ -250,7 +254,9 @@ def pads(d):
     pages.append(grid(sec))
     modes = MODES + [("SECTIONS", "sections")]
     pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,me")
-    titre = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,22f")) for n, _ in modes], "FxStack", "me,min")
+    nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
+    edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>84f,22f</Size><Channel>{d}</Channel></MondjEditMenu>"
+    titre = H(nom + edit + label("", "Gap", "8f,22f"), obj="PadHead", size="0me,30f")
     return V(titre + pile, obj="PadBox", policy="me,me")
 
 
@@ -261,12 +267,12 @@ def tempo(d):
              + f"<NumberRate><ObjectName>Rate</ObjectName><Size>74f,16f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},rate</ConfigKey></Connection></NumberRate>"
              + H(SP + slider(f"{ch},rate", size="24f,0me") + SP, policy="me,me")
              + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
-             obj="TempoBox", size="88f,0me")
+             obj="TempoBox", size="92f,0me")
 
 
 def platine(d):
     return V(f"<MondjPlatter><ObjectName>Platter</ObjectName><SizePolicy>me,me</SizePolicy><Channel>{d}</Channel></MondjPlatter>",
-             obj="PlatterBox", size="196f,0me")
+             obj="PlatterBox", size="190f,0me")
 
 
 def deck(d):
@@ -283,14 +289,18 @@ def canal(d):
     knobs = (knob_lbl("GAIN", f"{ch},pregain") + knob_lbl("HIGH", f"{eq},parameter3") + knob_lbl("MID", f"{eq},parameter2")
              + knob_lbl("LOW", f"{eq},parameter1")
              + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
-    fader = H(SP + vu(f"{ch},vu_meter", "6f,0me") + slider(f"{ch},volume", size="28f,0me") + SP, obj="FaderRow", policy="me,me")
-    return V(V(knobs, policy="min,min") + toggle("CUE", f"{ch},pfl", "Pfl", "0me,20f") + fader, obj="Channel", size="62f,0me")
+    colonne = V(knobs, obj="KnobCol", size="54f,0me")
+    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0me") + SP, policy="me,me"),
+              obj="FaderCol", size="50f,0me")
+    meter = V(SPV + vu(f"{ch},vu_meter", "10f,120f"), obj="VuCol", size="14f,0me")
+    corps = meter + fader + colonne if d == 1 else colonne + fader + meter
+    return H(corps, obj="Channel", policy="min,me")
 
 
 def mixer():
     master = V(label("MASTER", "KnobLbl", "30f,12f") + H(vu("[Main],vu_meter_left", "6f,0me") + vu("[Main],vu_meter_right", "6f,0me"),
                obj="MasterVu", policy="min,me"), obj="MasterBox", size="30f,0me")
-    return H(canal(1) + master + canal(2), obj="Mixer", policy="min,me")
+    return H(SP + canal(1) + master + canal(2) + SP, obj="Mixer", size=f"{CENTRE}f,0me")
 
 
 # ------------------------------------------------------------------ transport
@@ -312,7 +322,7 @@ def transport(d):
 
 
 def xfader():
-    return H(SP + slider("[Master],crossfader", True, "170f,26f") + SP, obj="Xfader", size="200f,0me")
+    return H(SP + slider("[Master],crossfader", True, "200f,30f") + SP, obj="Xfader", size=f"{CENTRE}f,0me")
 
 
 # ------------------------------------------------------------------ bibliotheque
@@ -338,8 +348,8 @@ def skin():
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", policy="me,min")
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,236f")
-    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,52f")
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,212f")
+    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,54f")
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>
@@ -400,22 +410,28 @@ QSS = """/* DDJ-1000BOX - theme facon djay Pro */
 #GridLbl { font-size: 9px; font-weight: bold; color: #e8a317; }
 #PhraseNav { background: transparent; border: none; font-size: 11px; color: #c9ccd3; }
 #Logo { font-size: 13px; font-weight: bold; color: #8b8e97; padding-left: 12px; }
-#AppTitle { font-size: 19px; font-weight: bold; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#AppTitle { font-size: 18px; font-weight: bold; color: #e9eaee; qproperty-alignment: 'AlignRight|AlignVCenter'; }
+#AppPro { font-size: 18px; color: #8b8e97; padding-left: 6px; qproperty-alignment: 'AlignLeft|AlignVCenter'; }
+#PadHead { background-color: #141417; }
+#EditBtn { font-size: 11px; }
+#KnobCol, #FaderCol, #VuCol { padding-top: 4px; }
 #CpuBox { padding-right: 12px; }
 #CpuBox[highlight="1"] #CpuLbl { color: #ff4d4d; }
 #CpuLbl { font-size: 10px; font-weight: bold; color: #8b8e97; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
 #Info1, #Info2 { padding: 6px 10px 4px 10px; }
-#Title { font-size: 16px; color: #e9eaee; padding-left: 8px; }
-#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 8px; }
+#Title { font-size: 16px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
+#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 10px; }
+#Unit { padding-left: 4px; }
+#BpmSmall { qproperty-alignment: 'AlignRight|AlignVCenter'; }
 #Remain { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignRight; }
 #Duration { qproperty-alignment: AlignRight; }
 #KeyBox { border-left: 1px solid #2a2b30; padding-left: 8px; }
 #KeyBig { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
-#Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; min-width: 300px; max-width: 420px; }
+#Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #TabL, #TabR { font-size: 10px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
 #TabL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
 #TabR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }

@@ -1,5 +1,9 @@
 #include "woverview.h"
 
+#include <algorithm>
+
+#include "mondj/sectioncontrol.h"
+
 #include <QBrush>
 #include <QColor>
 #include <QGuiApplication>
@@ -722,8 +726,11 @@ void WOverview::paintEvent(QPaintEvent* pEvent) {
         drawEndOfTrackBackground(&painter);
         drawAxis(&painter);
         drawWaveformPixmap(&painter);
-        drawPlayedOverlay(&painter);
-        drawMinuteMarkers(&painter);
+        drawMondjSections(&painter);
+        if (!mondjFlipped()) {
+            drawPlayedOverlay(&painter);
+            drawMinuteMarkers(&painter);
+        }
         drawPlayPosition(&painter);
         drawEndOfTrackFrame(&painter);
         drawAnalyzerProgress(&painter);
@@ -734,11 +741,17 @@ void WOverview::paintEvent(QPaintEvent* pEvent) {
             const auto gain = static_cast<CSAMPLE_GAIN>(length() - 2) /
                     static_cast<CSAMPLE_GAIN>(trackSamples);
 
-            drawRangeMarks(&painter, offset, gain);
-            drawMarks(&painter, offset, gain);
+            const bool flipped = mondjFlipped();
+            if (!flipped) {
+                // en mode flip, les reperes seraient au mauvais endroit : on les cache
+                drawRangeMarks(&painter, offset, gain);
+                drawMarks(&painter, offset, gain);
+            }
             drawPickupPosition(&painter);
             drawTimeRuler(&painter);
-            drawMarkLabels(&painter, offset, gain);
+            if (!flipped) {
+                drawMarkLabels(&painter, offset, gain);
+            }
         }
     }
 
@@ -820,7 +833,79 @@ void WOverview::drawWaveformPixmap(QPainter* pPainter) {
         m_diffGain = diffGain;
     }
 
+    mondj::SectionControl* pSections = mondj::SectionControl::forGroup(m_group);
+    if (pSections && pSections->isFlipped() && m_orientation == Qt::Horizontal &&
+            pSections->data().durationSec > 0.0) {
+        // chanson « flippee » : chaque section est redessinee a sa place dans l'ordre de lecture
+        const double dur = pSections->data().durationSec;
+        const double imgW = m_waveformImageScaled.width();
+        const double W = width();
+        const double scale = W > 0 ? imgW / W : 1.0;
+        pPainter->drawImage(rect(), m_waveformImageScaled); // regions hors sections
+        for (const auto& piece : pSections->displayPieces()) {
+            const double len = piece.srcEnd - piece.srcStart;
+            const QRectF dst(piece.dstStart / dur * W, 0, len / dur * W, height());
+            const QRectF src(piece.srcStart / dur * W * scale, 0, len / dur * W * scale,
+                    m_waveformImageScaled.height());
+            pPainter->fillRect(dst, m_backgroundColor);
+            pPainter->drawImage(dst, m_waveformImageScaled, src);
+        }
+        return;
+    }
     pPainter->drawImage(rect(), m_waveformImageScaled);
+}
+
+// DDJ-1000BOX ------------------------------------------------------------
+bool WOverview::mondjFlipped() const {
+    const mondj::SectionControl* p = mondj::SectionControl::forGroup(m_group);
+    return p && p->isFlipped();
+}
+
+double WOverview::mondjToDisplay(double value) const {
+    const mondj::SectionControl* p = mondj::SectionControl::forGroup(m_group);
+    return p ? p->toDisplay(value) : value;
+}
+
+double WOverview::mondjFromDisplay(double displayValue) const {
+    const mondj::SectionControl* p = mondj::SectionControl::forGroup(m_group);
+    return p ? p->fromDisplay(displayValue) : displayValue;
+}
+
+// colore la vue d'ensemble selon les sections (multiplie le signal blanc par la couleur)
+void WOverview::drawMondjSections(QPainter* pPainter) {
+    if (m_waveformSourceImage.isNull() || m_orientation != Qt::Horizontal) {
+        return;
+    }
+    const mondj::SectionControl* p = mondj::SectionControl::forGroup(m_group);
+    if (!p) {
+        return;
+    }
+    PainterScope painterScope(pPainter);
+    pPainter->setCompositionMode(QPainter::CompositionMode_Multiply);
+    const double W = width();
+    const double H = height();
+    const double dur = p->data().durationSec;
+    const QColor deck = (m_group.contains(QLatin1Char('2')) || m_group.contains(QLatin1Char('4')))
+            ? QColor(0x22, 0xc3, 0xb5)
+            : QColor(0x8b, 0x6c, 0xf6);
+    if (!p->data().valid || dur <= 0.0) {
+        pPainter->fillRect(QRectF(0, 0, W, H), deck);
+        return;
+    }
+    pPainter->fillRect(QRectF(0, 0, W, H), QColor(0x3b, 0x82, 0xf6)); // avant/apres les sections
+    const double played = p->toDisplay(p->positionSec() / dur);
+    for (const auto& piece : p->displayPieces()) {
+        const auto& s = p->data().sections[static_cast<size_t>(piece.section)];
+        const double x0 = piece.dstStart / dur * W;
+        const double x1 = (piece.dstStart + piece.srcEnd - piece.srcStart) / dur * W;
+        QColor col(mondj::SectionData::colorFor(s.label));
+        pPainter->fillRect(QRectF(x0, 0, x1 - x0, H), col);
+        // partie deja jouee assombrie (comme la maquette)
+        const double xp = played * W;
+        if (!p->isFlipped() && xp > x0) {
+            pPainter->fillRect(QRectF(x0, 0, std::min(xp, x1) - x0, H), QColor(140, 140, 140));
+        }
+    }
 }
 
 void WOverview::drawMinuteMarkers(QPainter* pPainter) {

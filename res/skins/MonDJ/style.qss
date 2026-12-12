@@ -7,22 +7,28 @@
 #GridLbl { font-size: 9px; font-weight: bold; color: #e8a317; }
 #PhraseNav { background: transparent; border: none; font-size: 11px; color: #c9ccd3; }
 #Logo { font-size: 13px; font-weight: bold; color: #8b8e97; padding-left: 12px; }
-#AppTitle { font-size: 19px; font-weight: bold; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#AppTitle { font-size: 18px; font-weight: bold; color: #e9eaee; qproperty-alignment: 'AlignRight|AlignVCenter'; }
+#AppPro { font-size: 18px; color: #8b8e97; padding-left: 6px; qproperty-alignment: 'AlignLeft|AlignVCenter'; }
+#PadHead { background-color: #141417; }
+#EditBtn { font-size: 11px; }
+#KnobCol, #FaderCol, #VuCol { padding-top: 4px; }
 #CpuBox { padding-right: 12px; }
 #CpuBox[highlight="1"] #CpuLbl { color: #ff4d4d; }
 #CpuLbl { font-size: 10px; font-weight: bold; color: #8b8e97; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
 #Info1, #Info2 { padding: 6px 10px 4px 10px; }
-#Title { font-size: 16px; color: #e9eaee; padding-left: 8px; }
-#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 8px; }
+#Title { font-size: 16px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
+#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 10px; }
+#Unit { padding-left: 4px; }
+#BpmSmall { qproperty-alignment: 'AlignRight|AlignVCenter'; }
 #Remain { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignRight; }
 #Duration { qproperty-alignment: AlignRight; }
 #KeyBox { border-left: 1px solid #2a2b30; padding-left: 8px; }
 #KeyBig { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
-#Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; min-width: 300px; max-width: 420px; }
+#Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #TabL, #TabR { font-size: 10px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
 #TabL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
 #TabR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }

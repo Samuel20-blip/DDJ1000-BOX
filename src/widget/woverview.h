@@ -101,12 +101,18 @@ class WOverview : public WWidget, public TrackDropTarget {
     void drawPassthroughOverlay(QPainter* pPainter);
     void paintText(const QString& text, QPainter* pPainter);
     double samplePositionToSeconds(double sample);
+    // DDJ-1000BOX : quand la chanson est « flippee », la vue d'ensemble la montre
+    // dans l'ordre de lecture choisi ; ces conversions en tiennent compte.
     inline int valueToPosition(double value) const {
-        return static_cast<int>(m_maxPixelPos * value);
+        return static_cast<int>(m_maxPixelPos * mondjToDisplay(value));
     }
     inline double positionToValue(int position) const {
-        return static_cast<double>(position) / m_maxPixelPos;
+        return mondjFromDisplay(static_cast<double>(position) / m_maxPixelPos);
     }
+    double mondjToDisplay(double value) const;
+    double mondjFromDisplay(double displayValue) const;
+    bool mondjFlipped() const;
+    void drawMondjSections(QPainter* pPainter);
 
     void updateCues(const QList<CuePointer> &loadedCues);
 

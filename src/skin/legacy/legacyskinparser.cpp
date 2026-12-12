@@ -640,7 +640,8 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
     } else if (nodeName == "Battery") {
         result = wrapWidget(parseBattery(node));
     } else if (nodeName == "SectionStrip" || nodeName == "PhraseCounter" ||
-            nodeName == "SectionPad" || nodeName == "MondjPlatter") {
+            nodeName == "SectionPad" || nodeName == "MondjPlatter" ||
+            nodeName == "MondjEditMenu") {
         result = wrapWidget(parseMondjWidget(node));
     } else if (nodeName == "SetVariable") {
         m_pContext->updateVariable(node);
@@ -1383,6 +1384,8 @@ QWidget* LegacySkinParser::parseMondjWidget(const QDomElement& node) {
         p = new WPhraseCounter(m_pParent, group);
     } else if (nodeName == "MondjPlatter") {
         p = new WMondjPlatter(m_pParent, group);
+    } else if (nodeName == "MondjEditMenu") {
+        p = new WMondjEditButton(m_pParent, group);
     } else {
         p = new WSectionPad(m_pParent, group, m_pContext->selectInt(node, QStringLiteral("Index")));
     }

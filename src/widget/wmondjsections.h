@@ -3,6 +3,7 @@
 #include <QPoint>
 #include <QString>
 #include <QTimer>
+#include <QEnterEvent>
 
 #include "widget/wwidget.h"
 
@@ -48,6 +49,25 @@ class WSectionStrip : public WMondjBase {
     bool m_dragging = false;
     int m_dropTarget = -1;
 };
+
+// Bouton ✎ (en-tete des pads) : menu d'edition de la structure et de la grille
+class WMondjEditButton : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjEditButton(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override;
+    void enterEvent(QEnterEvent*) override;
+    void leaveEvent(QEvent*) override;
+
+  private:
+    bool m_hover = false;
+};
+
+// menu d'edition partage (bouton ✎ et clic droit sur la bande)
+void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& globalPos, double atSec);
 
 // Compteur central « 5/16 Drop »
 class WPhraseCounter : public WMondjBase {

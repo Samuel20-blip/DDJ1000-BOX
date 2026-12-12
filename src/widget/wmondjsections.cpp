@@ -1,12 +1,15 @@
 #include "widget/wmondjsections.h"
 
+#include <QIcon>
 #include <QMenu>
+#include <QPixmap>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <algorithm>
 #include <cmath>
 
+#include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "mondj/sectioncontrol.h"
 #include "moc_wmondjsections.cpp"
@@ -19,69 +22,103 @@ QColor colorFor(const std::string& label) {
     return QColor(mondj::SectionData::colorFor(label));
 }
 
-int countBars(const mondj::SectionData& d, double a, double b) {
-    int n = 0;
-    for (double t : d.downbeats) {
-        if (t >= a - 0.02 && t < b - 0.02) {
-            ++n;
-        }
-    }
-    return std::max(1, n);
-}
+const char* const kMenuStyle =
+        "QMenu{background:#1d1e23;color:#e9eaee;border:1px solid #3a3b42;padding:4px;}"
+        "QMenu::item{padding:5px 22px 5px 14px;border-radius:4px;}"
+        "QMenu::item:selected{background:#2f6bff;}"
+        "QMenu::item:disabled{color:#5b5e68;}"
+        "QMenu::separator{height:1px;background:#33353c;margin:4px 8px;}"
+        "QMenu::section{color:#8b8e97;font-weight:600;padding:4px 14px;}";
 
-// fusionne les sections voisines de meme type (comme djay : changer le type d'une
-// section pour celui de sa voisine les reunit)
-void normalize(mondj::SectionData* d) {
-    std::vector<mondj::Section> out;
-    for (const auto& s : d->sections) {
-        if (s.endSec - s.startSec < 0.05) {
-            continue;
-        }
-        if (!out.empty() && out.back().label == s.label) {
-            out.back().phrases.push_back(s.startSec);
-            out.back().phrases.insert(out.back().phrases.end(), s.phrases.begin(), s.phrases.end());
-            out.back().endSec = s.endSec;
-        } else {
-            out.push_back(s);
-        }
-    }
-    for (auto& s : out) {
-        std::vector<double> ph;
-        for (double p : s.phrases) {
-            if (p > s.startSec + 0.05 && p < s.endSec - 0.05) {
-                ph.push_back(p);
-            }
-        }
-        std::sort(ph.begin(), ph.end());
-        s.phrases = ph;
-        s.bars = countBars(*d, s.startSec, s.endSec);
-    }
-    d->sections = out;
-    d->order.clear(); // la structure change : on revient a l'ordre naturel
-}
-
-double nearestDownbeat(const mondj::SectionData& d, double sec) {
-    if (d.downbeats.empty()) {
-        return sec;
-    }
-    return *std::min_element(d.downbeats.begin(), d.downbeats.end(),
-            [sec](double a, double b) { return std::abs(a - sec) < std::abs(b - sec); });
-}
-
-int nearestBeatIndex(const mondj::SectionData& d, double sec) {
-    int best = -1;
-    double bd = 1e9;
-    for (size_t i = 0; i < d.beats.size(); ++i) {
-        const double e = std::abs(d.beats[i] - sec);
-        if (e < bd) {
-            bd = e;
-            best = static_cast<int>(i);
-        }
-    }
-    return best;
+void pulse(const QString& group, const char* key) {
+    ControlObject::set(ConfigKey(group, QString::fromLatin1(key)), 1.0);
+    ControlObject::set(ConfigKey(group, QString::fromLatin1(key)), 0.0);
 }
 
 } // namespace
+
+// ------------------------------------------------------------------ menu d'edition
+void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& globalPos, double atSec) {
+    mondj::SectionControl* c = mondj::SectionControl::forGroup(group);
+    QMenu menu(pOwner);
+    menu.setStyleSheet(QString::fromLatin1(kMenuStyle));
+    const bool ok = c && c->data().valid;
+    const int idx = ok ? c->editTarget() : -1;
+    if (atSec < 0.0 && c) {
+        atSec = c->positionSec();
+    }
+
+    // --- structure
+    if (idx >= 0) {
+        const auto& s = c->data().sections[static_cast<size_t>(idx)];
+        menu.addSection(QObject::tr("Section : %1  (%2 temps)")
+                                .arg(QString::fromStdString(s.label))
+                                .arg(s.bars * 4));
+        QMenu* type = menu.addMenu(QObject::tr("Changer le type"));
+        type->setStyleSheet(QString::fromLatin1(kMenuStyle));
+        for (const char* lbl : kLabels) {
+            QPixmap px(10, 10);
+            px.fill(colorFor(lbl));
+            QAction* a = type->addAction(QIcon(px), QString::fromLatin1(lbl));
+            a->setEnabled(s.label != lbl);
+            QObject::connect(a, &QAction::triggered, pOwner, [c, idx, lbl]() { c->editSetType(idx, lbl); });
+        }
+        QObject::connect(menu.addAction(QObject::tr("Allonger d'une mesure  (+4 temps)")),
+                &QAction::triggered, pOwner, [c, idx]() { c->editMoveEnd(idx, 1); });
+        QObject::connect(menu.addAction(QObject::tr("Raccourcir d'une mesure  (-4 temps)")),
+                &QAction::triggered, pOwner, [c, idx]() { c->editMoveEnd(idx, -1); });
+        QObject::connect(menu.addAction(QObject::tr("Couper la section ici")),
+                &QAction::triggered, pOwner, [c, idx, atSec]() { c->editSplit(idx, atSec); });
+        QObject::connect(menu.addAction(QObject::tr("Supprimer la section")),
+                &QAction::triggered, pOwner, [c, idx]() { c->editRemove(idx); });
+        QObject::connect(menu.addAction(QObject::tr("Ici c'est un « 1 » (temps fort)")),
+                &QAction::triggered, pOwner, [c, atSec]() { c->editDownbeatHere(atSec); });
+        if (c->isFlipped()) {
+            QObject::connect(menu.addAction(QObject::tr("Annuler le flip (ordre d'origine)")),
+                    &QAction::triggered, pOwner, [c]() { c->setOrder({}); });
+        }
+        QObject::connect(menu.addAction(QObject::tr("Revenir a l'analyse automatique")),
+                &QAction::triggered, pOwner, [c]() { c->resetToAnalysis(); });
+    } else {
+        menu.addSection(QObject::tr("Structure"));
+        QAction* a = menu.addAction(c && c->hasTrack() ? QObject::tr("Analyse des phrases en cours...")
+                                                       : QObject::tr("Aucune piste chargee"));
+        a->setEnabled(false);
+    }
+
+    // --- grille
+    menu.addSection(QObject::tr("Grille (beatgrid)"));
+    const QString g = group;
+    struct Item {
+        const char* text;
+        const char* key;
+    };
+    const Item items[] = {
+            {"Decaler la grille plus tot", "beats_translate_earlier"},
+            {"Decaler la grille plus tard", "beats_translate_later"},
+            {"BPM plus lent", "beats_adjust_slower"},
+            {"BPM plus rapide", "beats_adjust_faster"},
+            {"Placer un temps a la tete de lecture", "beats_translate_curpos"},
+    };
+    for (const auto& it : items) {
+        const char* key = it.key;
+        QAction* a = menu.addAction(QObject::tr(it.text));
+        QObject::connect(a, &QAction::triggered, pOwner, [g, key]() { pulse(g, key); });
+    }
+    QAction* lock = menu.addAction(QObject::tr("Verrouiller la grille"));
+    lock->setCheckable(true);
+    lock->setChecked(ControlObject::get(ConfigKey(g, QStringLiteral("bpm_lock"))) > 0.0);
+    QObject::connect(lock, &QAction::toggled, pOwner, [g](bool on) {
+        ControlObject::set(ConfigKey(g, QStringLiteral("bpm_lock")), on ? 1.0 : 0.0);
+    });
+    QAction* panneau = menu.addAction(QObject::tr("Afficher les boutons de grille sous le deck"));
+    panneau->setCheckable(true);
+    panneau->setChecked(ControlObject::get(ConfigKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_grille"))) > 0.0);
+    QObject::connect(panneau, &QAction::toggled, pOwner, [](bool on) {
+        ControlObject::set(ConfigKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_grille")), on ? 1.0 : 0.0);
+    });
+    menu.exec(globalPos);
+}
 
 // ------------------------------------------------------------------ base
 WMondjBase::WMondjBase(QWidget* pParent, const QString& group, int refreshMs)
@@ -96,23 +133,23 @@ mondj::SectionControl* WMondjBase::control() const {
 }
 
 // ------------------------------------------------------------------ bande des sections
+// Dessinee dans l'ordre de lecture (flip compris), comme la vue d'ensemble au-dessus.
 WSectionStrip::WSectionStrip(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 100) {
-    setMouseTracking(false);
-    setToolTip(tr("Sections : clic = aller a la section, glisser = changer l'ordre (flip), "
-                  "clic droit = editer la structure"));
+    setToolTip(tr("Clic : choisir la section et y aller  |  Glisser : changer l'ordre (flip)  |  "
+                  "Menu ✎ ou clic droit : editer"));
 }
 
 double WSectionStrip::xForSec(double sec) const {
     auto* c = control();
     const double dur = c ? c->data().durationSec : 0.0;
-    return dur > 0.0 ? sec / dur * width() : 0.0;
+    return dur > 0.0 ? c->toDisplay(sec / dur) * width() : 0.0;
 }
 
 double WSectionStrip::secAtX(int x) const {
     auto* c = control();
     const double dur = c ? c->data().durationSec : 0.0;
-    return width() > 0 ? static_cast<double>(x) / width() * dur : 0.0;
+    return width() > 0 && c ? c->fromDisplay(static_cast<double>(x) / width()) * dur : 0.0;
 }
 
 int WSectionStrip::sectionAtX(int x) const {
@@ -123,60 +160,73 @@ int WSectionStrip::sectionAtX(int x) const {
 void WSectionStrip::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.fillRect(rect(), QColor("#0b0b0e"));
+    p.fillRect(rect(), QColor("#0d0d10"));
     auto* c = control();
     if (!c || !c->data().valid) {
-        p.setPen(QColor("#5b5e68"));
-        p.drawText(rect(), Qt::AlignCenter, c && c->hasTrack() ? tr("Analyse des phrases...") : QString());
+        if (c && c->hasTrack()) {
+            p.setPen(QColor("#5b5e68"));
+            QFont f = font();
+            f.setPixelSize(std::max(9, height() - 6));
+            p.setFont(f);
+            p.drawText(rect(), Qt::AlignCenter, tr("Analyse des phrases..."));
+        }
         return;
     }
     const auto& d = c->data();
-    const int n = static_cast<int>(d.sections.size());
+    const double dur = d.durationSec;
+    if (dur <= 0.0) {
+        return;
+    }
+    const int cur = d.sectionAt(c->positionSec());
+    const int sel = c->selected();
     QFont f = font();
     f.setPixelSize(std::max(9, height() - 6));
-    f.setBold(true);
+    f.setWeight(QFont::DemiBold);
     p.setFont(f);
-    for (int i = 0; i < n; ++i) {
-        const auto& s = d.sections[static_cast<size_t>(i)];
-        QRectF r(xForSec(s.startSec) + 1, 1, xForSec(s.endSec) - xForSec(s.startSec) - 2, height() - 2);
+    const double W = width();
+    for (const auto& piece : c->displayPieces()) {
+        const auto& s = d.sections[static_cast<size_t>(piece.section)];
+        const double x0 = piece.dstStart / dur * W;
+        const double x1 = (piece.dstStart + piece.srcEnd - piece.srcStart) / dur * W;
+        QRectF r(x0 + 1, 1, std::max(1.0, x1 - x0 - 2), height() - 2);
         QColor col = colorFor(s.label);
-        const bool odd = (s.bars % 4 != 0) && i > 0 && i < n - 1;
-        p.setPen(odd ? QPen(QColor("#e8a317"), 2) : QPen(Qt::NoPen));
-        p.setBrush(QBrush(odd ? QColor("#3a2a08") : col));
-        if (i == m_dropTarget && m_dragging) {
-            p.setBrush(col.lighter(150));
+        const bool on = piece.section == cur;
+        QColor fill = col;
+        if (!on) {
+            fill.setAlpha(70); // comme la maquette : section en cours pleine, les autres teintees
         }
-        p.drawRoundedRect(r, 3, 3);
-        // phrases de 32 temps a l'interieur : pointilles
-        p.setPen(QPen(QColor(255, 255, 255, 110), 1, Qt::DashLine));
+        if (m_dragging && piece.section == m_dropTarget) {
+            fill = col.lighter(140);
+        }
+        p.setPen(piece.section == sel ? QPen(Qt::white, 1.5) : QPen(Qt::NoPen));
+        p.setBrush(fill);
+        p.drawRoundedRect(r, 2.5, 2.5);
+        // phrases internes (32 temps) en pointilles
+        p.setPen(QPen(on ? QColor(13, 13, 16, 140) : QColor(255, 255, 255, 70), 1, Qt::DotLine));
         for (double ph : s.phrases) {
-            const double x = xForSec(ph);
-            p.drawLine(QPointF(x, 2), QPointF(x, height() - 2));
+            const double x = (piece.dstStart + ph - piece.srcStart) / dur * W;
+            p.drawLine(QPointF(x, 3), QPointF(x, height() - 3));
         }
-        p.setPen(odd ? QColor("#ffffff") : QColor("#0d0d10"));
-        QString txt = QString::fromStdString(s.label);
-        if (!d.order.empty()) {
-            const auto it = std::find(d.order.begin(), d.order.end(), i);
-            if (it != d.order.end()) {
-                txt = QStringLiteral("%1 · %2").arg(static_cast<int>(it - d.order.begin()) + 1).arg(txt);
-            }
-        }
-        p.drawText(r, Qt::AlignCenter, p.fontMetrics().elidedText(txt, Qt::ElideRight, static_cast<int>(r.width()) - 4));
+        p.setPen(on ? QColor("#0d0d10") : col.lighter(130));
+        p.drawText(r, Qt::AlignCenter,
+                p.fontMetrics().elidedText(QString::fromStdString(s.label), Qt::ElideRight,
+                        static_cast<int>(r.width()) - 4));
     }
-    // position de lecture
-    const double x = xForSec(c->positionSec());
+    // tete de lecture (position affichee, flip compris)
+    const double x = c->toDisplay(c->positionSec() / dur) * W;
     p.setPen(QPen(Qt::white, 2));
     p.drawLine(QPointF(x, 0), QPointF(x, height()));
 }
 
 void WSectionStrip::mousePressEvent(QMouseEvent* e) {
+    const QPoint pos = e->position().toPoint();
     if (e->button() == Qt::RightButton) {
-        showEditor(e->position().toPoint());
+        showEditor(pos);
         return;
     }
     if (e->button() == Qt::LeftButton) {
-        m_pressSection = sectionAtX(e->position().toPoint().x());
-        m_pressPos = e->position().toPoint();
+        m_pressSection = sectionAtX(pos.x());
+        m_pressPos = pos;
         m_dragging = false;
         m_dropTarget = -1;
     }
@@ -186,12 +236,13 @@ void WSectionStrip::mouseMoveEvent(QMouseEvent* e) {
     if (m_pressSection < 0) {
         return;
     }
-    if (!m_dragging && (e->position().toPoint() - m_pressPos).manhattanLength() > 8) {
+    const QPoint pos = e->position().toPoint();
+    if (!m_dragging && (pos - m_pressPos).manhattanLength() > 8) {
         m_dragging = true;
         setCursor(Qt::ClosedHandCursor);
     }
     if (m_dragging) {
-        m_dropTarget = sectionAtX(e->position().toPoint().x());
+        m_dropTarget = sectionAtX(pos.x());
         update();
     }
 }
@@ -204,15 +255,12 @@ void WSectionStrip::mouseReleaseEvent(QMouseEvent* e) {
     }
     if (m_dragging) {
         unsetCursor();
-        // flip : la section glissee prend la place de la section visee dans l'ordre de lecture
+        // flip : la section glissee echange sa place avec la section visee
         const int target = sectionAtX(e->position().toPoint().x());
         if (target >= 0 && target != m_pressSection) {
-            const int n = static_cast<int>(c->data().sections.size());
-            std::vector<int> order = c->data().order;
-            if (order.empty()) {
-                for (int i = 0; i < n; ++i) {
-                    order.push_back(i);
-                }
+            std::vector<int> order;
+            for (const auto& piece : c->displayPieces()) {
+                order.push_back(piece.section);
             }
             const auto a = std::find(order.begin(), order.end(), m_pressSection);
             const auto b = std::find(order.begin(), order.end(), target);
@@ -222,6 +270,7 @@ void WSectionStrip::mouseReleaseEvent(QMouseEvent* e) {
             }
         }
     } else {
+        c->setSelected(m_pressSection);
         c->jumpToSection(m_pressSection);
     }
     m_pressSection = -1;
@@ -232,149 +281,51 @@ void WSectionStrip::mouseReleaseEvent(QMouseEvent* e) {
 
 void WSectionStrip::showEditor(const QPoint& pos) {
     auto* c = control();
-    if (!c || !c->data().valid) {
-        return;
+    if (c) {
+        const int idx = sectionAtX(pos.x());
+        if (idx >= 0) {
+            c->setSelected(idx);
+        }
     }
-    const int idx = sectionAtX(pos.x());
-    const double clickSec = secAtX(pos.x());
-    QMenu menu(this);
-    menu.setStyleSheet(QStringLiteral(
-            "QMenu{background:#1d1e23;color:#e9eaee;border:1px solid #3a3b42;}"
-            "QMenu::item:selected{background:#2f6bff;}"));
-    if (idx >= 0) {
-        const auto& s = c->data().sections[static_cast<size_t>(idx)];
-        menu.addSection(tr("%1 – %2 temps").arg(QString::fromStdString(s.label)).arg(s.bars * 4));
-        QMenu* type = menu.addMenu(tr("Type"));
-        for (const char* lbl : kLabels) {
-            QAction* a = type->addAction(QString::fromLatin1(lbl));
-            connect(a, &QAction::triggered, this, [c, idx, lbl]() {
-                mondj::SectionData d = c->data();
-                d.sections[static_cast<size_t>(idx)].label = lbl;
-                normalize(&d);
-                c->applyEdit(d);
-            });
-        }
-        auto moveEnd = [c, idx](int deltaBars) {
-            mondj::SectionData d = c->data();
-            if (idx + 1 >= static_cast<int>(d.sections.size())) {
-                return;
-            }
-            auto& s = d.sections[static_cast<size_t>(idx)];
-            const int bar = d.barAt(s.endSec + 0.02);
-            const int nb = bar + deltaBars;
-            if (nb < 0 || nb >= static_cast<int>(d.downbeats.size())) {
-                return;
-            }
-            const double t = d.downbeats[static_cast<size_t>(nb)];
-            auto& next = d.sections[static_cast<size_t>(idx + 1)];
-            if (t <= s.startSec + 0.05 || t >= next.endSec - 0.05) {
-                return;
-            }
-            s.endSec = t;
-            next.startSec = t;
-            normalize(&d);
-            c->applyEdit(d);
-        };
-        connect(menu.addAction(tr("Allonger d'une mesure (+4 temps)")), &QAction::triggered, this, [moveEnd]() { moveEnd(1); });
-        connect(menu.addAction(tr("Raccourcir d'une mesure (-4 temps)")), &QAction::triggered, this, [moveEnd]() { moveEnd(-1); });
-        connect(menu.addAction(tr("Couper la section ici")), &QAction::triggered, this, [c, idx, clickSec]() {
-            mondj::SectionData d = c->data();
-            const double t = nearestDownbeat(d, clickSec);
-            auto s = d.sections[static_cast<size_t>(idx)];
-            if (t <= s.startSec + 0.05 || t >= s.endSec - 0.05) {
-                return;
-            }
-            mondj::Section second = s;
-            s.endSec = t;
-            second.startSec = t;
-            second.label = s.label == "Break" ? "Buildup" : (s.label == "Drop" ? "Groove" : "Break");
-            d.sections[static_cast<size_t>(idx)] = s;
-            d.sections.insert(d.sections.begin() + idx + 1, second);
-            for (auto& x : d.sections) {
-                x.phrases.clear();
-            }
-            normalize(&d);
-            c->applyEdit(d);
-        });
-        connect(menu.addAction(tr("Supprimer la section")), &QAction::triggered, this, [c, idx]() {
-            mondj::SectionData d = c->data();
-            if (d.sections.size() < 2) {
-                return;
-            }
-            if (idx > 0) {
-                d.sections[static_cast<size_t>(idx - 1)].endSec = d.sections[static_cast<size_t>(idx)].endSec;
-            } else {
-                d.sections[1].startSec = d.sections[0].startSec;
-            }
-            d.sections.erase(d.sections.begin() + idx);
-            normalize(&d);
-            c->applyEdit(d);
-        });
+    mondjShowEditMenu(this, m_group, mapToGlobal(pos), secAtX(pos.x()));
+}
+
+// ------------------------------------------------------------------ bouton ✎
+WMondjEditButton::WMondjEditButton(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 500) {
+    setToolTip(tr("Editer la structure et la grille"));
+    setCursor(Qt::PointingHandCursor);
+}
+
+void WMondjEditButton::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+    p.setPen(Qt::NoPen);
+    p.setBrush(m_hover ? QColor("#33353c") : QColor("#25262b"));
+    p.drawRoundedRect(r, 5, 5);
+    QFont f = font();
+    f.setPixelSize(std::max(10, height() - 10));
+    f.setWeight(QFont::DemiBold);
+    p.setFont(f);
+    p.setPen(QColor("#c9ccd3"));
+    p.drawText(r, Qt::AlignCenter, QStringLiteral("✎  EDITER"));
+}
+
+void WMondjEditButton::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::LeftButton || e->button() == Qt::RightButton) {
+        mondjShowEditMenu(this, m_group, mapToGlobal(QPoint(0, height())), -1.0);
     }
-    menu.addSeparator();
-    connect(menu.addAction(tr("Ici c'est un « 1 » (temps fort)")), &QAction::triggered, this, [c, clickSec]() {
-        // le temps clique devient le debut d'une mesure ; tout ce qui suit est recale
-        mondj::SectionData d = c->data();
-        const int bi = nearestBeatIndex(d, clickSec);
-        if (bi < 0) {
-            return;
-        }
-        const double t = d.beats[static_cast<size_t>(bi)];
-        if (d.downbeats.empty()) {
-            return;
-        }
-        double prevDown = d.downbeats.front();
-        for (double x : d.downbeats) {
-            if (x <= t + 0.01) {
-                prevDown = x;
-            }
-        }
-        const int pd = nearestBeatIndex(d, prevDown);
-        const int shift = ((bi - pd) % 4 + 4) % 4;
-        if (shift == 0) {
-            return;
-        }
-        auto moved = [&](double x) {
-            if (x < t - 0.02) {
-                return x;
-            }
-            const int k = nearestBeatIndex(d, x) + shift;
-            return k < static_cast<int>(d.beats.size()) ? d.beats[static_cast<size_t>(k)] : x;
-        };
-        std::vector<double> downs;
-        for (double x : d.downbeats) {
-            if (x < t - 0.02) {
-                downs.push_back(x);
-            }
-        }
-        for (size_t k = static_cast<size_t>(bi); k < d.beats.size(); k += 4) {
-            downs.push_back(d.beats[k]);
-        }
-        for (auto& s : d.sections) {
-            s.startSec = moved(s.startSec);
-            if (&s != &d.sections.back()) {
-                s.endSec = moved(s.endSec);
-            }
-            for (double& ph : s.phrases) {
-                ph = moved(ph);
-            }
-        }
-        for (size_t i = 1; i < d.sections.size(); ++i) {
-            d.sections[i].startSec = d.sections[i - 1].endSec;
-        }
-        d.downbeats = downs;
-        normalize(&d);
-        c->applyEdit(d);
-    });
-    if (!c->data().order.empty()) {
-        connect(menu.addAction(tr("Revenir a l'ordre d'origine (annuler le flip)")), &QAction::triggered, this, [c]() {
-            c->setOrder({});
-        });
-    }
-    connect(menu.addAction(tr("Reinitialiser (analyse automatique)")), &QAction::triggered, this, [c]() {
-        c->resetToAnalysis();
-    });
-    menu.exec(mapToGlobal(pos));
+}
+
+void WMondjEditButton::enterEvent(QEnterEvent*) {
+    m_hover = true;
+    update();
+}
+
+void WMondjEditButton::leaveEvent(QEvent*) {
+    m_hover = false;
+    update();
 }
 
 // ------------------------------------------------------------------ compteur central

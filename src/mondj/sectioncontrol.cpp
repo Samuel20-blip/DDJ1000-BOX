@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QHash>
 #include <algorithm>
+#include <cmath>
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
@@ -96,6 +97,7 @@ void SectionControl::slotStoreChanged(const QString& location) {
 }
 
 void SectionControl::reload() {
+    m_selected = -1;
     m_data = m_location.isEmpty() ? SectionData() : SectionStore::instance()->load(m_location);
     m_pSectionCount->set(static_cast<double>(m_data.sections.size()));
     static const char* const kTypes[] = {"Intro", "Groove", "Buildup", "Drop", "Break", "Outro"};
@@ -212,6 +214,261 @@ void SectionControl::applyEdit(const SectionData& edited) {
     SectionStore::instance()->save(m_location, d);
     m_data = d;
     emit dataChanged();
+}
+
+// ------------------------------------------------------------------ editeur
+namespace {
+
+int countBars(const SectionData& d, double a, double b) {
+    int n = 0;
+    for (double t : d.downbeats) {
+        if (t >= a - 0.02 && t < b - 0.02) {
+            ++n;
+        }
+    }
+    return std::max(1, n);
+}
+
+// fusionne les voisines de meme type, recalcule les mesures, revient a l'ordre naturel
+void normalize(SectionData* d) {
+    std::vector<Section> out;
+    for (const auto& s : d->sections) {
+        if (s.endSec - s.startSec < 0.05) {
+            continue;
+        }
+        if (!out.empty() && out.back().label == s.label) {
+            out.back().phrases.push_back(s.startSec);
+            out.back().phrases.insert(out.back().phrases.end(), s.phrases.begin(), s.phrases.end());
+            out.back().endSec = s.endSec;
+        } else {
+            out.push_back(s);
+        }
+    }
+    for (auto& s : out) {
+        std::vector<double> ph;
+        for (double p : s.phrases) {
+            if (p > s.startSec + 0.05 && p < s.endSec - 0.05) {
+                ph.push_back(p);
+            }
+        }
+        std::sort(ph.begin(), ph.end());
+        s.phrases = ph;
+        s.bars = countBars(*d, s.startSec, s.endSec);
+    }
+    d->sections = out;
+    d->order.clear();
+}
+
+double nearestDownbeat(const SectionData& d, double sec) {
+    if (d.downbeats.empty()) {
+        return sec;
+    }
+    return *std::min_element(d.downbeats.begin(), d.downbeats.end(), [sec](double a, double b) {
+        return std::abs(a - sec) < std::abs(b - sec);
+    });
+}
+
+int nearestBeatIndex(const SectionData& d, double sec) {
+    int best = -1;
+    double bd = 1e9;
+    for (size_t i = 0; i < d.beats.size(); ++i) {
+        const double e = std::abs(d.beats[i] - sec);
+        if (e < bd) {
+            bd = e;
+            best = static_cast<int>(i);
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+void SectionControl::setSelected(int index) {
+    m_selected = (index >= 0 && index < static_cast<int>(m_data.sections.size())) ? index : -1;
+    emit dataChanged();
+}
+
+int SectionControl::editTarget() const {
+    if (m_selected >= 0 && m_selected < static_cast<int>(m_data.sections.size())) {
+        return m_selected;
+    }
+    return m_data.sectionAt(positionSec());
+}
+
+void SectionControl::editSetType(int idx, const std::string& label) {
+    if (idx < 0 || idx >= static_cast<int>(m_data.sections.size())) {
+        return;
+    }
+    SectionData d = m_data;
+    d.sections[static_cast<size_t>(idx)].label = label;
+    normalize(&d);
+    m_selected = -1;
+    applyEdit(d);
+}
+
+void SectionControl::editMoveEnd(int idx, int deltaBars) {
+    SectionData d = m_data;
+    if (idx < 0 || idx + 1 >= static_cast<int>(d.sections.size())) {
+        return;
+    }
+    auto& s = d.sections[static_cast<size_t>(idx)];
+    const int nb = d.barAt(s.endSec + 0.02) + deltaBars;
+    if (nb < 0 || nb >= static_cast<int>(d.downbeats.size())) {
+        return;
+    }
+    const double t = d.downbeats[static_cast<size_t>(nb)];
+    auto& next = d.sections[static_cast<size_t>(idx + 1)];
+    if (t <= s.startSec + 0.05 || t >= next.endSec - 0.05) {
+        return;
+    }
+    s.endSec = t;
+    next.startSec = t;
+    normalize(&d);
+    applyEdit(d);
+}
+
+void SectionControl::editSplit(int idx, double atSec) {
+    SectionData d = m_data;
+    if (idx < 0 || idx >= static_cast<int>(d.sections.size())) {
+        return;
+    }
+    const double t = nearestDownbeat(d, atSec);
+    Section s = d.sections[static_cast<size_t>(idx)];
+    if (t <= s.startSec + 0.05 || t >= s.endSec - 0.05) {
+        return;
+    }
+    Section second = s;
+    s.endSec = t;
+    second.startSec = t;
+    second.label = s.label == "Break" ? "Buildup" : (s.label == "Drop" ? "Groove" : "Break");
+    d.sections[static_cast<size_t>(idx)] = s;
+    d.sections.insert(d.sections.begin() + idx + 1, second);
+    normalize(&d);
+    m_selected = -1;
+    applyEdit(d);
+}
+
+void SectionControl::editRemove(int idx) {
+    SectionData d = m_data;
+    if (d.sections.size() < 2 || idx < 0 || idx >= static_cast<int>(d.sections.size())) {
+        return;
+    }
+    if (idx > 0) {
+        d.sections[static_cast<size_t>(idx - 1)].endSec = d.sections[static_cast<size_t>(idx)].endSec;
+    } else {
+        d.sections[1].startSec = d.sections[0].startSec;
+    }
+    d.sections.erase(d.sections.begin() + idx);
+    normalize(&d);
+    m_selected = -1;
+    applyEdit(d);
+}
+
+void SectionControl::editDownbeatHere(double sec) {
+    // le temps le plus proche devient un « 1 » ; tout ce qui suit est recale
+    SectionData d = m_data;
+    const int bi = nearestBeatIndex(d, sec);
+    if (bi < 0 || d.downbeats.empty()) {
+        return;
+    }
+    const double t = d.beats[static_cast<size_t>(bi)];
+    double prevDown = d.downbeats.front();
+    for (double x : d.downbeats) {
+        if (x <= t + 0.01) {
+            prevDown = x;
+        }
+    }
+    const int pd = nearestBeatIndex(d, prevDown);
+    const int shift = ((bi - pd) % 4 + 4) % 4;
+    if (shift == 0) {
+        return;
+    }
+    auto moved = [&d, t, shift](double x) {
+        if (x < t - 0.02) {
+            return x;
+        }
+        const int k = nearestBeatIndex(d, x) + shift;
+        return k < static_cast<int>(d.beats.size()) ? d.beats[static_cast<size_t>(k)] : x;
+    };
+    std::vector<double> downs;
+    for (double x : d.downbeats) {
+        if (x < t - 0.02) {
+            downs.push_back(x);
+        }
+    }
+    for (size_t k = static_cast<size_t>(bi); k < d.beats.size(); k += 4) {
+        downs.push_back(d.beats[k]);
+    }
+    for (size_t i = 0; i < d.sections.size(); ++i) {
+        auto& s = d.sections[i];
+        s.startSec = moved(s.startSec);
+        if (i + 1 < d.sections.size()) {
+            s.endSec = moved(s.endSec);
+        }
+        for (double& ph : s.phrases) {
+            ph = moved(ph);
+        }
+    }
+    for (size_t i = 1; i < d.sections.size(); ++i) {
+        d.sections[i].startSec = d.sections[i - 1].endSec;
+    }
+    d.downbeats = downs;
+    normalize(&d);
+    applyEdit(d);
+}
+
+// ------------------------------------------------------------------ vue flippee
+std::vector<SectionControl::Piece> SectionControl::displayPieces() const {
+    std::vector<Piece> out;
+    if (!m_data.valid || m_data.sections.empty()) {
+        return out;
+    }
+    const auto& secs = m_data.sections;
+    std::vector<int> order = m_data.order;
+    if (order.empty()) {
+        for (size_t i = 0; i < secs.size(); ++i) {
+            order.push_back(static_cast<int>(i));
+        }
+    }
+    double x = secs.front().startSec;
+    for (int i : order) {
+        if (i < 0 || i >= static_cast<int>(secs.size())) {
+            continue;
+        }
+        const auto& s = secs[static_cast<size_t>(i)];
+        out.push_back(Piece{i, s.startSec, s.endSec, x});
+        x += s.endSec - s.startSec;
+    }
+    return out;
+}
+
+double SectionControl::toDisplay(double fraction) const {
+    const double dur = m_data.durationSec;
+    if (!isFlipped() || dur <= 0.0) {
+        return fraction;
+    }
+    const double sec = fraction * dur;
+    for (const auto& p : displayPieces()) {
+        if (sec >= p.srcStart && sec < p.srcEnd) {
+            return (p.dstStart + sec - p.srcStart) / dur;
+        }
+    }
+    return fraction; // avant la premiere ou apres la derniere section : inchange
+}
+
+double SectionControl::fromDisplay(double displayFraction) const {
+    const double dur = m_data.durationSec;
+    if (!isFlipped() || dur <= 0.0) {
+        return displayFraction;
+    }
+    const double sec = displayFraction * dur;
+    for (const auto& p : displayPieces()) {
+        const double len = p.srcEnd - p.srcStart;
+        if (sec >= p.dstStart && sec < p.dstStart + len) {
+            return (p.srcStart + sec - p.dstStart) / dur;
+        }
+    }
+    return displayFraction;
 }
 
 void SectionControl::resetToAnalysis() {

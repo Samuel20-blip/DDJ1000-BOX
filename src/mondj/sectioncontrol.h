@@ -44,6 +44,36 @@ class SectionControl : public QObject {
     void applyEdit(const SectionData& edited);
     void resetToAnalysis();
     void setOrder(const std::vector<int>& order);
+    bool isFlipped() const {
+        return m_data.valid && !m_data.order.empty();
+    }
+
+    // section choisie pour l'editeur (clic dans la bande) ; -1 = section en cours
+    int selected() const {
+        return m_selected;
+    }
+    void setSelected(int index);
+    int editTarget() const; // section selectionnee, sinon celle sous la tete de lecture
+
+    // editeur de structure (chaque operation sauvegarde tout de suite)
+    void editSetType(int index, const std::string& label);
+    void editMoveEnd(int index, int deltaBars);
+    void editSplit(int index, double atSec);
+    void editRemove(int index);
+    void editDownbeatHere(double sec);
+
+    // vue « flippee » : la chanson dessinee dans l'ordre de lecture choisi.
+    // Morceau de chanson [srcStart, srcEnd[ affiche a partir de dstStart (en secondes).
+    struct Piece {
+        int section;
+        double srcStart;
+        double srcEnd;
+        double dstStart;
+    };
+    std::vector<Piece> displayPieces() const;
+    // fraction de la piste (0..1) <-> position d'affichage (0..1)
+    double toDisplay(double fraction) const;
+    double fromDisplay(double displayFraction) const;
 
   signals:
     void dataChanged();
@@ -73,6 +103,7 @@ class SectionControl : public QObject {
     std::vector<std::unique_ptr<ControlObject>> m_padTypes;
     std::unique_ptr<ControlObject> m_pActivePad;
     QTimer m_timer;
+    int m_selected = -1;
     int m_flipArmedFrom = -1; // section dont la fin est armee pour le flip
     bool m_padJumpPending = false;
 };
