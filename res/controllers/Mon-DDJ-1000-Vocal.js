@@ -1052,6 +1052,50 @@
         });
     };
 
+    // ---- SECTIONS (DDJ-1000BOX) ------------------------------------------
+    // SHIFT + HOT CUE (mode KEYBOARD) page 1 : les 8 pads sont les parties de la
+    // chanson (cues intelligents), page 2 : le clavier d'origine.
+    var SECTION_COULEUR = [c.off, c.blue, c.cyan, c.amber, c.purple, c.white, c.blue];
+    var clavierCouleur = P.padColors[P.mode.keyboard];
+    var clavierAction = P.padActions[P.mode.keyboard];
+    var pageClavier = function(deck) {
+        var st = P.deck[deck];
+        return st && st.page && st.page[P.mode.keyboard] === 2 ? 2 : 1;
+    };
+    P.padColors[P.mode.keyboard] = function(deck, page, pad) {
+        if (page === 2) { return clavierCouleur(deck, 1, pad); }
+        var type = engine.getValue(groupe(deck), "mondj_section_pad_" + (pad + 1) + "_type");
+        if (!type) { return c.off; }
+        var couleur = SECTION_COULEUR[type] || c.white;
+        if (engine.getValue(groupe(deck), "mondj_section_pad_active") === pad + 1) {
+            return P.blinkColor(c.white, couleur);
+        }
+        return couleur;
+    };
+    P.padActions[P.mode.keyboard] = function(deck, page, pad, value, shifted) {
+        if (page === 2) { return clavierAction(deck, 1, pad, value, shifted); }
+        if (value) { engine.setValue(groupe(deck), "mondj_section_pad_" + (pad + 1), 1); }
+    };
+    var modeLedsSections = P.updateModeLeds;
+    P.updateModeLeds = function(deck) {
+        modeLedsSections.apply(P, arguments);
+        var st = P.deck[deck];
+        if (st && st.mode === P.mode.keyboard && pageClavier(deck) === 1) {
+            skin("ddj_pads_" + deck, 8);          // page SECTIONS de la skin
+        }
+    };
+    var initSections = P.init;
+    P.init = function() {
+        initSections.apply(P, arguments);
+        P.decks.forEach(function(deck) {
+            var redessiner = function() { P.renderMode(deck, P.mode.keyboard); };
+            P.listen(groupe(deck), "mondj_section_pad_active", redessiner);
+            for (var i = 1; i <= 8; i++) {
+                P.listen(groupe(deck), "mondj_section_pad_" + i + "_type", redessiner);
+            }
+        });
+    };
+
     var shutdownDeBase = P.shutdown;
     P.shutdown = function() {
         if (rb.timer) { engine.stopTimer(rb.timer); rb.timer = 0; }

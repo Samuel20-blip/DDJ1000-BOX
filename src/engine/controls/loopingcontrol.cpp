@@ -1,6 +1,7 @@
 #include "engine/controls/loopingcontrol.h"
 
 #include <QtDebug>
+#include <cmath>
 
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
@@ -169,6 +170,11 @@ LoopingControl::LoopingControl(const QString& group,
         m_beatLoops.append(pBeatLoop);
     }
 
+    m_pMondjJumpFrom = new ControlObject(ConfigKey(group, "mondj_jump_from"), false);
+    m_pMondjJumpFrom->set(-1.0);
+    m_pMondjJumpTo = new ControlObject(ConfigKey(group, "mondj_jump_to"), false);
+    m_pMondjJumpTo->set(-1.0);
+
     m_pCOBeatJump = new ControlObject(ConfigKey(group, "beatjump"), false);
     connect(m_pCOBeatJump, &ControlObject::valueChanged,
             this, &LoopingControl::slotBeatJump, Qt::DirectConnection);
@@ -280,6 +286,8 @@ LoopingControl::~LoopingControl() {
     delete m_pCOBeatLoopRollActivate;
 
     delete m_pCOBeatJump;
+    delete m_pMondjJumpFrom;
+    delete m_pMondjJumpTo;
     delete m_pCOBeatJumpSize;
     delete m_pCOBeatJumpSizeHalve;
     delete m_pCOBeatJumpSizeDouble;
@@ -530,6 +538,16 @@ mixxx::audio::FramePos LoopingControl::nextTrigger(bool reverse,
         }
     }
 
+    // DDJ-1000BOX : saut programme (section suivante du flip, pad de section)
+    if (!reverse) {
+        const double jumpFrom = m_pMondjJumpFrom->get();
+        const double jumpTo = m_pMondjJumpTo->get();
+        if (jumpFrom >= 0.0 && jumpTo >= 0.0 && currentPosition.value() <= jumpFrom) {
+            *pTargetPosition = mixxx::audio::FramePos(jumpTo);
+            return mixxx::audio::FramePos(jumpFrom);
+        }
+    }
+
     // Return trigger if repeat is enabled
     if (m_pRepeatButton->toBool()) {
         const FrameInfo info = frameInfo();
@@ -553,6 +571,13 @@ mixxx::audio::FramePos LoopingControl::getTrackFrame() const {
 void LoopingControl::hintReader(gsl::not_null<HintVector*> pHintList) {
     LoopInfo loopInfo = m_loopInfo.getValue();
     Hint loop_hint;
+    if (m_pMondjJumpTo->get() >= 0.0) {
+        Hint jumpHint;
+        jumpHint.type = Hint::Type::LoopStartEnabled;
+        jumpHint.frame = static_cast<SINT>(m_pMondjJumpTo->get());
+        jumpHint.frameCount = Hint::kFrameCountForward;
+        pHintList->append(jumpHint);
+    }
     // If the loop is enabled, then this is high priority because we will loop
     // sometime potentially very soon! The current audio itself is priority 1,
     // but we will issue ourselves at priority 2.
@@ -1170,6 +1195,14 @@ void LoopingControl::slotLoopEndPos(double positionSamples) {
 
 // This is called from the engine thread
 void LoopingControl::notifySeek(mixxx::audio::FramePos newPosition) {
+    // DDJ-1000BOX : un saut programme ne sert qu'une fois
+    {
+        const double jumpTo = m_pMondjJumpTo->get();
+        if (jumpTo >= 0.0 && newPosition.isValid() && std::abs(newPosition.value() - jumpTo) < 4.0) {
+            m_pMondjJumpFrom->set(-1.0);
+            m_pMondjJumpTo->set(-1.0);
+        }
+    }
     // Leave loop alone if we're in slip mode and if it was turned on
     // by something that was not a rolling beatloop.
     if (m_pSlipEnabled->toBool() && !m_bLoopRollActive) {

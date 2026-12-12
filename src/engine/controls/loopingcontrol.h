@@ -225,6 +225,10 @@ class LoopingControl : public EngineControl {
     RateControl* m_pRateControl;
     ControlObject* m_pPlayButton;
     ControlObject* m_pRepeatButton;
+    // DDJ-1000BOX : saut programme (sections, flip) : quand la lecture atteint
+    // mondj_jump_from (en trames), elle saute a mondj_jump_to, a l'echantillon pres.
+    ControlObject* m_pMondjJumpFrom;
+    ControlObject* m_pMondjJumpTo;
 
     bool m_bLoopingEnabled;
     bool m_bLoopRollActive;

@@ -1,5 +1,7 @@
 #include "mixxxmainwindow.h"
 
+#include "mondj/sectioncontrol.h"
+
 #include <QThread>
 
 #include <QCheckBox>
@@ -352,6 +354,10 @@ void MixxxMainWindow::initialize() {
     connectMenuBar();
 
     QWidget* oldWidget = m_pCentralWidget;
+
+    // DDJ-1000BOX : sections des decks 1 et 2 (pads de sections du DDJ, bande coloree)
+    mondj::SectionControl::forGroup(QStringLiteral("[Channel1]"));
+    mondj::SectionControl::forGroup(QStringLiteral("[Channel2]"));
 
     tryParseAndSetDefaultStyleSheet();
 
@@ -799,7 +805,9 @@ QDialog::DialogCode MixxxMainWindow::noOutputDlg(bool* continueClicked) {
 }
 
 void MixxxMainWindow::slotUpdateWindowTitle(TrackPointer pTrack) {
-    QString appTitle = VersionStore::applicationName();
+    // DDJ-1000BOX : nom affiche (le nom interne reste « Mixxx » pour garder
+    // le dossier de reglages et la bibliotheque existants)
+    QString appTitle = QStringLiteral("DDJ-1000BOX");
     QString filePath;
 
     // If we have a track, use getInfo() to format a summary string and prepend

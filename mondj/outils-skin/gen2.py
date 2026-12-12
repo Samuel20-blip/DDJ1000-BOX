@@ -1,0 +1,486 @@
+# DDJ-1000BOX : skin facon djay Pro (maquette validee le 2026-12-05).
+# Genere res/skins/MonDJ/skin.xml, style.qss et les images de platine.
+# Usage : python gen2.py  (depuis mondj/outils-skin)
+import os
+
+S = "skins:MonDJ/"
+RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "res", "skins", "MonDJ")
+COUL = {1: "#8b6cf6", 2: "#22c3b5"}       # violet deck A, turquoise deck B (anneaux, accents)
+VAGUE = {1: ("#c8e8a317", "#c88b6cf6"), 2: ("#c83b82f6", "#c822c3b5")}  # translucide (alpha c8)
+
+
+def esc(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def group(layout, children, obj=None, policy=None, size=None, extra=""):
+    o = f"<ObjectName>{obj}</ObjectName>" if obj else ""
+    p = f"<SizePolicy>{policy}</SizePolicy>" if policy else ""
+    s = f"<Size>{size}</Size>" if size else ""
+    return f"<WidgetGroup>{o}<Layout>{layout}</Layout>{p}{s}<Children>{children}</Children>{extra}</WidgetGroup>"
+
+
+def H(children, **k):
+    return group("horizontal", children, **k)
+
+
+def V(children, **k):
+    return group("vertical", children, **k)
+
+
+SP = "<WidgetGroup><SizePolicy>me,min</SizePolicy><Layout>horizontal</Layout></WidgetGroup>"
+SPV = "<WidgetGroup><SizePolicy>min,me</SizePolicy><Layout>vertical</Layout></WidgetGroup>"
+
+
+def label(text, obj="Lbl", size=None):
+    s = f"<Size>{size}</Size>" if size else ""
+    return f"<Label><ObjectName>{obj}</ObjectName>{s}<Text>{esc(text)}</Text></Label>"
+
+
+def button(text, key, obj="Btn", size="0me,24f", states=1, right=None):
+    st = "".join(f"<State><Number>{i}</Number><Text>{esc(text)}</Text></State>" for i in range(states))
+    r = (f"<Connection><ConfigKey>{right}</ConfigKey><ButtonState>RightButton</ButtonState></Connection>" if right else "")
+    return (f"<PushButton><ObjectName>{obj}</ObjectName><Size>{size}</Size><NumberStates>{states}</NumberStates>{st}"
+            f"<Connection><ConfigKey>{key}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>{r}</PushButton>")
+
+
+def toggle(text, key, obj="Toggle", size="0me,24f"):
+    return button(text, key, obj, size, states=2)
+
+
+def knob(key, size="30f,30f", obj="Knob", unipolar="false", color="#e9eaee"):
+    return (f"<KnobComposed><ObjectName>{obj}</ObjectName><Size>{size}</Size>"
+            f"<Knob>{S}img/knob_ind.svg</Knob><BackPath>{S}img/knob_bg.svg</BackPath>"
+            "<MinAngle>-135</MinAngle><MaxAngle>135</MaxAngle><ArcRadius>13</ArcRadius>"
+            f"<ArcUnipolar>{unipolar}</ArcUnipolar><ArcColor>{color}</ArcColor><ArcBgColor>#2a2b30</ArcBgColor>"
+            "<ArcThickness>2.5</ArcThickness><ArcBgThickness>2.5</ArcBgThickness>"
+            f"<Connection><ConfigKey>{key}</ConfigKey></Connection></KnobComposed>")
+
+
+def knob_lbl(text, key, color="#e9eaee", unipolar="false", obj="KnobLbl"):
+    return V(H(SP + knob(key, color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,11f"),
+             obj="KnobBox", size="52f,44f")
+
+
+def vu(key, size="6f,0me", obj="Vu"):
+    return (f"<VuMeter><ObjectName>{obj}</ObjectName><Size>{size}</Size><PathVu>{S}img/vu_fg.svg</PathVu>"
+            f"<PathBack>{S}img/vu_back.svg</PathBack><Horizontal>false</Horizontal>"
+            "<PeakHoldSize>5</PeakHoldSize><PeakHoldTime>500</PeakHoldTime><PeakFallTime>50</PeakFallTime><PeakFallStep>2</PeakFallStep>"
+            f"<Connection><ConfigKey>{key}</ConfigKey></Connection></VuMeter>")
+
+
+def slider(key, horizontal=False, size="30f,0me"):
+    hv = "true" if horizontal else "false"
+    h = "fader_h" if horizontal else "fader"
+    return (f"<SliderComposed><Size>{size}</Size><Slider scalemode=\"STRETCH\">{S}img/{h}_bg.svg</Slider>"
+            f"<Handle>{S}img/{h}_handle.svg</Handle><Horizontal>{hv}</Horizontal>"
+            f"<Connection><ConfigKey>{key}</ConfigKey></Connection></SliderComposed>")
+
+
+def stack(key, pages, obj="Stack", policy="me,min"):
+    kids = "".join(f'<WidgetGroup trigger="{t}"><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy><Children>{c}</Children></WidgetGroup>'
+                   if t else f'<WidgetGroup><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy><Children>{c}</Children></WidgetGroup>'
+                   for t, c in pages)
+    return f'<WidgetStack currentpage="{key}"><ObjectName>{obj}</ObjectName><SizePolicy>{policy}</SizePolicy><Children>{kids}</Children></WidgetStack>'
+
+
+# ------------------------------------------------------------------ barre du haut
+def topbar():
+    cpu = (V(H(label("CPU", "CpuLbl", "30f,14f") +
+               "<VuMeter><ObjectName>Cpu</ObjectName><Size>90f,8f</Size>"
+               f"<PathBack>{S}img/cpu_bg.svg</PathBack><PathVu>{S}img/cpu_fg.svg</PathVu><Horizontal>true</Horizontal>"
+               "<PeakHoldSize>4</PeakHoldSize><PeakHoldTime>1500</PeakHoldTime><PeakFallTime>80</PeakFallTime><PeakFallStep>1</PeakFallStep>"
+               "<Connection><ConfigKey>[App],audio_latency_usage</ConfigKey></Connection></VuMeter>",
+               policy="min,min"), obj="CpuBox", policy="min,min",
+             extra="<Connection><ConfigKey>[App],audio_latency_overload</ConfigKey><BindProperty>highlight</BindProperty></Connection>"))
+    edit = toggle("\u270e GRILLE", "[Skin],mondj_grille", "TopBtn", "90f,24f")
+    return H(label("DDJ-1000BOX", "Logo", "160f,0me") + edit + SP + label("DDJ-1000BOX", "AppTitle", "0me,0me") + SP + cpu,
+             obj="TopBar", size="0me,40f")
+
+
+# ------------------------------------------------------------------ grandes waveforms
+def waveform(d):
+    a, b = VAGUE[d]
+    return (f"<Visual><ObjectName>Wave{d}</ObjectName><SizePolicy>me,me</SizePolicy><Channel>{d}</Channel>"
+            f"<BgColor>#0b0b0e</BgColor><SignalColor>{b}</SignalColor>"
+            f"<SignalHighColor>{b}</SignalHighColor><SignalMidColor>{b}</SignalMidColor><SignalLowColor>{a}</SignalLowColor>"
+            "<BeatColor>#40ffffff</BeatColor><AxesColor>#00000000</AxesColor>"
+            "<PlayPosColor>#ffffff</PlayPosColor><EndOfTrackColor>#ff3b3b</EndOfTrackColor>"
+            "<DefaultMark><Align>top|left</Align><Color>#e8a317</Color><TextColor>#0b0b0e</TextColor><Text> %1 </Text></DefaultMark>"
+            "<Mark><Control>cue_point</Control><Text>CUE</Text><Align>top|left</Align><Color>#ffffff</Color><TextColor>#0b0b0e</TextColor></Mark>"
+            "<MarkRange><StartControl>loop_start_position</StartControl><EndControl>loop_end_position</EndControl>"
+            "<EnabledControl>loop_enabled</EnabledControl><Color>#33d14a</Color><Opacity>0.35</Opacity>"
+            "<DisabledColor>#ffffff</DisabledColor><DisabledOpacity>0.15</DisabledOpacity></MarkRange></Visual>")
+
+
+def waveforms():
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,184f")
+
+
+# ------------------------------------------------------------------ infos + vue d'ensemble
+def overview(d):
+    a, b = VAGUE[d]
+    return (f"<Overview><ObjectName>Overview</ObjectName><Size>0me,34f</Size><Channel>{d}</Channel>"
+            f"<BgColor>#0b0b0e</BgColor><SignalColor>{COUL[d]}</SignalColor><PlayPosColor>#ffffff</PlayPosColor>"
+            "<EndOfTrackColor>#ff3b3b</EndOfTrackColor><PlayedOverlayColor>#90000000</PlayedOverlayColor>"
+            "<DefaultMark><Align>top|left</Align><Color>#e8a317</Color><TextColor>#0b0b0e</TextColor><Text>%1</Text></DefaultMark>"
+            "<Mark><Control>cue_point</Control><Text>C</Text><Align>top|left</Align><Color>#ffffff</Color><TextColor>#0b0b0e</TextColor></Mark>"
+            f"<Connection><ConfigKey>[Channel{d}],playposition</ConfigKey></Connection></Overview>")
+
+
+def grille(d):
+    ch = f"[Channel{d}]"
+    b = lambda t, k, o="Grid": button(t, f"{ch},{k}", o, "0me,24f")
+    return H(label("GRILLE", "GridLbl", "50f,24f") + b("\u25c0 temps", "beats_translate_earlier") + b("temps \u25b6", "beats_translate_later")
+             + b("BPM \u2212", "beats_adjust_slower") + b("BPM +", "beats_adjust_faster")
+             + b("Temps ici", "beats_translate_curpos") + toggle("Verrou", f"{ch},bpm_lock", "Grid", "0me,24f"),
+             obj="GridEditor", policy="me,min",
+             extra="<Connection><ConfigKey>[Skin],mondj_grille</ConfigKey><BindProperty>visible</BindProperty></Connection>")
+
+
+def deck_info(d):
+    ch = f"[Channel{d}]"
+    titre = V(f"<TrackProperty><ObjectName>Title</ObjectName><Size>0me,22f</Size><Property>title</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
+              + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0me,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
+                  + f"<Number><ObjectName>BpmSmall</ObjectName><Size>70f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
+                  + label("BPM", "Unit", "28f,18f"), policy="me,min"),
+              obj="TitleBox", policy="me,min")
+    temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>110f,22f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
+              + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>110f,18f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
+              obj="TimeBox", policy="min,min")
+    cle = V(f"<Key><ObjectName>KeyBig</ObjectName><Size>64f,22f</Size><Connection><ConfigKey>{ch},key</ConfigKey></Connection></Key>"
+            + H(button("‹", f"{ch},pitch_down", "KeyArrow", "16f,16f") + label("KEY", "KeyTag", "32f,16f")
+                + button("›", f"{ch},pitch_up", "KeyArrow", "16f,16f"), policy="min,min"),
+            obj="KeyBox", policy="min,min")
+    art = (f"<CoverArt><ObjectName>Art</ObjectName><Size>42f,42f</Size><Channel>{d}</Channel></CoverArt>")
+    ligne = H(art + titre + temps + cle, obj="InfoLine", policy="me,min")
+    # bande des sections (remplie par l'analyse des phrases)
+    sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,16f</Size><Channel>{d}</Channel></SectionStrip>"
+    return V(ligne + overview(d) + sections + grille(d), obj=f"Info{d}", policy="me,min")
+
+
+# ------------------------------------------------------------------ centre : PHRASES / EFFETS
+FX_NAMES = ["LOW CUT ECHO", "ECHO", "MT DELAY", "SPIRAL", "REVERB", "TRANS", "ENIGMA JET", "FLANGER",
+            "PHASER", "PITCH", "SLIP ROLL", "ROLL", "MOBIUS SAW", "MOBIUS TRI"]
+FX_CH = ["CH1", "CH2", "CH3", "CH4", "MASTER", "MIC", "SAMPLER"]
+BEATS = ["1/16", "1/8", "1/4", "1/2", "3/4", "1", "2", "4", "8", "16", "32"]
+BEATS += [("+" if t > 0 else "") + str(t) for t in list(range(-12, 13))]
+COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
+
+
+def centre():
+    onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "74f,20f") +
+                button("EFFETS", "[Skin],mondj_centre_1", "TabR", "74f,20f") + SP, policy="me,min")
+    phrases = H(button("\u2039 PHRASE", "[Channel1],beatjump_32_backward", "PhraseNav", "70f,0me")
+                + f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>"
+                + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>"
+                + button("PHRASE \u203a", "[Channel2],beatjump_32_forward", "PhraseNav", "70f,0me"),
+                obj="Phrases", policy="me,me")
+    nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,24f")) for n in FX_NAMES], "FxStack", "me,min")
+    beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "46f,22f")) for n in BEATS], "FxStack", "min,min")
+    canal = stack("[Skin],ddj_fx_ch", [(None, label("CH : " + n, "FxSmall", "0me,14f")) for n in FX_CH], "FxStack", "me,min")
+    on = stack("[Skin],ddj_fx_on", [(None, label("OFF", "FxOff", "34f,16f")), (None, label("ON", "FxOn", "34f,16f"))], "FxStack", "min,min")
+    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,14f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
+               obj="FxCard", policy="me,me")
+    cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,24f")) for n in COLORFX], "FxStack", "me,min")
+    colorfx = V(label("COLOR FX", "FxTitle", "0me,14f") + cfx + label("A  ●   ●  B", "FxSmall", "0me,14f"),
+                obj="FxCard", policy="me,me")
+    effets = H(beatfx + colorfx, obj="Effets", policy="me,me")
+    pages = stack("[Skin],mondj_centre", [("[Skin],mondj_centre_0", phrases), ("[Skin],mondj_centre_1", effets)], "CentreStack", "me,me")
+    return V(onglets + pages, obj="Centre", policy="me,min")
+
+
+# ------------------------------------------------------------------ pads (synchronises avec le DDJ)
+PAD_LBL = {
+    "padfx1": ["ECHO", "REVERB", "FLANGER", "ECHO OUT", "ROLL 1/16", "ROLL 1/8", "ROLL 1/4", "ROLL 1/2"],
+    "padfx2": ["BRAKE", "SPINBACK", "REVERSE", "ROLL 3/4", "PHASER", "BITCRUSH", "TREMOLO", "UNIT 4"],
+    "keyboard": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
+    "keyshift": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
+}
+MODES = [("HOT CUE", "hotcue"), ("PAD FX1", "padfx1"), ("BEAT JUMP", "beatjump"), ("STEMS", "stems"),
+         ("KEYBOARD", "keyboard"), ("PAD FX2", "padfx2"), ("BEAT LOOP", "beatloop"), ("KEY SHIFT", "keyshift")]
+
+
+def pads(d):
+    ch = f"[Channel{d}]"
+
+    def grid(cells):
+        return V(H("".join(cells[:4]), obj="PadRow") + H("".join(cells[4:]), obj="PadRow"), obj="PadGrid", policy="me,me")
+    pages = []
+    hc = [f"<HotcueButton><ObjectName>Pad{i}</ObjectName><Size>0me,0me</Size><Group>{ch}</Group><Hotcue>{i}</Hotcue>"
+          f"<NumberStates>3</NumberStates><State><Number>0</Number><Text>{i}</Text></State>"
+          f"<State><Number>1</Number><Text>{i}</Text></State><State><Number>2</Number><Text>{i}</Text></State></HotcueButton>"
+          for i in range(1, 9)]
+    pages.append(grid(hc))
+
+    def reglable(i, titre, cle, valeurs):
+        st = "".join(f"<State><Number>{k}</Number><Text>{titre}\n{v}</Text></State>" for k, v in enumerate(valeurs))
+        return (f"<PushButton><ObjectName>PadReg{i}</ObjectName><Size>0me,0me</Size><NumberStates>{len(valeurs)}</NumberStates>{st}"
+                f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
+                f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
+                f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
+    fx1 = [label(t, f"Pad{i + 1}", "0me,0me") for i, t in enumerate(PAD_LBL["padfx1"])]
+    fx1[0] = reglable(1, "ECHO", "mondj_echo", ["1/2", "3/4", "1", "2"])
+    fx1[3] = reglable(4, "ECHO OUT", "mondj_echoout", ["CONTINUE", "STOP 4", "STOP 8", "STOP 16"])
+    pages.append(grid(fx1))
+    pages_saut = []
+    for echelle in (1, 4, 16):
+        bj = []
+        for i, base in enumerate([1, 1, 2, 2, 4, 4, 8, 8]):
+            n = base * echelle
+            direction = "backward" if i % 2 == 0 else "forward"
+            sign = "-" if i % 2 == 0 else "+"
+            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0me,0me"))
+        pages_saut.append((None, grid(bj)))
+    pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,me"))
+    st = []
+    for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
+        st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0me,0me"))
+    st += [V(knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true"), obj="StemVol") for s in range(1, 5)]
+    pages.append(grid(st))
+    pages.append(grid([label(t, "PadKey", "0me,0me") for t in PAD_LBL["keyboard"]]))
+    pages.append(grid([label(t, f"Pad{i + 1}", "0me,0me") for i, t in enumerate(PAD_LBL["padfx2"])]))
+    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0me,0me")
+          for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
+    pages.append(grid(bl))
+    pages.append(grid([label(t, "PadKey", "0me,0me") for t in PAD_LBL["keyshift"]]))
+    # page SECTIONS (SHIFT + HOT CUE) : les 8 pads sautent aux sections de la chanson
+    sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0me,0me</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
+           for i in range(8)]
+    pages.append(grid(sec))
+    modes = MODES + [("SECTIONS", "sections")]
+    pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,me")
+    titre = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,22f")) for n, _ in modes], "FxStack", "me,min")
+    return V(titre + pile, obj="PadBox", policy="me,me")
+
+
+def tempo(d):
+    ch = f"[Channel{d}]"
+    return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "74f,30f")
+             + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,24f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
+             + f"<NumberRate><ObjectName>Rate</ObjectName><Size>74f,16f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},rate</ConfigKey></Connection></NumberRate>"
+             + H(SP + slider(f"{ch},rate", size="24f,0me") + SP, policy="me,me")
+             + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
+             obj="TempoBox", size="88f,0me")
+
+
+def platine(d):
+    return V(f"<MondjPlatter><ObjectName>Platter</ObjectName><SizePolicy>me,me</SizePolicy><Channel>{d}</Channel></MondjPlatter>",
+             obj="PlatterBox", size="196f,0me")
+
+
+def deck(d):
+    corps = tempo(d) + pads(d) + platine(d)
+    if d == 2:
+        corps = platine(d) + pads(d) + tempo(d)
+    return H(corps, obj=f"Deck{d}", policy="me,me")
+
+
+# ------------------------------------------------------------------ mixeur (anglais)
+def canal(d):
+    ch = f"[Channel{d}]"
+    eq = f"[EqualizerRack1_[Channel{d}]_Effect1]"
+    knobs = (knob_lbl("GAIN", f"{ch},pregain") + knob_lbl("HIGH", f"{eq},parameter3") + knob_lbl("MID", f"{eq},parameter2")
+             + knob_lbl("LOW", f"{eq},parameter1")
+             + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
+    fader = H(SP + vu(f"{ch},vu_meter", "6f,0me") + slider(f"{ch},volume", size="28f,0me") + SP, obj="FaderRow", policy="me,me")
+    return V(V(knobs, policy="min,min") + toggle("CUE", f"{ch},pfl", "Pfl", "0me,20f") + fader, obj="Channel", size="62f,0me")
+
+
+def mixer():
+    master = V(label("MASTER", "KnobLbl", "30f,12f") + H(vu("[Main],vu_meter_left", "6f,0me") + vu("[Main],vu_meter_right", "6f,0me"),
+               obj="MasterVu", policy="min,me"), obj="MasterBox", size="30f,0me")
+    return H(canal(1) + master + canal(2), obj="Mixer", policy="min,me")
+
+
+# ------------------------------------------------------------------ transport
+def transport(d):
+    ch = f"[Channel{d}]"
+    play = toggle("▶", f"{ch},play", "Play", "70f,32f")
+    cue = button("CUE", f"{ch},cue_default", "Cue", "70f,32f")
+    boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "26f,28f")
+                 + f"<Number><ObjectName>LoopSize</ObjectName><Size>34f,28f</Size><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>"
+                 + button("›", f"{ch},loop_double", "Seg", "26f,28f")
+                 + toggle("⟳", f"{ch},beatloop_activate", "SegLoop", "30f,28f"), policy="min,min")
+               + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
+    phrase = V(H(button("◂◂", f"{ch},beatjump_32_backward", "Seg", "44f,28f")
+                 + button("▸▸", f"{ch},beatjump_32_forward", "Seg", "44f,28f"), policy="min,min")
+               + label("‹ PHRASE ›", "Tiny", "0me,11f"), policy="min,min")
+    if d == 1:
+        return H(play + cue + boucle + SP + phrase, obj="Transport", policy="me,min")
+    return H(phrase + SP + boucle + cue + play, obj="Transport", policy="me,min")
+
+
+def xfader():
+    return H(SP + slider("[Master],crossfader", True, "170f,26f") + SP, obj="Xfader", size="200f,0me")
+
+
+# ------------------------------------------------------------------ bibliotheque
+def library():
+    return ("<Splitter><ObjectName>LibSplit</ObjectName><SizePolicy>me,me</SizePolicy><SplitSizes>1,4</SplitSizes>"
+            "<SplitSizesConfigKey>[Skin],mondj_lib_split</SplitSizesConfigKey><Collapsible>0,0</Collapsible><Children>"
+            + V("<SearchBox></SearchBox><LibrarySidebar></LibrarySidebar>", obj="SideBox", policy="me,me")
+            + "<Library><ShowButtonText>false</ShowButtonText></Library></Children></Splitter>")
+
+
+# ------------------------------------------------------------------ assemblage
+def skin():
+    attrs = "".join(f'<attribute config_key="[Skin],{k}">0</attribute>' for k in
+                    ["ddj_pads_1", "ddj_pads_2", "ddj_pads_3", "ddj_pads_4", "ddj_fx_on", "ddj_colorfx",
+                     "ddj_jump_1", "ddj_jump_2", "ddj_jump_3", "ddj_jump_4"])
+    attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
+              '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
+              '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
+              '<attribute config_key="[Skin],mondj_grille">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_echo">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
+              '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
+              '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
+    infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", policy="me,min")
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,236f")
+    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,52f")
+    return f"""<!DOCTYPE skin>
+<skin>
+  <manifest>
+    <title>MonDJ</title>
+    <author>DDJ-1000BOX</author>
+    <version>2.0</version>
+    <description>DDJ-1000BOX : disposition facon djay Pro, synchronisee avec le DDJ-1000.</description>
+    <language>fr</language>
+    <license>GPL</license>
+    <attributes>
+      <attribute config_key="[App],num_decks">4</attribute>
+      <attribute config_key="[App],num_samplers">16</attribute>
+      {attrs}
+    </attributes>
+  </manifest>
+  <ObjectName>Mixxx</ObjectName>
+  <Style src="{S}style.qss"/>
+  <MinimumSize>1280,720</MinimumSize>
+  <SizePolicy>me,me</SizePolicy>
+  <Layout>vertical</Layout>
+  <Children>
+    {topbar()}
+    {waveforms()}
+    {infos}
+    {decks}
+    {trans}
+    {V(library(), obj="LibArea", policy="me,me")}
+  </Children>
+</skin>
+"""
+
+
+def images():
+    d = os.path.join(RACINE, "img")
+    for n, c in COUL.items():
+        open(os.path.join(d, f"platter_bg_{n}.svg"), "w").write(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="172" height="172" viewBox="0 0 172 172">'
+            f'<circle cx="86" cy="86" r="82" fill="#0b0b0e" stroke="{c}" stroke-width="4"/>'
+            f'<circle cx="86" cy="86" r="84" fill="none" stroke="{c}" stroke-opacity="0.25" stroke-width="2"/>'
+            '<circle cx="86" cy="86" r="56" fill="#26272c"/></svg>')
+        open(os.path.join(d, f"platter_fg_{n}.svg"), "w").write(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="172" height="172" viewBox="0 0 172 172">'
+            f'<rect x="82" y="2" width="8" height="26" rx="3" fill="{c}"/></svg>')
+    open(os.path.join(d, "cpu_bg.svg"), "w").write(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="8"><rect width="90" height="8" rx="2" fill="#2a2b30"/></svg>')
+    open(os.path.join(d, "cpu_fg.svg"), "w").write(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="90" height="8"><defs><linearGradient id="g">'
+        '<stop offset="0" stop-color="#33d14a"/><stop offset="0.65" stop-color="#e8d317"/><stop offset="1" stop-color="#ff4d4d"/>'
+        '</linearGradient></defs><rect width="90" height="8" rx="2" fill="url(#g)"/></svg>')
+
+
+QSS = """/* DDJ-1000BOX - theme facon djay Pro */
+#Mixxx, WWidget, QWidget { font-family: "Segoe UI", Inter, Arial; color: #e9eaee; }
+#Mixxx { background-color: #141417; }
+#TopBar { background-color: #1b1c20; border-bottom: 1px solid #26272c; }
+#TopBtn { font-size: 11px; border-radius: 6px; }
+#Grid { font-size: 10px; border-radius: 4px; }
+#GridLbl { font-size: 9px; font-weight: bold; color: #e8a317; }
+#PhraseNav { background: transparent; border: none; font-size: 11px; color: #c9ccd3; }
+#Logo { font-size: 13px; font-weight: bold; color: #8b8e97; padding-left: 12px; }
+#AppTitle { font-size: 19px; font-weight: bold; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#CpuBox { padding-right: 12px; }
+#CpuBox[highlight="1"] #CpuLbl { color: #ff4d4d; }
+#CpuLbl { font-size: 10px; font-weight: bold; color: #8b8e97; }
+#Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
+#InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
+#Info1, #Info2 { padding: 6px 10px 4px 10px; }
+#Title { font-size: 16px; color: #e9eaee; padding-left: 8px; }
+#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 8px; }
+#Remain { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignRight; }
+#Duration { qproperty-alignment: AlignRight; }
+#KeyBox { border-left: 1px solid #2a2b30; padding-left: 8px; }
+#KeyBig { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
+#KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
+#Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; min-width: 300px; max-width: 420px; }
+#TabL, #TabR { font-size: 10px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
+#TabL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
+#TabR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
+#TabL[displayValue="1"], #TabR[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
+#FxCard { background-color: #1d1e23; border-radius: 8px; margin: 4px; padding: 4px 8px; }
+#FxTitle { font-size: 9px; font-weight: bold; color: #8b8e97; }
+#FxName { font-size: 18px; font-weight: bold; color: #e9eaee; }
+#FxBeat { font-size: 17px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
+#FxSmall { font-size: 10px; color: #a4a7b0; }
+#FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
+#FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
+#Deck1, #Deck2 { background-color: #141417; }
+#TempoBox { padding-top: 8px; }
+#Sync { font-size: 14px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
+#Sync[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
+#BpmBig { font-size: 19px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#Rate { font-size: 11px; color: #a4a7b0; qproperty-alignment: AlignCenter; }
+#Small { font-size: 9px; border-radius: 4px; }
+#PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
+#PadMode { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
+#PadGrid { background-color: #26272c; }
+WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
+WPushButton:hover { border-color: #5b5e68; }
+WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
+WHotcueButton { font-size: 15px; font-weight: 500; border-radius: 0px; margin: 0px; background-color: #1a1b1f; color: #c9ccd3; text-align: left; padding: 6px; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 0px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
+WLabel#Pad1 { color: #ff5c5c; background-color: #1a1b1f; } WLabel#Pad2 { color: #ffb03d; background-color: #1a1b1f; }
+WLabel#Pad3 { color: #ffe14d; background-color: #1a1b1f; } WLabel#Pad4 { color: #5ee07a; background-color: #1a1b1f; }
+WLabel#Pad5 { color: #3ddcff; background-color: #1a1b1f; } WLabel#Pad6 { color: #5c8aff; background-color: #1a1b1f; }
+WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: #ff6fcf; background-color: #1a1b1f; }
+#PadKey { background-color: #1a1b1f; color: #b07aff; }
+#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 0px; margin: 0px; background-color: #1a1b1f; }
+#Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
+#Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
+#Mixer { background-color: #141417; padding-top: 6px; }
+#KnobLbl { font-size: 8px; font-weight: bold; color: #a4a7b0; qproperty-alignment: AlignCenter; }
+#KnobLblFx { font-size: 8px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
+#Pfl { font-size: 10px; border-radius: 4px; }
+#Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
+#TransportRow { padding: 0px 12px; }
+#Play { font-size: 15px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
+#Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
+#Cue { font-size: 13px; border: none; border-radius: 6px; }
+#Seg, #SegLoop { border-radius: 6px; border: none; font-size: 14px; }
+#SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
+#LoopSize { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
+#Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
+#LibArea { background-color: #141417; }
+WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-color: #141417; alternate-background-color: #17181b;
+  color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
+QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }
+WSearchLineEdit { background-color: #26272c; border: none; border-radius: 6px; color: #e9eaee; padding: 4px 8px; }
+QScrollBar:vertical { background: #141417; width: 16px; margin: 0px; }
+QScrollBar::handle:vertical { background: #4a4c55; min-height: 60px; border-radius: 4px; margin: 1px 3px; }
+QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: #2f6bff; }
+QScrollBar:horizontal { background: #141417; height: 14px; margin: 0px; }
+QScrollBar::handle:horizontal { background: #4a4c55; min-width: 60px; border-radius: 4px; margin: 3px 1px; }
+QMenu { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
+QMenu::item:selected { background-color: #2f6bff; color: #ffffff; }
+QToolTip { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
+"""
+
+if __name__ == "__main__":
+    os.makedirs(os.path.join(RACINE, "img"), exist_ok=True)
+    images()
+    open(os.path.join(RACINE, "skin.xml"), "w", encoding="utf-8").write(skin())
+    open(os.path.join(RACINE, "style.qss"), "w", encoding="utf-8").write(QSS)
+    print("ok")

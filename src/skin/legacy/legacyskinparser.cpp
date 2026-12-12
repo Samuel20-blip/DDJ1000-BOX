@@ -1,5 +1,7 @@
 #include "skin/legacy/legacyskinparser.h"
 
+#include "widget/wmondjsections.h"
+
 #include <QDir>
 #include <QGridLayout>
 #include <QLabel>
@@ -637,6 +639,9 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseEngineKey(node));
     } else if (nodeName == "Battery") {
         result = wrapWidget(parseBattery(node));
+    } else if (nodeName == "SectionStrip" || nodeName == "PhraseCounter" ||
+            nodeName == "SectionPad" || nodeName == "MondjPlatter") {
+        result = wrapWidget(parseMondjWidget(node));
     } else if (nodeName == "SetVariable") {
         m_pContext->updateVariable(node);
     } else if (nodeName == "Scrollable") {
@@ -1364,6 +1369,27 @@ QWidget* LegacySkinParser::parseBattery(const QDomElement& node) {
     setupConnections(node, p);
     p->installEventFilter(m_pKeyboard);
     p->installEventFilter(m_pControllerManager->getControllerLearningEventFilter());
+    return p;
+}
+
+// DDJ-1000BOX : widgets des sections
+QWidget* LegacySkinParser::parseMondjWidget(const QDomElement& node) {
+    const QString nodeName = node.nodeName();
+    const QString group = lookupNodeGroup(node);
+    WWidget* p = nullptr;
+    if (nodeName == "SectionStrip") {
+        p = new WSectionStrip(m_pParent, group);
+    } else if (nodeName == "PhraseCounter") {
+        p = new WPhraseCounter(m_pParent, group);
+    } else if (nodeName == "MondjPlatter") {
+        p = new WMondjPlatter(m_pParent, group);
+    } else {
+        p = new WSectionPad(m_pParent, group, m_pContext->selectInt(node, QStringLiteral("Index")));
+    }
+    setupBaseWidget(node, p);
+    setupWidget(node, p);
+    setupConnections(node, p);
+    p->installEventFilter(m_pKeyboard);
     return p;
 }
 

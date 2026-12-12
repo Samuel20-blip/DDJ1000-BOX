@@ -1,0 +1,59 @@
+#pragma once
+
+#include <QHash>
+#include <QMutex>
+#include <QObject>
+#include <QString>
+#include <vector>
+
+#include "mondj/sectionanalysis.h"
+
+namespace mondj {
+
+// Sections d'une piste telles qu'utilisees par le logiciel (analyse + corrections).
+struct SectionData {
+    bool valid = false;
+    bool edited = false;
+    double durationSec = 0.0;
+    std::vector<double> beats;
+    std::vector<double> downbeats;
+    std::vector<Section> sections;
+    std::vector<int> order; // ordre de lecture (flip) ; vide = ordre naturel
+
+    int sectionAt(double sec) const;
+    // couleur de chaque type de section
+    static QString colorFor(const std::string& label);
+    // 8 pads « intelligents » : index de section par pad (-1 = vide)
+    std::vector<int> smartPads() const;
+    // index de la mesure (downbeat) au temps donne
+    int barAt(double sec) const;
+};
+
+// Stockage des sections : un petit fichier JSON par piste dans le dossier des reglages
+// (sections/<empreinte>.json). Corrections de l'utilisateur gardees (edited = true).
+class SectionStore : public QObject {
+    Q_OBJECT
+  public:
+    static SectionStore* instance();
+
+    bool has(const QString& location);
+    SectionData load(const QString& location);
+    void save(const QString& location, const SectionData& data);
+    void saveAnalysis(const QString& location, const SectionAnalysis& analysis);
+    // efface les corrections : l'analyse sera refaite au prochain chargement
+    void reset(const QString& location);
+
+  signals:
+    void changed(const QString& location);
+
+  private:
+    SectionStore() = default;
+    QString fileFor(const QString& location) const;
+    SectionData parse(const QByteArray& json) const;
+    QByteArray serialize(const SectionData& data) const;
+
+    QMutex m_mutex;
+    QHash<QString, SectionData> m_cache;
+};
+
+} // namespace mondj
