@@ -1815,7 +1815,6 @@ add_library(
   src/widget/wbasewidget.cpp
   src/widget/wbattery.cpp
   src/widget/wmondjsections.cpp
-  src/waveform/renderers/waveformrendermondjsections.cpp
   src/widget/wbeatspinbox.cpp
   src/widget/wcollapsiblegroupbox.cpp
   src/widget/wcolorpicker.cpp

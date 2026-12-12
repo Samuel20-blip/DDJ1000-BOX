@@ -9,7 +9,6 @@
 #include "waveform/renderers/waveformrendererpreroll.h"
 #include "waveform/renderers/waveformrendererrgb.h"
 #include "waveform/renderers/waveformrendermark.h"
-#include "waveform/renderers/waveformrendermondjsections.h"
 #include "waveform/renderers/waveformrendermarkrange.h"
 
 RGBWaveformWidget::RGBWaveformWidget(const QString& group, QWidget* parent)
@@ -19,7 +18,6 @@ RGBWaveformWidget::RGBWaveformWidget(const QString& group, QWidget* parent)
     addRenderer<WaveformRendererPreroll>();
     addRenderer<WaveformRenderMarkRange>();
     addRenderer<WaveformRendererRGB>();
-    addRenderer<WaveformRenderMondjSections>(); // DDJ-1000BOX : couleur des sections
     addRenderer<WaveformRenderBeat>();
     addRenderer<WaveformRenderMark>();
 

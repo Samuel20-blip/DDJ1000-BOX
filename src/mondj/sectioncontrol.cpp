@@ -1,5 +1,6 @@
 #include "mondj/sectioncontrol.h"
 
+#include <QColor>
 #include <QCoreApplication>
 #include <QHash>
 #include <algorithm>
@@ -98,6 +99,7 @@ void SectionControl::slotStoreChanged(const QString& location) {
 
 void SectionControl::reload() {
     m_selected = -1;
+    rebuildColors();
     m_data = m_location.isEmpty() ? SectionData() : SectionStore::instance()->load(m_location);
     m_pSectionCount->set(static_cast<double>(m_data.sections.size()));
     static const char* const kTypes[] = {"Intro", "Groove", "Buildup", "Drop", "Break", "Outro"};
@@ -213,6 +215,7 @@ void SectionControl::applyEdit(const SectionData& edited) {
     d.valid = !d.sections.empty();
     SectionStore::instance()->save(m_location, d);
     m_data = d;
+    rebuildColors();
     emit dataChanged();
 }
 
@@ -415,6 +418,42 @@ void SectionControl::editDownbeatHere(double sec) {
     d.downbeats = downs;
     normalize(&d);
     applyEdit(d);
+}
+
+// ------------------------------------------------------------------ couleurs
+void SectionControl::rebuildColors() {
+    m_colorSpans.clear();
+    const bool b = m_group.contains(QLatin1Char('2')) || m_group.contains(QLatin1Char('4'));
+    const QColor deck = b ? QColor(0x22, 0xc3, 0xb5) : QColor(0x8b, 0x6c, 0xf6);
+    m_deckR = static_cast<float>(deck.redF());
+    m_deckG = static_cast<float>(deck.greenF());
+    m_deckB = static_cast<float>(deck.blueF());
+    if (!m_data.valid) {
+        return;
+    }
+    for (const auto& s : m_data.sections) {
+        const QColor col(SectionData::colorFor(s.label));
+        m_colorSpans.push_back(ColorSpan{s.startSec, s.endSec, static_cast<float>(col.redF()),
+                static_cast<float>(col.greenF()), static_cast<float>(col.blueF())});
+    }
+}
+
+void SectionControl::colorAt(double sec, float* r, float* g, float* b) const {
+    if (m_colorSpans.empty()) {
+        *r = m_deckR;
+        *g = m_deckG;
+        *b = m_deckB;
+        return;
+    }
+    // premiere section qui finit apres sec
+    auto it = std::upper_bound(m_colorSpans.begin(), m_colorSpans.end(), sec,
+            [](double t, const ColorSpan& s) { return t < s.end; });
+    if (it == m_colorSpans.end()) {
+        it = m_colorSpans.end() - 1; // apres la derniere section : couleur de l'outro
+    }
+    *r = it->r;
+    *g = it->g;
+    *b = it->b;
 }
 
 // ------------------------------------------------------------------ vue flippee

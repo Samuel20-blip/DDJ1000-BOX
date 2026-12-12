@@ -113,6 +113,9 @@ class WOverview : public WWidget, public TrackDropTarget {
     double mondjFromDisplay(double displayValue) const;
     bool mondjFlipped() const;
     void drawMondjSections(QPainter* pPainter);
+    const QImage& mondjColoredImage();
+    QImage m_mondjColored;
+    qint64 m_mondjColoredSig = 0;
 
     void updateCues(const QList<CuePointer> &loadedCues);
 

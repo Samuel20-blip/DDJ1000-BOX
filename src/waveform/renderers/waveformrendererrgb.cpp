@@ -1,5 +1,9 @@
 #include "waveformrendererrgb.h"
 
+#include <algorithm>
+
+#include "mondj/sectioncontrol.h"
+
 #include "waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
 #include "util/math.h"
@@ -98,6 +102,11 @@ void WaveformRendererRGB::draw(
     painter->setPen(m_pWaveformRenderer->getWaveformSignalColors()->getAxesColor());
     painter->drawLine(QLineF(0, halfBreadth, m_pWaveformRenderer->getLength(), halfBreadth));
 
+    // DDJ-1000BOX : couleur de la section au lieu du melange RGB
+    const mondj::SectionControl* pSections =
+            mondj::SectionControl::forGroup(m_pWaveformRenderer->getGroup());
+    const double sectionDur = pSections ? pSections->data().durationSec : 0.0;
+
     for (int x = 0; x < static_cast<int>(length); ++x) {
         // Width of the x position in visual indices.
         const double xSampleWidth = gain * x;
@@ -179,6 +188,12 @@ void WaveformRendererRGB::draw(
         if (max > 0.0f) {
             // Set color
             color.setRgbF(red / max, green / max, blue / max);
+            if (pSections && dataSize > 1) {
+                float sr = 1.f, sg = 1.f, sb = 1.f;
+                pSections->colorAt(xVisualSampleIndex / dataSize * sectionDur, &sr, &sg, &sb);
+                const float k = 0.55f + 0.45f * std::min(1.f, math_max(maxAllLeft, maxAllRight) / 160.f);
+                color.setRgbF(sr * k, sg * k, sb * k);
+            }
 
             pen.setColor(color);
 

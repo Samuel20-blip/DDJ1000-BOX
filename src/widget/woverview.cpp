@@ -841,18 +841,19 @@ void WOverview::drawWaveformPixmap(QPainter* pPainter) {
         const double imgW = m_waveformImageScaled.width();
         const double W = width();
         const double scale = W > 0 ? imgW / W : 1.0;
-        pPainter->drawImage(rect(), m_waveformImageScaled); // regions hors sections
+        const QImage& colored = mondjColoredImage();
+        pPainter->drawImage(rect(), colored); // regions hors sections
         for (const auto& piece : pSections->displayPieces()) {
             const double len = piece.srcEnd - piece.srcStart;
             const QRectF dst(piece.dstStart / dur * W, 0, len / dur * W, height());
             const QRectF src(piece.srcStart / dur * W * scale, 0, len / dur * W * scale,
                     m_waveformImageScaled.height());
             pPainter->fillRect(dst, m_backgroundColor);
-            pPainter->drawImage(dst, m_waveformImageScaled, src);
+            pPainter->drawImage(dst, colored, src);
         }
         return;
     }
-    pPainter->drawImage(rect(), m_waveformImageScaled);
+    pPainter->drawImage(rect(), mondjColoredImage());
 }
 
 // DDJ-1000BOX ------------------------------------------------------------
@@ -871,41 +872,53 @@ double WOverview::mondjFromDisplay(double displayValue) const {
     return p ? p->fromDisplay(displayValue) : displayValue;
 }
 
-// colore la vue d'ensemble selon les sections (multiplie le signal blanc par la couleur)
+// assombrit la partie deja jouee (la couleur des sections est dans l'image elle-meme)
 void WOverview::drawMondjSections(QPainter* pPainter) {
-    if (m_waveformSourceImage.isNull() || m_orientation != Qt::Horizontal) {
+    if (m_waveformSourceImage.isNull() || m_orientation != Qt::Horizontal || mondjFlipped()) {
         return;
     }
+    if (m_iPlayPos > 0) {
+        pPainter->fillRect(QRectF(0, 0, m_iPlayPos, height()), QColor(0, 0, 0, 110));
+    }
+}
+
+// image de la vue d'ensemble recoloriee colonne par colonne selon la section
+const QImage& WOverview::mondjColoredImage() {
     const mondj::SectionControl* p = mondj::SectionControl::forGroup(m_group);
-    if (!p) {
-        return;
+    if (!p || m_waveformImageScaled.isNull()) {
+        return m_waveformImageScaled;
     }
-    PainterScope painterScope(pPainter);
-    pPainter->setCompositionMode(QPainter::CompositionMode_Multiply);
-    const double W = width();
-    const double H = height();
+    // signature : image + sections (debut/fin/type)
+    qint64 sig = m_waveformImageScaled.cacheKey();
+    for (const auto& s : p->data().sections) {
+        sig = sig * 31 + static_cast<qint64>(s.startSec * 1000) + static_cast<qint64>(s.label.size());
+    }
+    sig = sig * 31 + (p->data().valid ? 1 : 0);
+    if (sig == m_mondjColoredSig && !m_mondjColored.isNull()) {
+        return m_mondjColored;
+    }
+    QImage img = m_waveformImageScaled.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const int w = img.width();
+    const int h = img.height();
     const double dur = p->data().durationSec;
-    const QColor deck = (m_group.contains(QLatin1Char('2')) || m_group.contains(QLatin1Char('4')))
-            ? QColor(0x22, 0xc3, 0xb5)
-            : QColor(0x8b, 0x6c, 0xf6);
-    if (!p->data().valid || dur <= 0.0) {
-        pPainter->fillRect(QRectF(0, 0, W, H), deck);
-        return;
-    }
-    pPainter->fillRect(QRectF(0, 0, W, H), QColor(0x3b, 0x82, 0xf6)); // avant/apres les sections
-    const double played = p->toDisplay(p->positionSec() / dur);
-    for (const auto& piece : p->displayPieces()) {
-        const auto& s = p->data().sections[static_cast<size_t>(piece.section)];
-        const double x0 = piece.dstStart / dur * W;
-        const double x1 = (piece.dstStart + piece.srcEnd - piece.srcStart) / dur * W;
-        QColor col(mondj::SectionData::colorFor(s.label));
-        pPainter->fillRect(QRectF(x0, 0, x1 - x0, H), col);
-        // partie deja jouee assombrie (comme la maquette)
-        const double xp = played * W;
-        if (!p->isFlipped() && xp > x0) {
-            pPainter->fillRect(QRectF(x0, 0, std::min(xp, x1) - x0, H), QColor(140, 140, 140));
+    for (int x = 0; x < w; ++x) {
+        float r = 1.f, g = 1.f, b = 1.f;
+        p->colorAt(w > 0 ? (x + 0.5) / w * dur : 0.0, &r, &g, &b);
+        for (int y = 0; y < h; ++y) {
+            QRgb* px = reinterpret_cast<QRgb*>(img.scanLine(y)) + x;
+            const int lum = std::max({qRed(*px), qGreen(*px), qBlue(*px)});
+            if (lum == 0) {
+                continue;
+            }
+            *px = qRgba(static_cast<int>(r * static_cast<float>(lum)),
+                    static_cast<int>(g * static_cast<float>(lum)),
+                    static_cast<int>(b * static_cast<float>(lum)),
+                    qAlpha(*px));
         }
     }
+    m_mondjColored = img;
+    m_mondjColoredSig = sig;
+    return m_mondjColored;
 }
 
 void WOverview::drawMinuteMarkers(QPainter* pPainter) {

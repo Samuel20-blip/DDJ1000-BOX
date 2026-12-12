@@ -94,8 +94,8 @@ def topbar():
                "<Connection><ConfigKey>[App],audio_latency_usage</ConfigKey></Connection></VuMeter>",
                policy="min,min"), obj="CpuBox", policy="min,min",
              extra="<Connection><ConfigKey>[App],audio_latency_overload</ConfigKey><BindProperty>highlight</BindProperty></Connection>"))
-    return H(label("", "Logo", "160f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "116f,0me")
-             + label("PRO", "AppPro", "40f,0me") + SP + H(SP + cpu, size="160f,0me"),
+    return H(label("", "Logo", "180f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "150f,0me")
+             + label("PRO", "AppPro", "60f,0me") + SP + H(SP + cpu, size="160f,0me") + label("", "Gap", "20f,0me"),
              obj="TopBar", size="0me,38f")
 
 

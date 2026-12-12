@@ -1,9 +1,12 @@
 #include "waveform/renderers/allshader/waveformrendererrgb.h"
 
+#include <algorithm>
+
 #include "rendergraph/material/rgbmaterial.h"
 #include "rendergraph/vertexupdaters/rgbvertexupdater.h"
 #include "track/track.h"
 #include "util/colorcomponents.h"
+#include "mondj/sectioncontrol.h"
 #include "util/math.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
@@ -153,7 +156,16 @@ bool WaveformRendererRGB::preprocessInner() {
 
     const double maxSamplingRange = visualIncrementPerPixel / 2.0;
 
+    // DDJ-1000BOX : couleur de la section (Intro bleu, Drop violet...) au lieu du melange RGB
+    const mondj::SectionControl* pSections =
+            mondj::SectionControl::forGroup(m_pWaveformRenderer->getGroup());
+    const double sectionDur = pSections ? pSections->data().durationSec : 0.0;
+
     for (int pos = 0; pos < pixelLength; ++pos) {
+        float secR = 1.f, secG = 1.f, secB = 1.f;
+        if (pSections) {
+            pSections->colorAt(xVisualFrame / visualFramesSize * sectionDur, &secR, &secG, &secB);
+        }
         const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
         const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
 
@@ -227,6 +239,14 @@ bool WaveformRendererRGB::preprocessInner() {
                 red *= normFactor;
                 green *= normFactor;
                 blue *= normFactor;
+            }
+
+            if (pSections) {
+                // signal colore par la section, plus lumineux quand il est fort
+                const float k = 0.55f + 0.45f * std::min(1.f, maxAllChn[chn] / 160.f);
+                red = secR * k;
+                green = secG * k;
+                blue = secB * k;
             }
 
             // Lines are thin rectangles

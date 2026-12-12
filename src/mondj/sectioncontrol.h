@@ -71,6 +71,10 @@ class SectionControl : public QObject {
         double dstStart;
     };
     std::vector<Piece> displayPieces() const;
+
+    // couleur de la section au temps donne (pour colorer les waveforms) ; sans sections,
+    // couleur du deck. Rapide : appelee pour chaque colonne de pixels.
+    void colorAt(double sec, float* r, float* g, float* b) const;
     // fraction de la piste (0..1) <-> position d'affichage (0..1)
     double toDisplay(double fraction) const;
     double fromDisplay(double displayFraction) const;
@@ -85,6 +89,7 @@ class SectionControl : public QObject {
 
   private:
     void reload();
+    void rebuildColors();
     double secToFrames(double sec) const;
     void armJump(double fromSec, double toSec);
     void clearJump();
@@ -103,6 +108,13 @@ class SectionControl : public QObject {
     std::vector<std::unique_ptr<ControlObject>> m_padTypes;
     std::unique_ptr<ControlObject> m_pActivePad;
     QTimer m_timer;
+    struct ColorSpan {
+        double start;
+        double end;
+        float r, g, b;
+    };
+    std::vector<ColorSpan> m_colorSpans;
+    float m_deckR = 0.f, m_deckG = 0.f, m_deckB = 0.f;
     int m_selected = -1;
     int m_flipArmedFrom = -1; // section dont la fin est armee pour le flip
     bool m_padJumpPending = false;
