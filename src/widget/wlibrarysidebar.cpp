@@ -30,6 +30,21 @@ WLibrarySidebar::WLibrarySidebar(QWidget* parent)
     // automatique quand on ouvre un dossier) ; les noms trop longs finissent par « ... »
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setTextElideMode(Qt::ElideRight);
+    // barre de defilement verticale a GAUCHE : on cache celle de droite et on en met une
+    // a gauche, synchronisee avec elle
+    setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_pLeftBar = new QScrollBar(Qt::Vertical, this);
+    m_pLeftBar->setObjectName(QStringLiteral("SidebarLeftScroll"));
+    m_pLeftBar->hide();
+    QScrollBar* pRight = verticalScrollBar();
+    connect(pRight, &QScrollBar::rangeChanged, this, [this, pRight](int min, int max) {
+        m_pLeftBar->setRange(min, max);
+        m_pLeftBar->setPageStep(pRight->pageStep());
+        m_pLeftBar->setSingleStep(pRight->singleStep());
+        placeLeftBar();
+    });
+    connect(pRight, &QScrollBar::valueChanged, m_pLeftBar, &QScrollBar::setValue);
+    connect(m_pLeftBar, &QScrollBar::valueChanged, pRight, &QScrollBar::setValue);
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     header()->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
@@ -485,4 +500,21 @@ void WLibrarySidebar::slotSetFont(const QFont& font) {
     // Resize the feature icons to be a bit taller than the label's capital
     int iconSize = static_cast<int>(QFontMetrics(font).height() * 0.8);
     setIconSize(QSize(iconSize, iconSize));
+}
+
+void WLibrarySidebar::resizeEvent(QResizeEvent* pEvent) {
+    QTreeView::resizeEvent(pEvent);
+    placeLeftBar();
+}
+
+void WLibrarySidebar::placeLeftBar() {
+    if (!m_pLeftBar) {
+        return;
+    }
+    const bool needed = m_pLeftBar->maximum() > m_pLeftBar->minimum();
+    const int w = needed ? 12 : 0;
+    setViewportMargins(w, 0, 0, 0);
+    const QRect r = contentsRect();
+    m_pLeftBar->setGeometry(r.left(), r.top(), 12, r.height());
+    m_pLeftBar->setVisible(needed);
 }

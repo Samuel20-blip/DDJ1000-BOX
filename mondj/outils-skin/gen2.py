@@ -50,17 +50,18 @@ def toggle(text, key, obj="Toggle", size="0me,24f"):
 
 
 def knob(key, size="30f,30f", obj="Knob", unipolar="false", color="#e9eaee"):
+    rayon = int(size.split("f")[0]) // 2 - 2
     return (f"<KnobComposed><ObjectName>{obj}</ObjectName><Size>{size}</Size>"
             f"<Knob>{S}img/knob_ind.svg</Knob><BackPath>{S}img/knob_bg.svg</BackPath>"
-            "<MinAngle>-135</MinAngle><MaxAngle>135</MaxAngle><ArcRadius>13</ArcRadius>"
+            f"<MinAngle>-135</MinAngle><MaxAngle>135</MaxAngle><ArcRadius>{rayon}</ArcRadius>"
             f"<ArcUnipolar>{unipolar}</ArcUnipolar><ArcColor>{color}</ArcColor><ArcBgColor>#2a2b30</ArcBgColor>"
             "<ArcThickness>2.5</ArcThickness><ArcBgThickness>2.5</ArcBgThickness>"
             f"<Connection><ConfigKey>{key}</ConfigKey></Connection></KnobComposed>")
 
 
 def knob_lbl(text, key, color="#e9eaee", unipolar="false", obj="KnobLbl"):
-    return V(H(SP + knob(key, color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,11f"),
-             obj="KnobBox", size="52f,44f")
+    return V(H(SP + knob(key, size="26f,26f", color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,11f"),
+             obj="KnobBox", size="52f,39f")
 
 
 def vu(key, size="6f,0me", obj="Vu"):
@@ -271,7 +272,7 @@ def tempo(d):
     return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "74f,30f")
              + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,24f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
              + f"<NumberRate><ObjectName>Rate</ObjectName><Size>74f,16f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},rate</ConfigKey></Connection></NumberRate>"
-             + H(SP + slider(f"{ch},rate", size="24f,0me") + SP, policy="me,me")
+             + H(SP + slider(f"{ch},rate", size="24f,0i") + SP, policy="me,i")
              + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
              obj="TempoBox", size="92f,0me")
 
@@ -296,9 +297,9 @@ def canal(d):
              + knob_lbl("LOW", f"{eq},parameter1")
              + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
     colonne = V(knobs, obj="KnobCol", size="54f,0me")
-    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0me") + SP, policy="me,me"),
+    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0i") + SP, policy="me,i"),
               obj="FaderCol", size="50f,0me")
-    meter = V(SPV + vu(f"{ch},vu_meter", "10f,120f"), obj="VuCol", size="14f,0me")
+    meter = V(SPV + vu(f"{ch},vu_meter", "10f,0i"), obj="VuCol", size="14f,0me")
     corps = meter + fader + colonne if d == 1 else colonne + fader + meter
     return H(corps, obj="Channel", policy="min,me")
 
@@ -354,7 +355,7 @@ def skin():
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", policy="me,min")
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,212f")
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,222f")
     trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,54f")
     return f"""<!DOCTYPE skin>
 <skin>
@@ -494,6 +495,7 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #LoopSize { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
+WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }
 WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-color: #141417; alternate-background-color: #17181b;
   color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
 QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }

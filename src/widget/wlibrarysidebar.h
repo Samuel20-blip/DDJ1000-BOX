@@ -2,6 +2,7 @@
 
 #include <QBasicTimer>
 #include <QModelIndex>
+#include <QScrollBar>
 #include <QTreeView>
 
 #include "library/library_decl.h"
@@ -24,6 +25,7 @@ class WLibrarySidebar : public QTreeView, public WBaseWidget {
     void mousePressEvent(QMouseEvent* pEvent) override;
     void focusInEvent(QFocusEvent* pEvent) override;
     void timerEvent(QTimerEvent* pEvent) override;
+    void resizeEvent(QResizeEvent* pEvent) override;
     void toggleSelectedItem();
     void renameSelectedItem();
     bool isLeafNodeSelected();
@@ -54,4 +56,7 @@ class WLibrarySidebar : public QTreeView, public WBaseWidget {
     QBasicTimer m_expandTimer;
     QModelIndex m_hoverIndex;
     bool m_lastDragMoveAccepted;
+    // DDJ-1000BOX : barre de defilement a gauche de l'arborescence
+    QScrollBar* m_pLeftBar = nullptr;
+    void placeLeftBar();
 };

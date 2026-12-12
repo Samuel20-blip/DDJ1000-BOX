@@ -85,6 +85,7 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #LoopSize { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
+WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }
 WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-color: #141417; alternate-background-color: #17181b;
   color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
 QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }
