@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QHash>
 #include <algorithm>
 #include <cmath>
@@ -120,6 +121,7 @@ void SectionControl::watchTrack(const TrackPointer& pTrack) {
     m_pTrack = pTrack;
     if (m_pTrack) {
         connect(m_pTrack.get(), &Track::cuesUpdated, this, &SectionControl::slotEnforceCueColors, Qt::QueuedConnection);
+        connect(m_pTrack.get(), &Track::beatsUpdated, this, &SectionControl::slotBeatsUpdated, Qt::QueuedConnection);
         slotEnforceCueColors();
     }
 }
@@ -191,7 +193,7 @@ void SectionControl::checkActiveLoops() {
 }
 
 void SectionControl::slotStoreChanged(const QString& location) {
-    if (location == m_location) {
+    if (location == m_location && !m_aligning) {
         reload();
     }
 }
@@ -199,6 +201,7 @@ void SectionControl::slotStoreChanged(const QString& location) {
 void SectionControl::reload() {
     m_selected = -1;
     m_data = m_location.isEmpty() ? SectionData() : SectionStore::instance()->load(m_location);
+    alignToMixxxGrid();
     rebuildColors();
     m_pSectionCount->set(static_cast<double>(m_data.sections.size()));
     static const char* const kTypes[] = {"Intro", "Groove", "Buildup", "Drop", "Break", "Outro"};
@@ -392,7 +395,7 @@ void normalize(SectionData* d) {
         if (s.endSec - s.startSec < 0.05) {
             continue;
         }
-        if (!out.empty() && out.back().label == s.label) {
+        if (!out.empty() && out.back().label == s.label && !s.separate && !out.back().separate) {
             out.back().phrases.push_back(s.startSec);
             out.back().phrases.insert(out.back().phrases.end(), s.phrases.begin(), s.phrases.end());
             out.back().endSec = s.endSec;
@@ -690,6 +693,150 @@ void SectionControl::setOrder(const std::vector<int>& order) {
     d.order = natural ? std::vector<int>() : order;
     clearJump();
     applyEdit(d);
+}
+
+// ------------------------------------------------------------------ recalage sur la grille
+// Les mesures de l'analyse des sections viennent de son propre detecteur de temps ; elles
+// ne tombent pas toujours sur la grille de Mixxx (parfois un demi-temps a cote). Une fois
+// par morceau, on les ramene sur la grille : decalage global d'abord (si l'analyse est
+// systematiquement a cote), puis chaque mesure sur le temps de la grille le plus proche.
+// Les mesures irregulieres (temps ajoutes avant un drop) sont gardees.
+void SectionControl::slotBeatsUpdated() {
+    if (m_data.valid && !m_data.aligned) {
+        if (alignToMixxxGrid()) {
+            rebuildColors();
+            emit dataChanged();
+        }
+    }
+}
+
+bool SectionControl::alignToMixxxGrid() {
+    constexpr double kTwoPi = 6.283185307179586;
+    if (!m_pTrack || !m_data.valid || m_data.aligned || m_location.isEmpty()) {
+        return false;
+    }
+    const mixxx::BeatsPointer pBeats = m_pTrack->getBeats();
+    const double sr = m_pTrack->getSampleRate().toDouble();
+    if (!pBeats || sr <= 0.0 || m_data.downbeats.empty()) {
+        return false;
+    }
+    const double dur = m_data.durationSec > 0.0 ? m_data.durationSec : m_pTrack->getDuration();
+    std::vector<double> grid;
+    {
+        auto it = pBeats->iteratorFrom(mixxx::audio::kStartFramePos);
+        for (int n = 0; n < 60000 && it != pBeats->cend(); ++n, ++it) {
+            const double t = (*it).value() / sr;
+            if (t > dur + 1.0) {
+                break;
+            }
+            if (t >= 0.0) {
+                grid.push_back(t);
+            }
+        }
+    }
+    if (grid.size() < 16) {
+        return false;
+    }
+    // intervalle local et position d'un temps dans la grille
+    auto segment = [&grid](double t) {
+        auto it = std::upper_bound(grid.begin(), grid.end(), t);
+        size_t j = it == grid.begin() ? 0 : static_cast<size_t>(it - grid.begin()) - 1;
+        j = std::min(j, grid.size() - 2);
+        return j;
+    };
+    // decalage moyen (en fraction de temps) des mesures de l'analyse par rapport a la grille
+    double cs = 0.0;
+    double sn = 0.0;
+    int n = 0;
+    for (double t : m_data.downbeats) {
+        if (t < grid.front() || t > grid.back()) {
+            continue;
+        }
+        const size_t j = segment(t);
+        const double frac = (t - grid[j]) / std::max(1e-3, grid[j + 1] - grid[j]);
+        cs += std::cos(kTwoPi * frac);
+        sn += std::sin(kTwoPi * frac);
+        ++n;
+    }
+    double phi = 0.0;
+    if (n >= 4) {
+        const double r = std::sqrt(cs * cs + sn * sn) / n; // 1 = decalage tres constant
+        if (r > 0.5) {
+            phi = std::atan2(sn, cs) / (kTwoPi); // ]-0.5, 0.5]
+        }
+    }
+    auto snap = [&](double t) {
+        if (std::abs(phi) > 0.12) {
+            const size_t j = segment(t);
+            t -= phi * (grid[j + 1] - grid[j]);
+        }
+        auto it = std::lower_bound(grid.begin(), grid.end(), t);
+        if (it == grid.end()) {
+            return grid.back();
+        }
+        if (it != grid.begin() && t - *(it - 1) <= *it - t) {
+            --it;
+        }
+        return *it;
+    };
+    SectionData d = m_data;
+    double moved = 0.0;
+    std::vector<double> downs;
+    for (double t : d.downbeats) {
+        const double s = snap(t);
+        moved = std::max(moved, std::abs(s - t));
+        if (downs.empty() || s > downs.back() + 0.05) {
+            downs.push_back(s);
+        }
+    }
+    d.downbeats = downs;
+    std::vector<double> beats;
+    for (double t : grid) {
+        if (t <= dur) {
+            beats.push_back(t);
+        }
+    }
+    d.beats = beats;
+    // sections : debuts (sauf le tout premier) et phrases sur les memes temps
+    for (size_t i = 1; i < d.sections.size(); ++i) {
+        const double s = snap(d.sections[i].startSec);
+        moved = std::max(moved, std::abs(s - d.sections[i].startSec));
+        d.sections[i].startSec = s;
+        d.sections[i - 1].endSec = s;
+    }
+    std::vector<Section> kept;
+    for (auto& sec : d.sections) {
+        std::vector<double> ph;
+        for (double p : sec.phrases) {
+            const double s = snap(p);
+            if (s > sec.startSec + 0.05 && s < sec.endSec - 0.05 && (ph.empty() || s > ph.back() + 0.05)) {
+                ph.push_back(s);
+            }
+        }
+        sec.phrases = ph;
+        if (sec.endSec - sec.startSec < 0.05) {
+            continue; // devenue vide
+        }
+        if (!kept.empty()) {
+            kept.back().endSec = sec.startSec;
+        }
+        kept.push_back(sec);
+    }
+    if (kept.empty()) {
+        return false;
+    }
+    d.sections = kept;
+    for (auto& sec : d.sections) {
+        sec.bars = countBars(d, sec.startSec, sec.endSec);
+    }
+    d.aligned = true;
+    qInfo() << "MonDJ : mesures recalees sur la grille" << m_location << "decalage" << phi
+            << "deplacement max" << moved << "s";
+    m_aligning = true;
+    SectionStore::instance()->save(m_location, d);
+    m_aligning = false;
+    m_data = d;
+    return true;
 }
 
 } // namespace mondj

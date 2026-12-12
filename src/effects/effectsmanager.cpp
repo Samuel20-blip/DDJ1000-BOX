@@ -244,8 +244,15 @@ void EffectsManager::readEffectsXml() {
     const QStringList deckStrings = m_quickEffectChains.keys();
     EffectsXmlData data = m_pChainPresetManager->readEffectsXml(doc, deckStrings);
 
-    for (int i = 0; i < data.standardEffectChainPresets.size(); i++) {
-        m_standardEffectChains.value(i)->loadChainPreset(data.standardEffectChainPresets.at(i));
+    // MonDJ : un effects.xml d'une ancienne version peut contenir plus d'unites
+    // que celles qui existent ; on ignore celles en trop au lieu de planter.
+    for (int i = 0; i < data.standardEffectChainPresets.size() &&
+            i < m_standardEffectChains.size();
+            i++) {
+        auto pChain = m_standardEffectChains.value(i);
+        if (pChain) {
+            pChain->loadChainPreset(data.standardEffectChainPresets.at(i));
+        }
     }
 
     if (!data.outputChainPreset.isNull()) {

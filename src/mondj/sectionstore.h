@@ -15,6 +15,8 @@ namespace mondj {
 struct SectionData {
     bool valid = false;
     bool edited = false;
+    // mesures et sections deja recalees sur la grille de Mixxx
+    bool aligned = false;
     int version = 0; // version de l'analyse qui a produit ces sections
     double durationSec = 0.0;
     std::vector<double> beats;

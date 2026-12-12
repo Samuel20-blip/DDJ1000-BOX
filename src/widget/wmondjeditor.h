@@ -4,6 +4,8 @@
 #include <QPointer>
 #include <QString>
 #include <QWidget>
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -79,11 +81,25 @@ class MondjEditorView : public QWidget {
     double accuracyMs() const {
         return m_accuracyMs;
     }
+    // zone choisie en glissant depuis une ligne de la grille
+    bool hasRange() const {
+        return m_rangeA >= 0.0 && m_rangeB >= 0.0 && std::abs(m_rangeB - m_rangeA) > 0.05;
+    }
+    double rangeStart() const {
+        return std::min(m_rangeA, m_rangeB);
+    }
+    double rangeEnd() const {
+        return std::max(m_rangeA, m_rangeB);
+    }
+    void clearRange();
+    // court message affiche dans la waveform (2,5 s)
+    void flash(const QString& text);
 
   signals:
     void selected(const MondjSelection& sel);
     void seekRequested(double sec);
     void zoomChanged();
+    void rangeChanged();
 
   protected:
     void paintEvent(QPaintEvent*) override;
@@ -94,7 +110,7 @@ class MondjEditorView : public QWidget {
     void wheelEvent(QWheelEvent* e) override;
 
   private:
-    enum class Drag { None, Pan, Overview, Marker, SectionStart, Slip, Scrub };
+    enum class Drag { None, Pan, Overview, Marker, SectionStart, Slip, Scrub, Range };
     struct Rects {
         QRect overview, ruler, sections, cues, wave, accuracy;
     };
@@ -107,6 +123,11 @@ class MondjEditorView : public QWidget {
     void computeAccuracy(const std::vector<double>& beats);
     MondjSelection hit(const QPoint& p, double* pTime) const;
     QString describe(double sec) const;
+    // lignes de la grille qu'on peut saisir selon le Snap (temps, mesures ou phrases)
+    std::vector<double> grabLines() const;
+    double lineNear(const QPoint& p) const; // -1 si aucune
+    QString rangeLength(double a, double b) const;
+    void autoScrollTick();
 
     QString m_group;
     mondj::EditSession* m_pSession;
@@ -127,6 +148,13 @@ class MondjEditorView : public QWidget {
     std::vector<double> m_accuracy; // ecart moyen par mesure (ms, signe)
     double m_accuracyMs = 0.0;
     int m_accuracyKey = 0;
+    double m_rangeA = -1.0;
+    double m_rangeB = -1.0;
+    double m_hoverLine = -1.0;
+    QPoint m_lastPos;
+    QTimer* m_pAutoScroll = nullptr;
+    QString m_flash;
+    qint64 m_flashUntil = 0;
     std::unique_ptr<ControlProxy> m_pPrevPos;
     std::unique_ptr<ControlProxy> m_pPrevDuration;
 };

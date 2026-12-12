@@ -845,35 +845,116 @@ void EditSession::setSectionType(int index, const QString& label) {
     }
     begin(QStringLiteral("Section → %1").arg(label));
     d.sections[static_cast<size_t>(index)].label = label.toStdString();
+    d.sections[static_cast<size_t>(index)].separate = true;
     SectionControl::normalizeData(&d);
     storeData(d);
     emit changed();
 }
 
-void EditSession::addSection(double sec, const QString& label) {
+QString EditSession::addSection(double sec, const QString& label) {
     SectionControl* c = sections();
     if (!c || !c->data().valid) {
-        return;
+        return QStringLiteral("Pas encore de sections pour ce morceau");
     }
     SectionData d = c->data();
     const int idx = d.sectionAt(sec);
     if (idx < 0) {
-        return;
+        return QStringLiteral("Hors des sections : place la lecture dans le morceau");
     }
     Section first = d.sections[static_cast<size_t>(idx)];
     if (sec <= first.startSec + 0.1 || sec >= first.endSec - 0.1) {
-        return;
+        return QStringLiteral("Une section commence déjà ici");
     }
     begin(QStringLiteral("Section %1 ajoutée").arg(label));
     Section second = first;
     first.endSec = sec;
     second.startSec = sec;
     second.label = label.toStdString();
+    second.separate = true;
+    std::vector<double> ph1, ph2;
+    for (double p : first.phrases) {
+        (p < sec ? ph1 : ph2).push_back(p);
+    }
+    first.phrases = ph1;
+    second.phrases = ph2;
     d.sections[static_cast<size_t>(idx)] = first;
     d.sections.insert(d.sections.begin() + idx + 1, second);
     SectionControl::normalizeData(&d);
     storeData(d);
     emit changed();
+    return QString();
+}
+
+QString EditSession::addSectionRange(double a, double b, const QString& label) {
+    SectionControl* c = sections();
+    if (!c || !c->data().valid) {
+        return QStringLiteral("Pas encore de sections pour ce morceau");
+    }
+    if (a > b) {
+        std::swap(a, b);
+    }
+    SectionData d = c->data();
+    a = std::max(0.0, a);
+    if (durationSec() > 0.0) {
+        b = std::min(b, durationSec());
+    }
+    if (b - a < 0.2) {
+        return QStringLiteral("Sélection trop courte");
+    }
+    begin(QStringLiteral("Section %1 ajoutée").arg(label));
+    std::vector<Section> out;
+    Section mine;
+    mine.startSec = a;
+    mine.endSec = b;
+    mine.label = label.toStdString();
+    mine.separate = true;
+    bool placed = false;
+    auto place = [&]() {
+        if (!placed) {
+            out.push_back(mine);
+            placed = true;
+        }
+    };
+    for (const Section& s : d.sections) {
+        if (s.endSec <= a + 0.02) { // entierement avant
+            out.push_back(s);
+            continue;
+        }
+        if (s.startSec >= b - 0.02) { // entierement apres
+            place();
+            out.push_back(s);
+            continue;
+        }
+        if (s.startSec < a - 0.02) { // morceau d'avant
+            Section left = s;
+            left.endSec = a;
+            left.phrases.clear();
+            for (double p : s.phrases) {
+                if (p < a - 0.02) {
+                    left.phrases.push_back(p);
+                }
+            }
+            out.push_back(left);
+        }
+        if (s.endSec > b + 0.02) { // morceau d'apres
+            place();
+            Section right = s;
+            right.startSec = b;
+            right.phrases.clear();
+            for (double p : s.phrases) {
+                if (p > b + 0.02) {
+                    right.phrases.push_back(p);
+                }
+            }
+            out.push_back(right);
+        }
+    }
+    place();
+    d.sections = out;
+    SectionControl::normalizeData(&d);
+    storeData(d);
+    emit changed();
+    return QString();
 }
 
 void EditSession::deleteSection(int index) {

@@ -220,6 +220,7 @@ SectionData SectionStore::parse(const QByteArray& json) const {
         return d;
     }
     d.edited = o.value(QStringLiteral("edited")).toBool();
+    d.aligned = o.value(QStringLiteral("aligneGrille")).toBool(false);
     d.version = o.value(QStringLiteral("version")).toInt();
     d.durationSec = o.value(QStringLiteral("duree")).toDouble();
     for (const auto& v : o.value(QStringLiteral("beats")).toArray()) {
@@ -259,6 +260,7 @@ SectionData SectionStore::parse(const QByteArray& json) const {
         x.endSec = s.value(QStringLiteral("fin")).toDouble();
         x.bars = s.value(QStringLiteral("mesures")).toInt();
         x.label = s.value(QStringLiteral("label")).toString().toStdString();
+        x.separate = s.value(QStringLiteral("separee")).toBool(false);
         for (const auto& p : s.value(QStringLiteral("phrases")).toArray()) {
             x.phrases.push_back(p.toDouble());
         }
@@ -272,6 +274,9 @@ QByteArray SectionStore::serialize(const SectionData& d) const {
     QJsonObject o;
     o.insert(QStringLiteral("version"), kSectionAnalysisVersion);
     o.insert(QStringLiteral("edited"), d.edited);
+    if (d.aligned) {
+        o.insert(QStringLiteral("aligneGrille"), true);
+    }
     o.insert(QStringLiteral("duree"), d.durationSec);
     QJsonArray beats, downs, order, secs;
     for (double b : d.beats) {
@@ -289,6 +294,9 @@ QByteArray SectionStore::serialize(const SectionData& d) const {
         x.insert(QStringLiteral("fin"), s.endSec);
         x.insert(QStringLiteral("mesures"), s.bars);
         x.insert(QStringLiteral("label"), QString::fromStdString(s.label));
+        if (s.separate) {
+            x.insert(QStringLiteral("separee"), true);
+        }
         QJsonArray ph;
         for (double p : s.phrases) {
             ph.append(p);

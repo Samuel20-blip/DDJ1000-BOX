@@ -1,5 +1,6 @@
 #include "widget/wmondjeditor.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -224,6 +225,107 @@ MondjEditorView::MondjEditorView(const QString& group, QWidget* pParent)
     setMouseTracking(true);
     setMinimumHeight(240);
     setFocusPolicy(Qt::NoFocus);
+    m_pAutoScroll = new QTimer(this);
+    m_pAutoScroll->setInterval(30);
+    connect(m_pAutoScroll, &QTimer::timeout, this, [this]() { autoScrollTick(); });
+}
+
+void MondjEditorView::clearRange() {
+    if (m_rangeA < 0.0 && m_rangeB < 0.0) {
+        return;
+    }
+    m_rangeA = -1.0;
+    m_rangeB = -1.0;
+    update();
+    emit rangeChanged();
+}
+
+void MondjEditorView::flash(const QString& text) {
+    m_flash = text;
+    m_flashUntil = QDateTime::currentMSecsSinceEpoch() + 2500;
+    update();
+    QTimer::singleShot(2600, this, [this]() { update(); });
+}
+
+std::vector<double> MondjEditorView::grabLines() const {
+    const std::vector<double> beats = m_pSession->beats();
+    mondj::SectionControl* c = m_pSession->sections();
+    const mondj::SectionData d = c ? c->data() : mondj::SectionData();
+    const std::vector<double> downs = downbeatsOf(d, beats);
+    const double pxPerBeat = width() / std::max(0.25, spanBars() * 4.0);
+    if (m_snap == Snap::Beat || m_snap == Snap::Off) {
+        // trop serres pour etre saisis un par un : on prend les mesures
+        return pxPerBeat >= 6 ? beats : downs;
+    }
+    if (m_snap == Snap::Bar) {
+        return downs;
+    }
+    std::vector<double> cand;
+    for (size_t i = 0; i < downs.size(); i += 8) {
+        cand.push_back(downs[i]);
+    }
+    for (const auto& sec : d.sections) {
+        cand.push_back(sec.startSec);
+        cand.insert(cand.end(), sec.phrases.begin(), sec.phrases.end());
+    }
+    std::sort(cand.begin(), cand.end());
+    return cand;
+}
+
+double MondjEditorView::lineNear(const QPoint& pos) const {
+    if (!rects().wave.contains(pos)) {
+        return -1.0;
+    }
+    const std::vector<double> lines = grabLines();
+    const int k = nearestIn(lines, secAtX(pos.x()));
+    if (k < 0) {
+        return -1.0;
+    }
+    const double t = lines[static_cast<size_t>(k)];
+    return std::abs(xAtSec(t) - pos.x()) <= 5.0 ? t : -1.0;
+}
+
+QString MondjEditorView::rangeLength(double a, double b) const {
+    if (a > b) {
+        std::swap(a, b);
+    }
+    int n = 0;
+    for (double t : m_pSession->beats()) {
+        if (t >= a - 0.01 && t < b - 0.01) {
+            ++n;
+        }
+    }
+    QString len;
+    if (n > 0 && n % 4 == 0) {
+        len = QStringLiteral("%1 bars").arg(n / 4);
+    } else if (n > 0) {
+        len = QStringLiteral("%1 beats").arg(n);
+    }
+    const QString secs = QStringLiteral("%1 s").arg(b - a, 0, 'f', 1);
+    return len.isEmpty() ? secs : len + QStringLiteral("  ·  ") + secs;
+}
+
+void MondjEditorView::autoScrollTick() {
+    if (m_drag != Drag::Range) {
+        m_pAutoScroll->stop();
+        return;
+    }
+    const int edge = 40;
+    double dir = 0.0;
+    if (m_lastPos.x() < edge) {
+        dir = -(edge - m_lastPos.x()) / static_cast<double>(edge);
+    } else if (m_lastPos.x() > width() - edge) {
+        dir = (m_lastPos.x() - (width() - edge)) / static_cast<double>(edge);
+    }
+    if (dir == 0.0) {
+        return;
+    }
+    m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
+    m_t0 += std::clamp(dir, -1.5, 1.5) * m_span * 0.025;
+    ensureView();
+    const double raw = std::clamp(secAtX(std::clamp(m_lastPos.x(), 0, width())), 0.0, durationSec());
+    m_rangeB = m_snap == Snap::Off ? raw : snapTime(raw);
+    update();
 }
 
 void MondjEditorView::setMarkers(const std::vector<MondjMarker>& markers) {
@@ -694,6 +796,40 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             p.fillRect(QRectF(x - (phrase ? 1 : 0), w.top(), phrase ? 2 : 1, w.height()),
                     phrase ? QColor(255, 255, 255, 235) : (bar ? QColor(255, 255, 255, 160) : QColor(255, 255, 255, 80)));
         }
+        // zone choisie (glisser depuis une ligne de la grille)
+        if (m_rangeA >= 0.0 && m_rangeB >= 0.0) {
+            const double ra = std::min(m_rangeA, m_rangeB);
+            const double rb = std::max(m_rangeA, m_rangeB);
+            const double xa = xAtSec(ra);
+            const double xb = xAtSec(rb);
+            const QRectF zone(xa, r.ruler.top(), std::max(1.0, xb - xa), w.bottom() - r.ruler.top() + 1);
+            p.fillRect(zone, QColor(47, 107, 255, 52));
+            p.fillRect(QRectF(xa - 1, r.ruler.top(), 2, zone.height()), QColor("#4c8dff"));
+            p.fillRect(QRectF(xb - 1, r.ruler.top(), 2, zone.height()), QColor("#4c8dff"));
+            if (rb - ra > 0.05) {
+                QFont rf = font();
+                rf.setPixelSize(12);
+                rf.setBold(true);
+                p.setFont(rf);
+                const QString lab = rangeLength(ra, rb);
+                const QFontMetrics fm(rf);
+                QRectF tag(xa + 6, w.top() + 6, fm.horizontalAdvance(lab) + 16, 22);
+                if (tag.right() > width() - 4) {
+                    tag.moveRight(std::max(4.0, xb - 6));
+                }
+                p.setRenderHint(QPainter::Antialiasing, true);
+                p.setPen(Qt::NoPen);
+                p.setBrush(QColor("#2f6bff"));
+                p.drawRoundedRect(tag, 5, 5);
+                p.setRenderHint(QPainter::Antialiasing, false);
+                p.setPen(Qt::white);
+                p.drawText(tag, Qt::AlignCenter, lab);
+            }
+        }
+        if (m_hoverLine >= 0.0 && m_drag == Drag::None) {
+            const double hxl = xAtSec(m_hoverLine);
+            p.fillRect(QRectF(hxl - 1.5, w.top(), 3, w.height()), QColor("#4c8dff"));
+        }
         // reperes
         f.setPixelSize(11);
         f.setBold(true);
@@ -757,6 +893,22 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             p.drawText(w.adjusted(12, 10, -12, -10), Qt::AlignTop | Qt::AlignLeft,
                     QStringLiteral("Slip %1%2 ms").arg(m_dragTime >= 0 ? QStringLiteral("+") : QString())
                             .arg(m_dragTime * 1000.0, 0, 'f', 1));
+        }
+        if (!m_flash.isEmpty() && QDateTime::currentMSecsSinceEpoch() < m_flashUntil) {
+            QFont mf = font();
+            mf.setPixelSize(13);
+            mf.setBold(true);
+            p.setFont(mf);
+            const QFontMetrics fm(mf);
+            QRectF box(0, 0, fm.horizontalAdvance(m_flash) + 28, 32);
+            box.moveCenter(QPointF(w.center().x(), w.bottom() - 30));
+            p.setRenderHint(QPainter::Antialiasing, true);
+            p.setPen(QColor("#e8a317"));
+            p.setBrush(QColor(29, 30, 35, 235));
+            p.drawRoundedRect(box, 6, 6);
+            p.setRenderHint(QPainter::Antialiasing, false);
+            p.setPen(QColor("#f2c14e"));
+            p.drawText(box, Qt::AlignCenter, m_flash);
         }
         // tete de lecture
         const double hx = xAtSec(head);
@@ -895,6 +1047,20 @@ void MondjEditorView::mousePressEvent(QMouseEvent* e) {
         return;
     }
     if (r.wave.contains(pos)) {
+        if (!e->modifiers().testFlag(Qt::AltModifier)) {
+            const double line = lineNear(pos);
+            if (line >= 0.0) {
+                // glisser depuis une ligne de la grille : on choisit une zone
+                m_drag = Drag::Range;
+                m_rangeA = line;
+                m_rangeB = line;
+                m_hoverLine = -1.0;
+                m_lastPos = pos;
+                m_pAutoScroll->start();
+                update();
+                return;
+            }
+        }
         m_drag = e->modifiers().testFlag(Qt::AltModifier) ? Drag::Slip : Drag::Pan;
         m_dragTime = 0.0;
         return;
@@ -909,7 +1075,13 @@ void MondjEditorView::mouseMoveEvent(QMouseEvent* e) {
     if (m_drag == Drag::None) {
         double t = 0.0;
         const MondjSelection s = hit(pos, &t);
-        setCursor(s.valid() && t >= 0.0 ? Qt::SizeHorCursor : Qt::ArrowCursor);
+        const bool onMarker = s.valid() && t >= 0.0;
+        const double line = onMarker || e->modifiers().testFlag(Qt::AltModifier) ? -1.0 : lineNear(pos);
+        if (line != m_hoverLine) {
+            m_hoverLine = line;
+            update();
+        }
+        setCursor(onMarker ? Qt::SizeHorCursor : (line >= 0.0 ? Qt::SplitHCursor : Qt::ArrowCursor));
         return;
     }
     if (std::abs(pos.x() - m_pressPos.x()) > 2) {
@@ -934,6 +1106,13 @@ void MondjEditorView::mouseMoveEvent(QMouseEvent* e) {
     case Drag::Slip:
         m_dragTime = (pos.x() - m_pressPos.x()) * m_span / std::max(1, width());
         break;
+    case Drag::Range: {
+        m_lastPos = pos;
+        const double raw = std::clamp(secAtX(std::clamp(pos.x(), 0, width())), 0.0, dur);
+        const bool free = m_snap == Snap::Off || e->modifiers().testFlag(Qt::ShiftModifier);
+        m_rangeB = snapTime(raw, free);
+        break;
+    }
     case Drag::Marker:
     case Drag::SectionStart: {
         const double raw = m_pressTime + (pos.x() - m_pressPos.x()) * m_span / std::max(1, width());
@@ -958,8 +1137,24 @@ void MondjEditorView::mouseReleaseEvent(QMouseEvent* e) {
     switch (drag) {
     case Drag::Pan:
         if (!m_moved) {
-            emit seekRequested(std::clamp(secAtX(pos.x()), 0.0, durationSec()));
+            const double at = std::clamp(secAtX(pos.x()), 0.0, durationSec());
+            if (hasRange() && (at < rangeStart() || at > rangeEnd())) {
+                clearRange(); // un simple clic hors de la zone la retire
+            }
+            emit seekRequested(at);
         }
+        break;
+    case Drag::Range:
+        m_pAutoScroll->stop();
+        if (!hasRange()) {
+            m_rangeA = -1.0;
+            m_rangeB = -1.0;
+            // simple clic sur une ligne : on y va
+            if (!m_moved) {
+                emit seekRequested(std::clamp(secAtX(pos.x()), 0.0, durationSec()));
+            }
+        }
+        emit rangeChanged();
         break;
     case Drag::Slip:
         if (m_moved && std::abs(m_dragTime) > 0.0005) {
@@ -1499,10 +1694,19 @@ void WMondjEditor::build() {
     auto* add = makeButton(QStringLiteral("+ Add ▾"), QStringLiteral("Add"));
     connect(add, &QPushButton::clicked, this, [this, add]() {
         QMenu menu(this);
+        const bool zone = m_pView->hasRange();
+        if (zone) {
+            QAction* head = menu.addAction(QStringLiteral("Zone sélectionnée"));
+            head->setEnabled(false);
+        }
         menu.addAction(QStringLiteral("Hot Cue"), this, [this]() { addAtPlayhead(0); });
-        menu.addAction(QStringLiteral("Saved Loop (4 beats)"), this, [this]() { addAtPlayhead(1); });
-        menu.addAction(QStringLiteral("Active Loop (4 beats)"), this, [this]() { addAtPlayhead(5); });
-        QMenu* sec = menu.addMenu(QStringLiteral("Section"));
+        menu.addAction(zone ? QStringLiteral("Saved Loop (zone)") : QStringLiteral("Saved Loop (4 beats)"),
+                this,
+                [this]() { addAtPlayhead(1); });
+        menu.addAction(zone ? QStringLiteral("Active Loop (zone)") : QStringLiteral("Active Loop (4 beats)"),
+                this,
+                [this]() { addAtPlayhead(5); });
+        QMenu* sec = menu.addMenu(zone ? QStringLiteral("Section (zone)") : QStringLiteral("Section"));
         for (const QString& s : kSectionTypes) {
             sec->addAction(s, this, [this, s]() { addAtPlayhead(2, s); });
         }
@@ -1965,30 +2169,50 @@ void WMondjEditor::nudge(double v, bool isMs) {
 
 void WMondjEditor::addAtPlayhead(int what, const QString& label) {
     const double head = playheadSec();
-    const double t = m_pView->snapTime(head);
+    const bool zone = m_pView->hasRange();
+    const double za = m_pView->rangeStart();
+    const double zb = m_pView->rangeEnd();
+    // avec une zone choisie, on part de son debut ; sinon de la tete de lecture
+    const double t = zone ? za : m_pView->snapTime(head);
     const double beat = m_pSession->bpm() > 0.0 ? 60.0 / m_pSession->bpm() : 0.5;
     MondjSelection s;
+    QString err;
     switch (what) {
     case 0: {
         const int h = m_pSession->addHotCue(t);
         if (h >= 0) {
             s.kind = MondjMarker::HotCue;
             s.idx = h;
+        } else {
+            err = QStringLiteral("Les 8 Hot Cues (A à H) sont déjà pris");
         }
         break;
     }
     case 1:
     case 5: {
-        const int h = m_pSession->addLoop(t, 4.0 * beat, what == 5);
+        const int h = m_pSession->addLoop(t, zone ? zb - za : 4.0 * beat, what == 5);
         if (h >= 0) {
             s.kind = MondjMarker::Loop;
             s.idx = h;
+        } else {
+            err = QStringLiteral("Les 8 Hot Cues (A à H) sont déjà pris");
         }
         break;
     }
-    case 2:
-        m_pSession->addSection(t, label);
+    case 2: {
+        err = zone ? m_pSession->addSectionRange(za, zb, label) : m_pSession->addSection(t, label);
+        if (err.isEmpty()) {
+            mondj::SectionControl* c = m_pSession->sections();
+            if (c) {
+                const int idx = c->data().sectionAt(t + 0.02);
+                if (idx >= 0) {
+                    s.kind = MondjMarker::Section;
+                    s.idx = idx;
+                }
+            }
+        }
         break;
+    }
     case 3:
         m_pSession->addPhrase(t);
         break;
@@ -1997,6 +2221,13 @@ void WMondjEditor::addAtPlayhead(int what, const QString& label) {
         break;
     default:
         break;
+    }
+    if (!err.isEmpty()) {
+        m_pView->flash(err);
+        return;
+    }
+    if (zone) {
+        m_pView->clearRange();
     }
     if (s.valid()) {
         refresh();
@@ -2081,7 +2312,11 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
         m_pView->setSpanBars(std::min(128.0, m_pView->spanBars() * 2.0));
         break;
     case Qt::Key_Escape:
-        close();
+        if (m_pView->hasRange()) {
+            m_pView->clearRange(); // Echap retire d'abord la zone choisie
+        } else {
+            close();
+        }
         break;
     default:
         if (e->key() >= Qt::Key_1 && e->key() <= Qt::Key_8) {

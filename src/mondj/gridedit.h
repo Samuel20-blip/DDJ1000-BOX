@@ -75,7 +75,10 @@ class EditSession : public QObject {
     // ---- sections et phrases
     void moveSectionStart(int index, double sec);
     void setSectionType(int index, const QString& label);
-    void addSection(double sec, const QString& label);
+    // texte vide = ajoutee ; sinon la raison du refus
+    QString addSection(double sec, const QString& label);
+    // la zone [a, b] devient une section (les voisines sont coupees ou remplacees)
+    QString addSectionRange(double a, double b, const QString& label);
     void deleteSection(int index);
     void addPhrase(double sec);
     void movePhrase(int section, int phrase, double sec);

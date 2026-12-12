@@ -90,9 +90,13 @@ class SectionControl : public QObject {
     void slotStoreChanged(const QString& location);
     void slotTick();
     void slotEnforceCueColors();
+    void slotBeatsUpdated();
 
   private:
     void reload();
+    // recale les mesures et les sections de l'analyse sur la grille de Mixxx (une fois)
+    bool alignToMixxxGrid();
+    bool m_aligning = false;
     void rebuildColors();
     double secToFrames(double sec) const;
     void armJump(double fromSec, double toSec);

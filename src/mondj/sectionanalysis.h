@@ -29,6 +29,8 @@ struct Section {
     int bars = 0;
     std::string label; // Intro, Groove, Buildup, Drop, Break, Outro
     std::vector<double> phrases; // frontieres de phrases internes (s)
+    // ajoutee ou retypee a la main : ne fusionne jamais avec une voisine du meme type
+    bool separate = false;
 };
 
 struct SectionAnalysis {
