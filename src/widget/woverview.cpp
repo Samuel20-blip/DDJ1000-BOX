@@ -878,7 +878,7 @@ void WOverview::drawMondjSections(QPainter* pPainter) {
         return;
     }
     if (m_iPlayPos > 0) {
-        pPainter->fillRect(QRectF(0, 0, m_iPlayPos, height()), QColor(0, 0, 0, 110));
+        pPainter->fillRect(QRectF(0, 0, m_iPlayPos, height()), QColor(0, 0, 0, 80));
     }
 }
 
@@ -906,7 +906,9 @@ const QImage& WOverview::mondjColoredImage() {
         p->colorAt(w > 0 ? (x + 0.5) / w * dur : 0.0, &r, &g, &b);
         for (int y = 0; y < h; ++y) {
             QRgb* px = reinterpret_cast<QRgb*>(img.scanLine(y)) + x;
-            const int lum = std::max({qRed(*px), qGreen(*px), qBlue(*px)});
+            // un peu plus lumineux que le signal d'origine (sinon la vue est trop sombre)
+            const int lum = std::min(qAlpha(*px),
+                    std::max({qRed(*px), qGreen(*px), qBlue(*px)}) * 3 / 2);
             if (lum == 0) {
                 continue;
             }
