@@ -129,7 +129,8 @@ void EchoEffect::processChannel(
     double period = m_pDelayParameter->value();
     const auto send_current = static_cast<CSAMPLE_GAIN>(m_pSendParameter->value());
     const auto feedback_current = static_cast<CSAMPLE_GAIN>(m_pFeedbackParameter->value());
-    const auto pingpong_frac = static_cast<CSAMPLE_GAIN>(m_pPingPongParameter->value());
+    // DDJ-1000BOX : ping-pong tres discret (l'echo Pioneer reste presque au centre)
+    const auto pingpong_frac = static_cast<CSAMPLE_GAIN>(0.3 * m_pPingPongParameter->value());
 
     double delay_seconds;
     if (groupFeatures.beat_length.has_value()) {

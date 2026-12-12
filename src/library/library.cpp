@@ -1,5 +1,7 @@
 #include "library/library.h"
 
+#include <QTimer>
+
 #include <QApplication>
 #include <QDir>
 #include <QMessageBox>
@@ -610,6 +612,9 @@ void Library::slotCreateCrate() {
 void Library::onSkinLoadFinished() {
     // Enable the default selection when a new skin is loaded.
     m_pSidebarModel->activateDefaultSelection();
+    // DDJ-1000BOX : puis on revient la ou l'on etait (les listes et bacs sont charges
+    // un peu apres le demarrage, d'ou le petit delai)
+    QTimer::singleShot(800, m_pSidebarModel.get(), [this]() { m_pSidebarModel->restoreLastSelection(); });
 }
 
 bool Library::requestAddDir(const QString& dir) {

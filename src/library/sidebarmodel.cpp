@@ -1,5 +1,6 @@
 #include "library/sidebarmodel.h"
 
+#include <QSettings>
 #include <QTimer>
 #include <QUrl>
 
@@ -100,6 +101,57 @@ void SidebarModel::activateDefaultSelection() {
         // Selecting an index does not activate it.
         m_sFeatures[m_iDefaultSelectedIndex]->activate();
     }
+}
+
+namespace {
+QString mondjIni() {
+    return CmdlineArgs::Instance().getSettingsPath() + QStringLiteral("/ddj1000box.ini");
+}
+} // namespace
+
+void SidebarModel::rememberSelection(const QModelIndex& index) {
+    QStringList path;
+    for (QModelIndex i = index; i.isValid(); i = i.parent()) {
+        path.prepend(i.data(Qt::DisplayRole).toString());
+    }
+    QSettings s(mondjIni(), QSettings::IniFormat);
+    s.setValue(QStringLiteral("bibliotheque/arborescence"), path);
+}
+
+void SidebarModel::restoreLastSelection() {
+    const QStringList path = QSettings(mondjIni(), QSettings::IniFormat)
+                                     .value(QStringLiteral("bibliotheque/arborescence"))
+                                     .toStringList();
+    if (path.isEmpty()) {
+        activateDefaultSelection();
+        return;
+    }
+    QModelIndex found;
+    QModelIndex parent;
+    for (const QString& name : path) {
+        if (parent.isValid() && rowCount(parent) == 0) {
+            doubleClicked(parent); // dossier pas encore lu (ex. Ordinateur) : on le lit
+        }
+        QModelIndex match;
+        for (int r = 0; r < rowCount(parent); ++r) {
+            const QModelIndex child = index(r, 0, parent);
+            if (child.data(Qt::DisplayRole).toString() == name) {
+                match = child;
+                break;
+            }
+        }
+        if (!match.isValid()) {
+            break;
+        }
+        found = match;
+        parent = match;
+    }
+    if (!found.isValid()) {
+        activateDefaultSelection();
+        return;
+    }
+    emit selectIndex(found);
+    clicked(found);
 }
 
 QModelIndex SidebarModel::index(int row, int column,
@@ -367,6 +419,7 @@ void SidebarModel::clicked(const QModelIndex& index) {
     // this event.
     stopPressedUntilClickedTimer();
     if (index.isValid()) {
+        rememberSelection(index);
         if (index.internalPointer() == this) {
             m_sFeatures[index.row()]->activate();
         } else {

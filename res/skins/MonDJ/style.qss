@@ -90,6 +90,10 @@ WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-c
   color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
 QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }
 WSearchLineEdit { background-color: #26272c; border: none; border-radius: 6px; color: #e9eaee; padding: 4px 8px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QScrollBar#SidebarLeftScroll { width: 12px; background: #141417; border: none; }
+#TempoInfo { font-size: 11px; }
 QScrollBar:vertical { background: #141417; width: 16px; margin: 0px; }
 QScrollBar::handle:vertical { background: #4a4c55; min-height: 60px; border-radius: 4px; margin: 1px 3px; }
 QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: #2f6bff; }

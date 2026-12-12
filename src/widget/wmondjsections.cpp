@@ -13,6 +13,7 @@
 #include "control/controlproxy.h"
 #include "mixer/playerinfo.h"
 #include "track/track.h"
+#include "waveform/waveformwidgetfactory.h"
 #include "mondj/sectioncontrol.h"
 #include "moc_wmondjsections.cpp"
 
@@ -547,4 +548,76 @@ void WMondjCuePad::mouseReleaseEvent(QMouseEvent* e) {
         m_pActivate->set(0.0);
     }
     update();
+}
+
+// ------------------------------------------------------------------ tempo / plage
+WMondjTempoInfo::WMondjTempoInfo(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 150),
+          m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)),
+          m_pRange(new ControlProxy(group, QStringLiteral("rateRange"), this)) {
+    setToolTip(tr("Variation de tempo et plage du fader (SHIFT + MASTER TEMPO sur le DDJ)"));
+}
+
+void WMondjTempoInfo::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    const double ratio = m_pRatio->get();
+    const double pct = ratio > 0.0 ? (ratio - 1.0) * 100.0 : 0.0;
+    const double range = m_pRange->get() * 100.0;
+    QString rangeText = range >= 99.5 ? QStringLiteral("WIDE")
+                                      : QStringLiteral("\u00b1%1 %").arg(range, 0, 'f', 0);
+    QFont f = font();
+    f.setPixelSize(11);
+    p.setFont(f);
+    p.setPen(QColor("#a4a7b0"));
+    const QString var = (pct >= 0 ? QStringLiteral("+") : QString()) + QString::number(pct, 'f', 1) + QStringLiteral(" %");
+    p.drawText(QRect(0, 0, width(), height() / 2), Qt::AlignCenter, var);
+    p.setPen(QColor("#e8a317"));
+    p.drawText(QRect(0, height() / 2, width(), height() - height() / 2), Qt::AlignCenter, rangeText);
+}
+
+// ------------------------------------------------------------------ bande sous la waveform
+WSectionScroll::WSectionScroll(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 33) {
+}
+
+void WSectionScroll::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.fillRect(rect(), QColor("#0b0b0e"));
+    auto* c = control();
+    double first = 0.0;
+    double last = 0.0;
+    if (!c || !c->data().valid || c->data().durationSec <= 0.0 ||
+            !WaveformWidgetFactory::instance()->mondjDisplayedRange(m_group, &first, &last)) {
+        return;
+    }
+    const auto& d = c->data();
+    const double dur = d.durationSec;
+    const double W = width();
+    const double span = last - first;
+    const int cur = d.sectionAt(c->positionSec());
+    QFont f = font();
+    f.setPixelSize(std::max(9, height() - 5));
+    f.setWeight(QFont::DemiBold);
+    p.setFont(f);
+    for (size_t i = 0; i < d.sections.size(); ++i) {
+        const auto& s = d.sections[i];
+        const double x0 = (s.startSec / dur - first) / span * W;
+        const double x1 = (s.endSec / dur - first) / span * W;
+        if (x1 < 0 || x0 > W) {
+            continue;
+        }
+        QColor col = colorFor(s.label);
+        col.setAlpha(static_cast<int>(i) == cur ? 150 : 70); // translucide
+        const QRectF r(x0 + 1, 1, x1 - x0 - 2, height() - 2);
+        p.setPen(Qt::NoPen);
+        p.setBrush(col);
+        p.drawRoundedRect(r, 2, 2);
+        // le nom reste visible meme quand le debut de la section est deja passe
+        const QRectF visible = r.intersected(QRectF(0, 0, W, height()));
+        p.setPen(QColor(233, 234, 238, 220));
+        p.drawText(visible.adjusted(6, 0, -4, 0), Qt::AlignLeft | Qt::AlignVCenter,
+                p.fontMetrics().elidedText(QString::fromStdString(s.label), Qt::ElideRight,
+                        static_cast<int>(visible.width()) - 10));
+    }
 }

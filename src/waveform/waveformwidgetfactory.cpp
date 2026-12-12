@@ -1701,3 +1701,16 @@ int WaveformWidgetFactory::toUntilMarkTextHeightLimitIndex(float value) {
     DEBUG_ASSERT(!"unsupported height limit");
     return 0;
 }
+
+bool WaveformWidgetFactory::mondjDisplayedRange(
+        const QString& group, double* pFirst, double* pLast) const {
+    for (const auto& holder : m_waveformWidgetHolders) {
+        const WaveformWidgetAbstract* pWidget = holder.m_pWaveformWidget;
+        if (pWidget && pWidget->getGroup() == group) {
+            *pFirst = pWidget->getFirstDisplayedPosition();
+            *pLast = pWidget->getLastDisplayedPosition();
+            return *pLast > *pFirst;
+        }
+    }
+    return false;
+}

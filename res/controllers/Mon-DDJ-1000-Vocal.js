@@ -35,7 +35,7 @@
         "ECHO": [[E.echo, {parameter3: 0}]],                           // centre, pas de ping-pong
         "MT DELAY": [[E.echo, {parameter3: 1, parameter2: 0.5}]],
         "SPIRAL": [[E.echo, {parameter2: 0.75}], [E.reverb, {}]],
-        "REVERB": [[E.reverb, {parameter1: 0.78, parameter3: 0.3, parameter4: 0.9}]],  // plus longue, plus forte
+        "REVERB": [[E.reverb, {parameter1: 0.88, parameter2: 0.85, parameter3: 0.2, parameter4: 1}]],  // longue et forte
         "TRANS": [[E.tremolo, {parameter3: 0.5, parameter4: 0}]],      // coupure franche : onde carree, 50 %
         "ENIGMA JET": [[E.flanger, {parameter2: 0.7, parameter4: 0.6, parameter5: 0.9}],
                        [E.phaser, {parameter2: 0.85, parameter5: 1}]],    // plus fort

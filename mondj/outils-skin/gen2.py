@@ -121,11 +121,12 @@ def waveform(d):
             "<Mark><Control>cue_point</Control><Text>CUE</Text><Align>top|left</Align><Color>#ffffff</Color><TextColor>#0b0b0e</TextColor></Mark>"
             "<MarkRange><StartControl>loop_start_position</StartControl><EndControl>loop_end_position</EndControl>"
             "<EnabledControl>loop_enabled</EnabledControl><Color>#33d14a</Color><Opacity>0.35</Opacity>"
-            "<DisabledColor>#ffffff</DisabledColor><DisabledOpacity>0.15</DisabledOpacity></MarkRange></Visual>")
+            "<DisabledColor>#ffffff</DisabledColor><DisabledOpacity>0.15</DisabledOpacity></MarkRange></Visual>"
+            f"<SectionScroll><ObjectName>SectionScroll</ObjectName><Size>0me,13f</Size><Channel>{d}</Channel></SectionScroll>")
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,184me")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,210me")
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -218,19 +219,19 @@ def pads(d):
     ch = f"[Channel{d}]"
 
     def grid(cells):
-        return V(H("".join(cells[:4]), obj="PadRow") + H("".join(cells[4:]), obj="PadRow"), obj="PadGrid", policy="me,me")
+        return V(H("".join(cells[:4]), obj="PadRow") + H("".join(cells[4:]), obj="PadRow"), obj="PadGrid", policy="me,i")
     pages = []
-    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0me,0me</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
+    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0i,0i</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
           for i in range(1, 9)]
     pages.append(grid(hc))
 
     def reglable(i, titre, cle, valeurs):
         st = "".join(f"<State><Number>{k}</Number><Text>{titre}\n{v}</Text></State>" for k, v in enumerate(valeurs))
-        return (f"<PushButton><ObjectName>PadReg{i}</ObjectName><Size>0me,0me</Size><NumberStates>{len(valeurs)}</NumberStates>{st}"
+        return (f"<PushButton><ObjectName>PadReg{i}</ObjectName><Size>0i,0i</Size><NumberStates>{len(valeurs)}</NumberStates>{st}"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
-    fx1 = [label(t, f"Pad{i + 1}", "0me,0me") for i, t in enumerate(PAD_LBL["padfx1"])]
+    fx1 = [label(t, f"Pad{i + 1}", "0i,0i") for i, t in enumerate(PAD_LBL["padfx1"])]
     fx1[0] = reglable(1, "ECHO", "mondj_echo", ["1/2", "3/4", "1", "2"])
     fx1[3] = reglable(4, "ECHO OUT", "mondj_echoout", ["CONTINUE", "STOP 4", "STOP 8", "STOP 16"])
     pages.append(grid(fx1))
@@ -241,37 +242,37 @@ def pads(d):
             n = base * echelle
             direction = "backward" if i % 2 == 0 else "forward"
             sign = "-" if i % 2 == 0 else "+"
-            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0me,0me"))
+            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0i,0i"))
         pages_saut.append((None, grid(bj)))
-    pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,me"))
+    pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,i"))
     st = []
     for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
-        st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0me,0me"))
+        st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0i,0i"))
     st += [V(knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true"), obj="StemVol") for s in range(1, 5)]
     pages.append(grid(st))
-    pages.append(grid([label(t, "PadKey", "0me,0me") for t in PAD_LBL["keyboard"]]))
-    pages.append(grid([label(t, f"Pad{i + 1}", "0me,0me") for i, t in enumerate(PAD_LBL["padfx2"])]))
-    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0me,0me")
+    pages.append(grid([label(t, "PadKey", "0i,0i") for t in PAD_LBL["keyboard"]]))
+    pages.append(grid([label(t, f"Pad{i + 1}", "0i,0i") for i, t in enumerate(PAD_LBL["padfx2"])]))
+    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0i,0i")
           for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
     pages.append(grid(bl))
-    pages.append(grid([label(t, "PadKey", "0me,0me") for t in PAD_LBL["keyshift"]]))
+    pages.append(grid([label(t, "PadKey", "0i,0i") for t in PAD_LBL["keyshift"]]))
     # page SECTIONS (SHIFT + HOT CUE) : les 8 pads sautent aux sections de la chanson
-    sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0me,0me</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
+    sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0i,0i</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
            for i in range(8)]
     pages.append(grid(sec))
     modes = MODES + [("SECTIONS", "sections")]
-    pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,me")
+    pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,i")
     nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>84f,22f</Size><Channel>{d}</Channel></MondjEditMenu>"
     titre = H(nom + edit + label("", "Gap", "8f,22f"), obj="PadHead", size="0me,30f")
-    return V(titre + pile, obj="PadBox", policy="me,me")
+    return V(titre + pile, obj="PadBox", policy="me,i")
 
 
 def tempo(d):
     ch = f"[Channel{d}]"
     return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "74f,30f")
              + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,24f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
-             + f"<NumberRate><ObjectName>Rate</ObjectName><Size>74f,16f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},rate</ConfigKey></Connection></NumberRate>"
+             + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,28f</Size><Channel>{d}</Channel></TempoInfo>"
              + H(SP + slider(f"{ch},rate", size="24f,0i") + SP, policy="me,i")
              + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
              obj="TempoBox", size="92f,0me")
@@ -500,6 +501,10 @@ WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-c
   color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
 QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }
 WSearchLineEdit { background-color: #26272c; border: none; border-radius: 6px; color: #e9eaee; padding: 4px 8px; }
+QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; border: none; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QScrollBar#SidebarLeftScroll { width: 12px; background: #141417; border: none; }
+#TempoInfo { font-size: 11px; }
 QScrollBar:vertical { background: #141417; width: 16px; margin: 0px; }
 QScrollBar::handle:vertical { background: #4a4c55; min-height: 60px; border-radius: 4px; margin: 1px 3px; }
 QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: #2f6bff; }

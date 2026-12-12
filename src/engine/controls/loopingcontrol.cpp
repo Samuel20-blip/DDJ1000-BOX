@@ -1198,9 +1198,11 @@ void LoopingControl::notifySeek(mixxx::audio::FramePos newPosition) {
     // DDJ-1000BOX : un saut programme ne sert qu'une fois
     {
         const double jumpTo = m_pMondjJumpTo->get();
-        // le moteur garde la phase : la position d'arrivee depasse la cible de quelques
-        // centaines d'echantillons (au plus un tampon audio)
-        if (jumpTo >= 0.0 && newPosition.isValid() && std::abs(newPosition.value() - jumpTo) < 8192.0) {
+        // Tout saut (le notre, ou un deplacement de l'utilisateur) annule le saut programme :
+        // la section suivante du flip est reprogrammee 40 ms plus tard par SectionControl.
+        // (Avant, on exigeait d'arriver pile sur la cible ; avec le quantize ou la sync, la
+        // tete arrivait un peu a cote, le saut restait arme et la section jouait en boucle.)
+        if (jumpTo >= 0.0) {
             m_pMondjJumpFrom->set(-1.0);
             m_pMondjJumpTo->set(-1.0);
         }

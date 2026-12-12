@@ -29,6 +29,9 @@ class SidebarModel : public QAbstractItemModel {
     QModelIndex getDefaultSelection();
     void setDefaultSelection(unsigned int index);
     void activateDefaultSelection();
+    // DDJ-1000BOX : rouvre l'endroit de l'arborescence ou l'on etait a la fermeture
+    void restoreLastSelection();
+    void rememberSelection(const QModelIndex& index);
 
     // Required for QAbstractItemModel
     QModelIndex index(int row, int column,

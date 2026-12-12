@@ -111,6 +111,10 @@ class WaveformWidgetFactory : public QObject,
                               public Singleton<WaveformWidgetFactory> {
     Q_OBJECT
   public:
+    // DDJ-1000BOX : portion de la piste visible dans la grande waveform du deck
+    // (fractions 0..1). Faux si aucune waveform n'affiche ce deck.
+    bool mondjDisplayedRange(const QString& group, double* pFirst, double* pLast) const;
+
     bool setConfig(UserSettingsPointer config);
 
     /// Creates the waveform widget using the type set with setWidgetType

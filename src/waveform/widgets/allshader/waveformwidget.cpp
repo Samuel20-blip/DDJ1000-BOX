@@ -109,7 +109,8 @@ WaveformWidget::addWaveformSignalRenderer(WaveformWidgetType::Type type,
 #ifndef QT_OPENGL_ES_2
     if (options & WaveformRendererSignalBase::Option::HighDetail) {
         switch (type) {
-        case ::WaveformWidgetType::RGB:
+        // DDJ-1000BOX : pas de version « haute definition » (shader) pour RGB, sinon la
+        // forme d'onde ne prend pas les couleurs des sections
         case ::WaveformWidgetType::Filtered:
         case ::WaveformWidgetType::Stacked:
             return addWaveformSignalRenderer<WaveformRendererTextured>(

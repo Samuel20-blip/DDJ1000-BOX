@@ -113,6 +113,30 @@ class WMondjCuePad : public WMondjBase {
     ControlProxy* m_pClear;
 };
 
+// Sous le BPM : variation de tempo (+1.2 %) et plage du fader (±16 %, SHIFT + MASTER TEMPO)
+class WMondjTempoInfo : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjTempoInfo(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+
+  private:
+    ControlProxy* m_pRatio;
+    ControlProxy* m_pRange;
+};
+
+// Fine bande translucide sous la grande waveform : les sections defilent avec elle
+class WSectionScroll : public WMondjBase {
+    Q_OBJECT
+  public:
+    WSectionScroll(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+};
+
 class WSectionPad : public WMondjBase {
     Q_OBJECT
   public:
