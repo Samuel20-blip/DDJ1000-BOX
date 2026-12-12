@@ -60,8 +60,8 @@ def knob(key, size="30f,30f", obj="Knob", unipolar="false", color="#e9eaee"):
 
 
 def knob_lbl(text, key, color="#e9eaee", unipolar="false", obj="KnobLbl"):
-    return V(H(SP + knob(key, size="26f,26f", color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,11f"),
-             obj="KnobBox", size="52f,39f")
+    return V(H(SP + knob(key, size="24f,24f", color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,10f"),
+             obj="KnobBox", size="52f,35f")
 
 
 def vu(key, size="6f,0me", obj="Vu"):
@@ -183,21 +183,21 @@ COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 
 
 def centre():
-    onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "74f,20f") +
-                button("EFFETS", "[Skin],mondj_centre_1", "TabR", "74f,20f") + SP, policy="me,min")
+    onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "66f,17f") +
+                button("EFFETS", "[Skin],mondj_centre_1", "TabR", "66f,17f") + SP, policy="me,min")
     phrases = H(button("\u2039 PHRASE", "[Channel1],beatjump_32_backward", "PhraseNav", "70f,0me")
                 + f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>"
                 + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>"
                 + button("PHRASE \u203a", "[Channel2],beatjump_32_forward", "PhraseNav", "70f,0me"),
                 obj="Phrases", policy="me,me")
-    nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,24f")) for n in FX_NAMES], "FxStack", "me,min")
-    beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "46f,22f")) for n in BEATS], "FxStack", "min,min")
-    canal = stack("[Skin],ddj_fx_ch", [(None, label("CH : " + n, "FxSmall", "0me,14f")) for n in FX_CH], "FxStack", "me,min")
-    on = stack("[Skin],ddj_fx_on", [(None, label("OFF", "FxOff", "34f,16f")), (None, label("ON", "FxOn", "34f,16f"))], "FxStack", "min,min")
-    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,14f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
+    nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,18f")) for n in FX_NAMES], "FxStack", "me,min")
+    beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "40f,18f")) for n in BEATS], "FxStack", "min,min")
+    canal = stack("[Skin],ddj_fx_ch", [(None, label("CH : " + n, "FxSmall", "0me,12f")) for n in FX_CH], "FxStack", "me,min")
+    on = stack("[Skin],ddj_fx_on", [(None, label("OFF", "FxOff", "30f,13f")), (None, label("ON", "FxOn", "30f,13f"))], "FxStack", "min,min")
+    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
                obj="FxCard", policy="me,me")
-    cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,24f")) for n in COLORFX], "FxStack", "me,min")
-    colorfx = V(label("COLOR FX", "FxTitle", "0me,14f") + cfx + label("A  ●   ●  B", "FxSmall", "0me,14f"),
+    cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,18f")) for n in COLORFX], "FxStack", "me,min")
+    colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("A  ●   ●  B", "FxSmall", "0me,12f"),
                 obj="FxCard", policy="me,me")
     effets = H(beatfx + colorfx, obj="Effets", policy="me,me")
     pages = stack("[Skin],mondj_centre", [("[Skin],mondj_centre_0", phrases), ("[Skin],mondj_centre_1", effets)], "CentreStack", "me,me")
@@ -219,19 +219,20 @@ def pads(d):
     ch = f"[Channel{d}]"
 
     def grid(cells):
-        return V(H("".join(cells[:4]), obj="PadRow") + H("".join(cells[4:]), obj="PadRow"), obj="PadGrid", policy="me,i")
+        return V(H("".join(cells[:4]), obj="PadRow", policy="me,e") + H("".join(cells[4:]), obj="PadRow", policy="me,e"),
+                 obj="PadGrid", policy="me,e")
     pages = []
-    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0i,0i</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
+    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
           for i in range(1, 9)]
     pages.append(grid(hc))
 
     def reglable(i, titre, cle, valeurs):
         st = "".join(f"<State><Number>{k}</Number><Text>{titre}\n{v}</Text></State>" for k, v in enumerate(valeurs))
-        return (f"<PushButton><ObjectName>PadReg{i}</ObjectName><Size>0i,0i</Size><NumberStates>{len(valeurs)}</NumberStates>{st}"
+        return (f"<PushButton><ObjectName>PadReg{i}</ObjectName><Size>0e,0e</Size><NumberStates>{len(valeurs)}</NumberStates>{st}"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
-    fx1 = [label(t, f"Pad{i + 1}", "0i,0i") for i, t in enumerate(PAD_LBL["padfx1"])]
+    fx1 = [label(t, f"Pad{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx1"])]
     fx1[0] = reglable(1, "ECHO", "mondj_echo", ["1/2", "3/4", "1", "2"])
     fx1[3] = reglable(4, "ECHO OUT", "mondj_echoout", ["CONTINUE", "STOP 4", "STOP 8", "STOP 16"])
     pages.append(grid(fx1))
@@ -242,30 +243,30 @@ def pads(d):
             n = base * echelle
             direction = "backward" if i % 2 == 0 else "forward"
             sign = "-" if i % 2 == 0 else "+"
-            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0i,0i"))
+            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0e,0e"))
         pages_saut.append((None, grid(bj)))
-    pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,i"))
+    pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,e"))
     st = []
     for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
-        st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0i,0i"))
+        st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0e,0e"))
     st += [V(knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true"), obj="StemVol") for s in range(1, 5)]
     pages.append(grid(st))
-    pages.append(grid([label(t, "PadKey", "0i,0i") for t in PAD_LBL["keyboard"]]))
-    pages.append(grid([label(t, f"Pad{i + 1}", "0i,0i") for i, t in enumerate(PAD_LBL["padfx2"])]))
-    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0i,0i")
+    pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
+    pages.append(grid([label(t, f"Pad{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx2"])]))
+    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0e,0e")
           for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
     pages.append(grid(bl))
-    pages.append(grid([label(t, "PadKey", "0i,0i") for t in PAD_LBL["keyshift"]]))
+    pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyshift"]]))
     # page SECTIONS (SHIFT + HOT CUE) : les 8 pads sautent aux sections de la chanson
-    sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0i,0i</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
+    sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
            for i in range(8)]
     pages.append(grid(sec))
     modes = MODES + [("SECTIONS", "sections")]
-    pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,i")
+    pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,e")
     nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>84f,22f</Size><Channel>{d}</Channel></MondjEditMenu>"
     titre = H(nom + edit + label("", "Gap", "8f,22f"), obj="PadHead", size="0me,30f")
-    return V(titre + pile, obj="PadBox", policy="me,i")
+    return V(titre + pile, obj="PadBox", policy="me,e")
 
 
 def tempo(d):
@@ -273,7 +274,7 @@ def tempo(d):
     return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "74f,30f")
              + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,24f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
              + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,28f</Size><Channel>{d}</Channel></TempoInfo>"
-             + H(SP + slider(f"{ch},rate", size="24f,0i") + SP, policy="me,i")
+             + H(SP + slider(f"{ch},rate", size="24f,0e") + SP, policy="me,e")
              + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
              obj="TempoBox", size="92f,0me")
 
@@ -298,9 +299,9 @@ def canal(d):
              + knob_lbl("LOW", f"{eq},parameter1")
              + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
     colonne = V(knobs, obj="KnobCol", size="54f,0me")
-    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0i") + SP, policy="me,i"),
+    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0e") + SP, policy="me,e"),
               obj="FaderCol", size="50f,0me")
-    meter = V(SPV + vu(f"{ch},vu_meter", "10f,0i"), obj="VuCol", size="14f,0me")
+    meter = V(SPV + vu(f"{ch},vu_meter", "10f,0e"), obj="VuCol", size="14f,0me")
     corps = meter + fader + colonne if d == 1 else colonne + fader + meter
     return H(corps, obj="Channel", policy="min,me")
 
@@ -448,15 +449,15 @@ QMenu::item:selected { background-color: #2f6bff; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
 #Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
-#TabL, #TabR { font-size: 10px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
+#TabL, #TabR { font-size: 9px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
 #TabL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
 #TabR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
 #TabL[displayValue="1"], #TabR[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-#FxCard { background-color: #1d1e23; border-radius: 8px; margin: 4px; padding: 4px 8px; }
+#FxCard { background-color: #1d1e23; border-radius: 6px; margin: 3px; padding: 2px 7px; }
 #FxTitle { font-size: 9px; font-weight: bold; color: #8b8e97; }
-#FxName { font-size: 18px; font-weight: bold; color: #e9eaee; }
-#FxBeat { font-size: 17px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
-#FxSmall { font-size: 10px; color: #a4a7b0; }
+#FxName { font-size: 14px; font-weight: bold; color: #e9eaee; }
+#FxBeat { font-size: 14px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
+#FxSmall { font-size: 9px; color: #a4a7b0; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #Deck1, #Deck2 { background-color: #141417; }

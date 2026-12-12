@@ -119,19 +119,28 @@ void SidebarModel::rememberSelection(const QModelIndex& index) {
 }
 
 void SidebarModel::restoreLastSelection() {
-    const QStringList path = QSettings(mondjIni(), QSettings::IniFormat)
-                                     .value(QStringLiteral("bibliotheque/arborescence"))
-                                     .toStringList();
+    QSettings ini(mondjIni(), QSettings::IniFormat);
+    // Garde-fou : si la derniere tentative n'a pas fini (le logiciel a plante pendant),
+    // on n'essaie plus et on oublie cet endroit.
+    if (ini.value(QStringLiteral("bibliotheque/restauration_en_cours"), false).toBool()) {
+        ini.remove(QStringLiteral("bibliotheque/arborescence"));
+        ini.setValue(QStringLiteral("bibliotheque/restauration_en_cours"), false);
+        ini.sync();
+        activateDefaultSelection();
+        return;
+    }
+    const QStringList path = ini.value(QStringLiteral("bibliotheque/arborescence")).toStringList();
     if (path.isEmpty()) {
         activateDefaultSelection();
         return;
     }
+    ini.setValue(QStringLiteral("bibliotheque/restauration_en_cours"), true);
+    ini.sync();
     QModelIndex found;
     QModelIndex parent;
     for (const QString& name : path) {
-        if (parent.isValid() && rowCount(parent) == 0) {
-            doubleClicked(parent); // dossier pas encore lu (ex. Ordinateur) : on le lit
-        }
+        // on ne lit pas ici les dossiers pas encore ouverts (Ordinateur...) : les lire au
+        // demarrage faisait planter le logiciel. On s'arrete au dernier niveau deja connu.
         QModelIndex match;
         for (int r = 0; r < rowCount(parent); ++r) {
             const QModelIndex child = index(r, 0, parent);
@@ -147,11 +156,17 @@ void SidebarModel::restoreLastSelection() {
         parent = match;
     }
     if (!found.isValid()) {
+        ini.setValue(QStringLiteral("bibliotheque/restauration_en_cours"), false);
         activateDefaultSelection();
         return;
     }
     emit selectIndex(found);
     clicked(found);
+    // la selection est faite ; on laisse 3 s au dossier pour se charger avant de dire « fini »
+    QTimer::singleShot(3000, this, []() {
+        QSettings fin(mondjIni(), QSettings::IniFormat);
+        fin.setValue(QStringLiteral("bibliotheque/restauration_en_cours"), false);
+    });
 }
 
 QModelIndex SidebarModel::index(int row, int column,

@@ -2,6 +2,7 @@
 
 #include <QPoint>
 #include <QString>
+#include <QElapsedTimer>
 #include <QTimer>
 #include <QEnterEvent>
 
@@ -91,6 +92,11 @@ class WMondjPlatter : public WMondjBase {
   private:
     ControlProxy* m_pBpm;
     ControlProxy* m_pRatio;
+    ControlProxy* m_pPlay;
+    // position lissee entre deux mises a jour du moteur (aiguille fluide)
+    QElapsedTimer m_clock;
+    double m_lastPos = -1.0;
+    qint64 m_lastPosMs = 0;
 };
 
 // Pad de section (page SECTIONS) : nom de la section et triangle de couleur

@@ -366,9 +366,11 @@ void WPhraseCounter::paintEvent(QPaintEvent*) {
 
 // ------------------------------------------------------------------ platine
 WMondjPlatter::WMondjPlatter(QWidget* pParent, const QString& group)
-        : WMondjBase(pParent, group, 33),
+        : WMondjBase(pParent, group, 16),
           m_pBpm(new ControlProxy(group, QStringLiteral("bpm"), this)),
-          m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)) {
+          m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)),
+          m_pPlay(new ControlProxy(group, QStringLiteral("play"), this)) {
+    m_clock.start();
 }
 
 void WMondjPlatter::paintEvent(QPaintEvent*) {
@@ -378,23 +380,48 @@ void WMondjPlatter::paintEvent(QPaintEvent*) {
     const QColor ring = deckB ? QColor("#22c3b5") : QColor("#8b6cf6");
     const int side = std::min(width(), height()) - 8;
     const QRectF outer((width() - side) / 2.0, (height() - side) / 2.0, side, side);
-    QColor glow = ring;
-    glow.setAlpha(60);
-    p.setPen(QPen(glow, 6));
+    auto* c = control();
+
+    // position : le moteur ne la publie que toutes les ~20-40 ms ; entre deux mises a jour,
+    // on avance au rythme de la lecture pour que l'aiguille tourne sans saccade
+    const double raw = c ? c->positionSec() : 0.0;
+    const qint64 now = m_clock.elapsed();
+    if (raw != m_lastPos) {
+        m_lastPos = raw;
+        m_lastPosMs = now;
+    }
+    double pos = raw;
+    if (m_pPlay->get() > 0.0) {
+        pos += std::min<qint64>(now - m_lastPosMs, 80) / 1000.0 * m_pRatio->get();
+    }
+
+    // plateau
+    p.setPen(Qt::NoPen);
     p.setBrush(QColor("#0b0b0e"));
     p.drawEllipse(outer);
-    p.setPen(QPen(ring, 3));
+    // anneau exterieur = barre d'avancement de la chanson
+    const QRectF arcRect = outer.adjusted(3, 3, -3, -3);
+    QColor track = ring;
+    track.setAlpha(50);
     p.setBrush(Qt::NoBrush);
-    p.drawEllipse(outer.adjusted(2, 2, -2, -2));
-    auto* c = control();
-    const double pos = c ? c->positionSec() : 0.0;
-    // repere qui tourne a 33 tours/min
+    p.setPen(QPen(track, 5));
+    p.drawEllipse(arcRect);
+    const double dur = c ? c->data().durationSec : 0.0;
+    double frac = 0.0;
+    if (c && dur > 0.0) {
+        frac = std::clamp(pos / dur, 0.0, 1.0);
+    }
+    if (frac > 0.0) {
+        p.setPen(QPen(ring, 5, Qt::SolidLine, Qt::FlatCap));
+        p.drawArc(arcRect, 90 * 16, -static_cast<int>(frac * 360.0 * 16));
+    }
+    // aiguille qui tourne a 33 tours/min
     p.save();
     p.translate(outer.center());
     p.rotate(std::fmod(pos * 200.0, 360.0));
     p.setPen(Qt::NoPen);
-    p.setBrush(ring);
-    p.drawRoundedRect(QRectF(-4, -side / 2.0 + 2, 8, side * 0.15), 3, 3);
+    p.setBrush(QColor("#e9eaee"));
+    p.drawRoundedRect(QRectF(-2.5, -side / 2.0 + 10, 5, side * 0.13), 2, 2);
     p.restore();
     const QRectF inner = outer.adjusted(side * 0.17, side * 0.17, -side * 0.17, -side * 0.17);
     p.setBrush(QColor("#26272c"));

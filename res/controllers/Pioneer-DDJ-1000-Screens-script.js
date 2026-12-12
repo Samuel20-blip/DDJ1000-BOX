@@ -58,6 +58,9 @@ PioneerDDJ1000Screens.deckMessage = function(deck) {
     out.push(Math.max(0, Math.min(127, Math.round(engine.getValue(group, "pitch")) + 64)));
     push(out, cueMs, 4);
     push(out, firstBeat * 1000, 3);
+    // plage du fader de tempo (SHIFT + MASTER TEMPO) : 0 = ±6 %, 1 = ±10 %, 2 = ±16 %, 3 = WIDE
+    var range = engine.getValue(group, "rateRange");
+    out.push(range > 0.5 ? 3 : range > 0.13 ? 2 : range > 0.08 ? 1 : 0);
     out.push(0xF7);
     return out;
 };

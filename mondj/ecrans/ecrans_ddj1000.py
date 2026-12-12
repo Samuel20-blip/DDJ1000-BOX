@@ -56,6 +56,39 @@ def time_field(ms):
     return bytes([min(ms // 60000, 255), (ms // 1000) % 60]) + (ms % 1000).to_bytes(2, "little")
 
 
+# Couleurs des hot cues sur l'ecran du jog : meme palette que les pads du DDJ
+# (code 1..64 selon la teinte), relevee dans une capture de Virtual DJ.
+_TEINTES = [(240, 1), (210, 9), (180, 17), (120, 21), (90, 25), (60, 29), (45, 33),
+            (30, 37), (0, 41), (340, 45), (320, 53), (300, 57), (270, 61)]
+
+
+def code_couleur(rgb):
+    import colorsys
+    r, g, b = ((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255
+    if rgb <= 0:
+        return 41
+    h, _l, s = colorsys.rgb_to_hls(r, g, b)
+    if s < 0.15:
+        return 1
+    teinte = h * 360
+    return min(_TEINTES, key=lambda t: min(abs(t[0] - teinte), 360 - abs(t[0] - teinte)))[1]
+
+
+def liste_cues(duree_ms, cues):
+    """Message 0x30 : duree de la piste puis 8 emplacements (un par pad) :
+    [01][couleur][min][s][ms 16 bits] ; emplacement vide = zeros. Le DDJ y dessine
+    ses petits carres numerotes."""
+    data = bytearray(time_field(duree_ms))
+    places = {num: (ms, rgb) for num, ms, rgb in cues}
+    for num in range(1, 9):
+        if num in places:
+            ms, rgb = places[num]
+            data += bytes([1, code_couleur(rgb)]) + time_field(ms)
+        else:
+            data += bytes(6)
+    return bytes(data) + bytes(116 - len(data))
+
+
 def chunked(deck, cmd, payload):
     total = max(1, -(-len(payload) // 58))
     payload += bytes(total * 58 - len(payload))
@@ -145,6 +178,7 @@ class Deck:
         self.bpm = self.file_bpm = self.pitch = 0.0
         self.key = self.shift = self.phase = 0
         self.cue = -1
+        self.plage = 1           # 0 = ±6 %, 1 = ±10 %, 2 = ±16 %, 3 = WIDE
         self.hotcues = ()
         self.cues_changes = False
         self.clock, self.clock_running, self.last_shown, self.track = None, False, None, None
@@ -206,7 +240,8 @@ class Deck:
 
     def status(self, now):
         f = bytearray(64)
-        f[0], f[1], f[4] = self.number << 4, 0x21, 0x21
+        # octet 4 : plage de tempo affichee par le DDJ (0x11 ±6, 0x21 ±10, 0x31 ±16, 0x41 WIDE)
+        f[0], f[1], f[4] = self.number << 4, 0x21, ((self.plage + 1) << 4) | 0x01
         pos = self.current_position(now)
         at_cue = self.cue >= 0 and abs(pos - self.cue) < 50
         f[2] = 0x18 if self.playing or not self.loaded or at_cue else 0x1A
@@ -311,6 +346,8 @@ class Ecrans:
             cue = num(21, 4)
             deck.cue = -1 if cue == 0x0FFFFFFF else cue
             deck.phase = num(25, 3)
+            if len(v) > 28:
+                deck.plage = max(0, min(3, v[28]))
             deck.observe(time.monotonic())
         if time.time() - self.last_state > 2:
             log.info("etat des decks recu de Mixxx")
@@ -433,7 +470,7 @@ class Ecrans:
         longueur = time_field(deck.duration)
         piste = self.chercher_piste(deck)
         jpeg = self.pochette(piste) or self.etiquette(n)
-        self.ecrire(chunked(n, 0x30, longueur + bytes(112)))
+        self.ecrire(chunked(n, 0x30, liste_cues(deck.duration, deck.hotcues)))
         self.ecrire(chunked(n, 0x2D, longueur + CUE_SLOTS))
         self.ecrire(chunked(n, 0x2F, self.grille(deck)))
         self.ecrire(chunked(n, 0x2C, bytes(73 * 58)))
@@ -508,12 +545,15 @@ class Ecrans:
                         self.decks[n].cues_changes = True
                     a_redessiner = []
                     for d in decks:
-                        if d.cues_changes and self.ondes.get(d.number) and d.loaded:
+                        if d.cues_changes and d.loaded:
                             d.cues_changes = False
-                            a_redessiner.append((d.number, avec_hot_cues(self.ondes[d.number], d.hotcues, d.duration)))
-                for n, data in a_redessiner:
+                            a_redessiner.append((d.number, liste_cues(d.duration, d.hotcues)))
+                for n, data in prets:
                     self.ecrire(chunked(n, 0x2C, data))
-                    log.info("deck %d : waveform envoyee avec %d hot cue(s)", n, len(self.decks[n].hotcues))
+                    log.info("deck %d : waveform envoyee", n)
+                for n, data in a_redessiner:
+                    self.ecrire(chunked(n, 0x30, data))
+                    log.info("deck %d : %d hot cue(s) envoyee(s) a l'ecran", n, len(self.decks[n].hotcues))
                 for f in frames:
                     self.ecrire([f])
                 prochain += TICK

@@ -1,5 +1,8 @@
 #include "waveform/renderers/allshader/waveformrenderbeat.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QDomNode>
 
 #include "engine/engine.h"
@@ -75,7 +78,8 @@ bool WaveformRenderBeat::preprocessInner() {
 
     const qreal devicePixelRatio = m_pWaveformRenderer->getDevicePixelRatio();
 
-    m_color.setAlphaF(alpha / 100.0f);
+    // DDJ-1000BOX : grille discrete (pointilles pales)
+    m_color.setAlphaF(0.35f * alpha / 100.0f);
 
     const double trackSamples = m_pWaveformRenderer->getTrackSamples();
     if (trackSamples <= 0.0) {
@@ -111,9 +115,14 @@ bool WaveformRenderBeat::preprocessInner() {
         numBeatsInRange++;
     }
 
+    // pointilles : un trait de 3 px tous les 7 px sur la hauteur
+    constexpr float kDash = 3.f;
+    constexpr float kStep = 7.f;
+    const float lineLength = m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth;
+    const int numDashes = std::max(1, static_cast<int>(std::ceil(lineLength / kStep)));
     const int numBoxesPerBeat = (m_isSlipRenderer && splitStemTracks)
             ? mixxx::kMaxSupportedStems
-            : 1;
+            : numDashes;
     const int reserved = numBeatsInRange * numVerticesPerLine * numBoxesPerBeat;
     geometry().allocate(reserved);
 
@@ -143,8 +152,10 @@ bool WaveformRenderBeat::preprocessInner() {
                 vertexUpdater.addRectangle({x1, posy1}, {x2, posy2});
             }
         } else {
-            vertexUpdater.addRectangle({x1, 0.f},
-                    {x2, m_isSlipRenderer ? rendererBreadth / 2 : rendererBreadth});
+            for (int k = 0; k < numDashes; ++k) {
+                const float y1 = static_cast<float>(k) * kStep;
+                vertexUpdater.addRectangle({x1, y1}, {x2, std::min(y1 + kDash, lineLength)});
+            }
         }
     }
     markDirtyGeometry();

@@ -1061,7 +1061,7 @@
         return st && st.page && st.page[P.mode.keyboard] === 2 ? 2 : 1;
     };
     P.padColors[P.mode.keyboard] = function(deck, page, pad) {
-        if (page === 2) { return clavierCouleur(deck, 1, pad); }
+        if (page === 2 || deck > 2) { return clavierCouleur(deck, 1, pad); }
         var type = engine.getValue(groupe(deck), "mondj_section_pad_" + (pad + 1) + "_type");
         if (!type) { return c.off; }
         var couleur = SECTION_COULEUR[type] || c.white;
@@ -1071,7 +1071,7 @@
         return couleur;
     };
     P.padActions[P.mode.keyboard] = function(deck, page, pad, value, shifted) {
-        if (page === 2) { return clavierAction(deck, 1, pad, value, shifted); }
+        if (page === 2 || deck > 2) { return clavierAction(deck, 1, pad, value, shifted); }
         if (value) { engine.setValue(groupe(deck), "mondj_section_pad_" + (pad + 1), 1); }
     };
     var modeLedsSections = P.updateModeLeds;
@@ -1085,7 +1085,7 @@
     var initSections = P.init;
     P.init = function() {
         initSections.apply(P, arguments);
-        P.decks.forEach(function(deck) {
+        [1, 2].forEach(function(deck) {   // sections : decks 1 et 2
             var redessiner = function() { P.renderMode(deck, P.mode.keyboard); };
             P.listen(groupe(deck), "mondj_section_pad_active", redessiner);
             for (var i = 1; i <= 8; i++) {

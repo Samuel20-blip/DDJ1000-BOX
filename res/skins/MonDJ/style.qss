@@ -37,15 +37,15 @@ QMenu::item:selected { background-color: #2f6bff; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
 #Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
-#TabL, #TabR { font-size: 10px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
+#TabL, #TabR { font-size: 9px; font-weight: bold; border: none; background-color: #2a2b30; color: #c9ccd3; }
 #TabL { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
 #TabR { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
 #TabL[displayValue="1"], #TabR[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-#FxCard { background-color: #1d1e23; border-radius: 8px; margin: 4px; padding: 4px 8px; }
+#FxCard { background-color: #1d1e23; border-radius: 6px; margin: 3px; padding: 2px 7px; }
 #FxTitle { font-size: 9px; font-weight: bold; color: #8b8e97; }
-#FxName { font-size: 18px; font-weight: bold; color: #e9eaee; }
-#FxBeat { font-size: 17px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
-#FxSmall { font-size: 10px; color: #a4a7b0; }
+#FxName { font-size: 14px; font-weight: bold; color: #e9eaee; }
+#FxBeat { font-size: 14px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
+#FxSmall { font-size: 9px; color: #a4a7b0; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #Deck1, #Deck2 { background-color: #141417; }

@@ -117,7 +117,8 @@ bool WaveformRendererRGB::preprocessInner() {
     const float breadth = static_cast<float>(m_pWaveformRenderer->getBreadth());
     const float halfBreadth = breadth / 2.0f;
 
-    const float heightFactorAbs = allGain * halfBreadth / m_maxValue;
+    // DDJ-1000BOX : forme d'onde plus epaisse (x1,6), ecretee au bord
+    const float heightFactorAbs = 1.6f * allGain * halfBreadth / m_maxValue;
     const float heightFactor[2] = {-heightFactorAbs, heightFactorAbs};
     const bool splitLeftRight = m_options & WaveformRendererSignalBase::Option::SplitStereoSignal;
 
@@ -248,6 +249,9 @@ bool WaveformRendererRGB::preprocessInner() {
                 green = secG * k;
                 blue = secB * k;
             }
+
+            maxAllChn[chn] = std::min(maxAllChn[chn],
+                    halfBreadth / std::max(1e-6f, heightFactorAbs * eqGain));
 
             // Lines are thin rectangles
             if (!splitLeftRight) {

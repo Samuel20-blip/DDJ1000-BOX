@@ -96,7 +96,8 @@ void WaveformRendererRGB::draw(
     const float halfBreadth = static_cast<float>(breadth) / 2.0f;
 
     // A reference full scale pink noise has value 60 for each band
-    float heightFactor = allGain * halfBreadth / 255;
+    // DDJ-1000BOX : forme d'onde plus epaisse (x1,6), ecretee au bord
+    float heightFactor = 1.6f * allGain * halfBreadth / 255;
 
     // Draw reference line
     painter->setPen(m_pWaveformRenderer->getWaveformSignalColors()->getAxesColor());
@@ -196,6 +197,11 @@ void WaveformRendererRGB::draw(
             }
 
             pen.setColor(color);
+            {
+                const float lim = halfBreadth / std::max(1e-6f, heightFactor * eqGain);
+                maxAllLeft = std::min(maxAllLeft, lim);
+                maxAllRight = std::min(maxAllRight, lim);
+            }
 
             painter->setPen(pen);
             switch (m_alignment) {

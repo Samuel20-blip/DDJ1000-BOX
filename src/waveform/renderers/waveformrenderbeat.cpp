@@ -43,8 +43,12 @@ void WaveformRenderBeat::draw(QPainter* painter, QPaintEvent* /*event*/) {
     // drawing with QPainter on the QOpenGLWindow: instead of individual lines
     // a large rectangle encompassing all beatlines is drawn.
     m_beatColor.setAlphaF(1.f);
+    // DDJ-1000BOX : sans transparence possible ici, on assombrit la couleur a la place
+    m_beatColor = QColor::fromRgbF(0.35f * static_cast<float>(alpha) / 100.f,
+            0.35f * static_cast<float>(alpha) / 100.f,
+            0.37f * static_cast<float>(alpha) / 100.f);
 #else
-    m_beatColor.setAlphaF(alpha/100.0);
+    m_beatColor.setAlphaF(0.35 * alpha / 100.0); // DDJ-1000BOX : grille discrete
 #endif
 
     const double trackSamples = m_pWaveformRenderer->getTrackSamples();
@@ -80,6 +84,7 @@ void WaveformRenderBeat::draw(QPainter* painter, QPaintEvent* /*event*/) {
 
     QPen beatPen(m_beatColor);
     beatPen.setWidthF(std::max(1.0, scaleFactor()));
+    beatPen.setStyle(Qt::DotLine); // DDJ-1000BOX : pointilles
     painter->setPen(beatPen);
 
     const Qt::Orientation orientation = m_pWaveformRenderer->getOrientation();
