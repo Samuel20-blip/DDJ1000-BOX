@@ -244,6 +244,34 @@ void FlangerEffect::processChannel(
             delayedSampleRight = readDelay(delayRight, delayFrames);
         }
 
+        // Mobius : on ajoute le son de Shepard (montee sans fin), comme sur les mixeurs
+        // Pioneer. Six sinus a une octave d'ecart (55 Hz -> 3,5 kHz) glissent ensemble ;
+        // chaque voix apparait en bas et disparait en haut (cloche de Hann), si bien que
+        // l'oreille entend une montee qui ne finit jamais. Le son suit le niveau de la
+        // musique : il ne bourdonne pas dans les silences.
+        CSAMPLE tone = 0;
+        if (mobiusMode > 0) {
+            const float level = 0.5f * (std::fabs(pInput[i]) + std::fabs(pInput[i + 1]));
+            const float k = level > pState->mobiusEnv ? 0.01f : 0.0004f; // attaque / relache
+            pState->mobiusEnv += k * (level - pState->mobiusEnv);
+            double sweep = periodFraction;
+            if (pState->mobiusDown) {
+                sweep = 1.0 - sweep;
+            }
+            double sum = 0.0;
+            for (int v = 0; v < 6; ++v) {
+                double pos = sweep + v / 6.0;
+                pos -= std::floor(pos);
+                const double freq = 55.0 * std::exp2(pos * 6.0);
+                pState->tonePhase[v] += freq / static_cast<double>(engineParameters.sampleRate());
+                pState->tonePhase[v] -= std::floor(pState->tonePhase[v]);
+                const double bell = 0.5 * (1.0 - std::cos(2.0 * M_PI * pos));
+                const double ph = 2.0 * M_PI * pState->tonePhase[v];
+                sum += bell * (std::sin(ph) + 0.25 * std::sin(2.0 * ph));
+            }
+            tone = static_cast<CSAMPLE>(sum / 3.0 * std::min(1.0f, 2.5f * pState->mobiusEnv));
+        }
+
         delayLeft[pState->delayPos] = tanh_approx(pInput[i] + regen_ramped * delayedSampleLeft);
         delayRight[pState->delayPos] =
                 tanh_approx(pInput[i + 1] + regen_ramped * delayedSampleRight);
@@ -251,8 +279,17 @@ void FlangerEffect::processChannel(
         pState->delayPos = (pState->delayPos + 1) % kBufferLenth;
 
         CSAMPLE_GAIN gain = (1 - mix_ramped + kGainCorrection * mix_ramped);
-        pOutput[i] = (pInput[i] + mix_ramped * delayedSampleLeft) / gain;
-        pOutput[i + 1] = (pInput[i + 1] + mix_ramped * delayedSampleRight) / gain;
+        if (mobiusMode > 0) {
+            // LEVEL/DEPTH : la musique balayee laisse peu a peu la place a la montee
+            const CSAMPLE dry = 1.0f - 0.45f * mix_ramped;
+            pOutput[i] = tanh_approx(dry * pInput[i] + 0.6f * mix_ramped * delayedSampleLeft +
+                    0.55f * mix_ramped * tone);
+            pOutput[i + 1] = tanh_approx(dry * pInput[i + 1] + 0.6f * mix_ramped * delayedSampleRight +
+                    0.55f * mix_ramped * tone);
+        } else {
+            pOutput[i] = (pInput[i] + mix_ramped * delayedSampleLeft) / gain;
+            pOutput[i + 1] = (pInput[i + 1] + mix_ramped * delayedSampleRight) / gain;
+        }
     }
 
     if (enableState == EffectEnableState::Disabling) {

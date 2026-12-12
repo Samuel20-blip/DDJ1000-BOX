@@ -29,7 +29,11 @@ struct FlangerGroupState : public EffectState {
               prev_mix(0),
               prev_width(0),
               prev_manual(static_cast<CSAMPLE_GAIN>(kCenterDelayMs)),
-              mobiusDown(false) {
+              mobiusDown(false),
+              mobiusEnv(0.0f) {
+        for (double& ph : tonePhase) {
+            ph = 0.0;
+        }
         SampleUtil::clear(delayLeft, kBufferLenth);
         SampleUtil::clear(delayRight, kBufferLenth);
     }
@@ -45,6 +49,9 @@ struct FlangerGroupState : public EffectState {
     CSAMPLE_GAIN prev_width;
     CSAMPLE_GAIN prev_manual;
     bool mobiusDown;
+    // Mobius : son de Shepard (6 voix a une octave d'ecart) qui suit le niveau de la musique
+    double tonePhase[6];
+    float mobiusEnv;
 };
 
 class FlangerEffect : public EffectProcessorImpl<FlangerGroupState> {
