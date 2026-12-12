@@ -132,6 +132,11 @@ WOverview::WOverview(
 
     m_pPassthroughLabel = make_parented<QLabel>(this);
 
+    // DDJ-1000BOX : redessiner des que les sections changent (flip, edition, analyse)
+    if (mondj::SectionControl* pSections = mondj::SectionControl::forGroup(m_group)) {
+        connect(pSections, &mondj::SectionControl::dataChanged, this, [this]() { update(); });
+    }
+
     setAcceptDrops(true);
 
     setMouseTracking(true);

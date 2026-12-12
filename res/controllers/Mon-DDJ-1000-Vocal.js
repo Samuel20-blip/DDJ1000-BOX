@@ -1082,6 +1082,41 @@
             skin("ddj_pads_" + deck, 8);          // page SECTIONS de la skin
         }
     };
+    // PAGE < / > (PARAMETER) sur la page SECTIONS : attente du saut avec QUANTIZE
+    // (1 -> 4 -> 16 -> 32 temps). Ailleurs : comportement normal.
+    // SHIFT + HOT CUE une 2e fois : bascule entre SECTIONS et le clavier.
+    function surSections(deck) {
+        var st = P.deck[deck];
+        return deck <= 2 && st && st.mode === P.mode.keyboard && pageClavier(deck) === 1;
+    }
+    ["pagePrev", "pageNext"].forEach(function(nom, i) {
+        var original = P[nom];
+        var sens = i === 0 ? -1 : 1;
+        P[nom] = function(channel, control, value, status, group) {
+            var deck = P.deckFromGroup(group);
+            var notes = sens < 0 ? P.pagePrevNotes : P.pageNextNotes;
+            if (value && notes.indexOf(control) === P.mode.keyboard && surSections(deck)) {
+                var g = groupe(deck);
+                var q = Math.max(0, Math.min(3, engine.getValue(g, "mondj_section_q") + sens));
+                engine.setValue(g, "mondj_section_q", q);
+                journal("sections : saut apres " + [1, 4, 16, 32][q] + " temps (deck " + deck + ")");
+                return;
+            }
+            return original(channel, control, value, status, group);
+        };
+    });
+    var padModeSections = P.padMode;
+    P.padMode = function(channel, control, value, status, group) {
+        var deck = P.deckFromGroup(group);
+        var st = P.deck[deck];
+        if (value && st && P.modeButtons.indexOf(control) === P.mode.keyboard && st.mode === P.mode.keyboard) {
+            st.page[P.mode.keyboard] = pageClavier(deck) === 1 ? 2 : 1;
+            P.updateModeLeds(deck);
+            return;
+        }
+        return padModeSections(channel, control, value, status, group);
+    };
+
     var initSections = P.init;
     P.init = function() {
         initSections.apply(P, arguments);

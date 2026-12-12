@@ -26,14 +26,14 @@ QMenu::item:selected { background-color: #2f6bff; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
 #Info1, #Info2 { padding: 6px 10px 4px 10px; }
-#Title { font-size: 16px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
-#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 10px; }
+#Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
+#Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }
 #BpmSmall { qproperty-alignment: 'AlignRight|AlignVCenter'; }
-#Remain { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignRight; }
+#Remain { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignRight; }
 #Duration { qproperty-alignment: AlignRight; }
 #KeyBox { border-left: 1px solid #2a2b30; padding-left: 8px; }
-#KeyBig { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#KeyBig { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
 #Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
@@ -50,13 +50,13 @@ QMenu::item:selected { background-color: #2f6bff; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #Deck1, #Deck2 { background-color: #141417; }
 #TempoBox { padding-top: 8px; }
-#Sync { font-size: 14px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
+#Sync { font-size: 13px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
 #Sync[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-#BpmBig { font-size: 19px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#BpmBig { font-size: 17px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #Rate { font-size: 11px; color: #a4a7b0; qproperty-alignment: AlignCenter; }
 #Small { font-size: 9px; border-radius: 4px; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
-#PadMode { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
+#PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: #26272c; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
@@ -77,12 +77,13 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Pfl { font-size: 10px; border-radius: 4px; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #TransportRow { padding: 0px 12px; }
-#Play { font-size: 15px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
+#Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#Cue { font-size: 13px; border: none; border-radius: 6px; }
-#Seg, #SegLoop { border-radius: 6px; border: none; font-size: 14px; }
+#Cue { font-size: 12px; border: none; border-radius: 6px; }
+#Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
+#QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#LoopSize { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
+#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
 WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }

@@ -49,6 +49,10 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
                 ConfigKey(group, QStringLiteral("mondj_section_pad_%1_type").arg(i + 1))));
     }
     m_pActivePad = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_section_pad_active")));
+    // garde d'une session a l'autre ; 4 temps par defaut
+    m_pSectionQuant = std::make_unique<ControlObject>(
+            ConfigKey(group, QStringLiteral("mondj_section_q")), true, false, true, 1.0);
+    m_pQuantize = std::make_unique<ControlProxy>(group, QStringLiteral("quantize"), this);
     connect(&PlayerInfo::instance(), &PlayerInfo::trackChanged, this, &SectionControl::slotTrackChanged);
     connect(SectionStore::instance(), &SectionStore::changed, this, &SectionControl::slotStoreChanged);
     connect(&m_timer, &QTimer::timeout, this, &SectionControl::slotTick);
@@ -145,13 +149,33 @@ void SectionControl::jumpToSection(int index) {
         }
         return;
     }
-    // en lecture : saut a la prochaine mesure, comme en quantize
-    const double now = positionSec() + 0.06;
-    const auto it = std::upper_bound(m_data.downbeats.begin(), m_data.downbeats.end(), now);
-    if (it == m_data.downbeats.end()) {
+    // QUANTIZE eteint : saut immediat
+    if (m_pQuantize->get() <= 0.0) {
+        m_pPlayPos->set(target / dur);
         return;
     }
-    armJump(*it, target);
+    // QUANTIZE allume : au prochain temps / mesure / 16 temps / 32 temps (reglage du deck)
+    const double now = positionSec() + 0.06;
+    const int q = std::clamp(static_cast<int>(m_pSectionQuant->get()), 0, 3);
+    double at = -1.0;
+    if (q == 0) {
+        const auto b = std::upper_bound(m_data.beats.begin(), m_data.beats.end(), now);
+        if (b != m_data.beats.end()) {
+            at = *b;
+        }
+    } else {
+        const int everyBars = q == 1 ? 1 : (q == 2 ? 4 : 8);
+        for (size_t i = 0; i < m_data.downbeats.size(); ++i) {
+            if (m_data.downbeats[i] > now && static_cast<int>(i) % everyBars == 0) {
+                at = m_data.downbeats[i];
+                break;
+            }
+        }
+    }
+    if (at < 0.0) {
+        return;
+    }
+    armJump(at, target);
     m_padJumpPending = true;
 }
 
@@ -298,7 +322,14 @@ int SectionControl::editTarget() const {
     if (m_selected >= 0 && m_selected < static_cast<int>(m_data.sections.size())) {
         return m_selected;
     }
-    return m_data.sectionAt(positionSec());
+    const int at = m_data.sectionAt(positionSec());
+    if (at >= 0 || m_data.sections.empty()) {
+        return at;
+    }
+    // avant la premiere section (debut de piste) : la premiere ; apres la derniere : la derniere
+    return positionSec() < m_data.sections.front().startSec
+            ? 0
+            : static_cast<int>(m_data.sections.size()) - 1;
 }
 
 void SectionControl::editSetType(int idx, const std::string& label) {

@@ -24,6 +24,10 @@ void WaveformRendererPreroll::setup(
 
 void WaveformRendererPreroll::draw(QPainter* painter, QPaintEvent* event) {
     Q_UNUSED(event);
+    // DDJ-1000BOX : pas de motif de triangles avant le debut / apres la fin de la piste
+    if (painter) {
+        return;
+    }
 
     const TrackPointer pTrack = m_pWaveformRenderer->getTrackInfo();
     if (!pTrack) {

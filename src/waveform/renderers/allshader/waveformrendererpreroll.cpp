@@ -104,6 +104,10 @@ void WaveformRendererPreroll::preprocess() {
 }
 
 bool WaveformRendererPreroll::preprocessInner() {
+    // DDJ-1000BOX : pas de motif de triangles avant le debut / apres la fin de la piste
+    if (true) {
+        return false;
+    }
     const TrackPointer trackInfo = m_pWaveformRenderer->getTrackInfo();
 
     if (!trackInfo || (m_isSlipRenderer && !m_pWaveformRenderer->isSlipActive())) {

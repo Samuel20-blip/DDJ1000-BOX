@@ -61,7 +61,7 @@ def knob(key, size="30f,30f", obj="Knob", unipolar="false", color="#e9eaee"):
 
 def knob_lbl(text, key, color="#e9eaee", unipolar="false", obj="KnobLbl"):
     return V(H(SP + knob(key, size="24f,24f", color=color, unipolar=unipolar) + SP, policy="me,min") + label(text, obj, "0me,10f"),
-             obj="KnobBox", size="52f,35f")
+             obj="KnobBox", size="52f,33f")
 
 
 def vu(key, size="6f,0me", obj="Vu"):
@@ -105,13 +105,13 @@ def topbar():
              obj="ZoomBox", size="220f,0me")
     return H(label("", "Gap", "14f,0me") + zoom + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
              + label("PRO", "AppPro", "64f,0me") + SP + H(SP + cpu, size="220f,0me") + label("", "Gap", "14f,0me"),
-             obj="TopBar", size="0me,38f")
+             obj="TopBar", size="0me,34f")
 
 
 # ------------------------------------------------------------------ grandes waveforms
 def waveform(d):
     a, b = VAGUE[d]
-    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,92me</Size><Channel>{d}</Channel>"
+    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,48me</Size><Channel>{d}</Channel>"
             "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor>"
             "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
             "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
@@ -126,13 +126,13 @@ def waveform(d):
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,210me")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,122me")
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
 def overview(d):
     a, b = VAGUE[d]
-    return (f"<Overview><ObjectName>Overview</ObjectName><Size>0me,28f</Size><Channel>{d}</Channel>"
+    return (f"<Overview><ObjectName>Overview</ObjectName><Size>0me,24f</Size><Channel>{d}</Channel>"
             "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor><PlayPosColor>#ffffff</PlayPosColor>"
             "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
             "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
@@ -154,22 +154,22 @@ def grille(d):
 
 def deck_info(d):
     ch = f"[Channel{d}]"
-    titre = V(f"<TrackProperty><ObjectName>Title</ObjectName><Size>0me,22f</Size><Property>title</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
+    titre = V(f"<TrackProperty><ObjectName>Title</ObjectName><Size>0me,20f</Size><Property>title</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
               + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0min,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
                   + f"<Number><ObjectName>BpmSmall</ObjectName><Size>56f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
                   + label("BPM", "Unit", "40f,18f") + SP, policy="me,min"),
               obj="TitleBox", policy="me,min")
-    temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>140f,22f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
-              + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>140f,18f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
+    temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>130f,20f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
+              + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>130f,16f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
               obj="TimeBox", policy="min,min")
-    cle = V(f"<Key><ObjectName>KeyBig</ObjectName><Size>64f,22f</Size><Connection><ConfigKey>{ch},key</ConfigKey></Connection></Key>"
+    cle = V(f"<Key><ObjectName>KeyBig</ObjectName><Size>64f,20f</Size><Connection><ConfigKey>{ch},key</ConfigKey></Connection></Key>"
             + H(button("‹", f"{ch},pitch_down", "KeyArrow", "16f,16f") + label("KEY", "KeyTag", "32f,16f")
                 + button("›", f"{ch},pitch_up", "KeyArrow", "16f,16f"), policy="min,min"),
             obj="KeyBox", policy="min,min")
     art = (f"<CoverArt><ObjectName>Art</ObjectName><Size>42f,42f</Size><Channel>{d}</Channel></CoverArt>")
     ligne = H(art + titre + temps + cle, obj="InfoLine", policy="me,min")
     # bande des sections (remplie par l'analyse des phrases)
-    sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,17f</Size><Channel>{d}</Channel></SectionStrip>"
+    sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,15f</Size><Channel>{d}</Channel></SectionStrip>"
     return V(ligne + overview(d) + sections + grille(d), obj=f"Info{d}", size="0me,0min")
 
 
@@ -264,24 +264,29 @@ def pads(d):
     modes = MODES + [("SECTIONS", "sections")]
     pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,e")
     nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
-    edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>84f,22f</Size><Channel>{d}</Channel></MondjEditMenu>"
-    titre = H(nom + edit + label("", "Gap", "8f,22f"), obj="PadHead", size="0me,30f")
-    return V(titre + pile, obj="PadBox", policy="me,e")
+    edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>78f,20f</Size><Channel>{d}</Channel></MondjEditMenu>"
+    # page SECTIONS : attente du saut avec QUANTIZE (1/4/16/32 temps) ; aussi PARAMETER < > du DDJ
+    qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>92f,20f</Size><NumberStates>4</NumberStates>"
+            + "".join(f"<State><Number>{i}</Number><Text>SAUT : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
+            + f"<Connection><ConfigKey>{ch},mondj_section_q</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+    quant = stack(f"[Skin],ddj_pads_{d}", [(None, label("", "Gap", "1f,20f")) for _ in MODES] + [(None, qbtn)], "QuantStack", "min,min")
+    titre = H(nom + quant + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
+    return V(titre + pile, obj="PadBox", size="300f,0me")
 
 
 def tempo(d):
     ch = f"[Channel{d}]"
-    return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "74f,30f")
-             + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,24f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
-             + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,28f</Size><Channel>{d}</Channel></TempoInfo>"
+    return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "70f,26f")
+             + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
+             + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,24f</Size><Channel>{d}</Channel></TempoInfo>"
              + H(SP + slider(f"{ch},rate", size="24f,0e") + SP, policy="me,e")
-             + toggle("KEY LOCK", f"{ch},keylock", "Small", "74f,20f"),
+             + toggle("KEY LOCK", f"{ch},keylock", "Small", "70f,17f"),
              obj="TempoBox", size="92f,0me")
 
 
 def platine(d):
-    jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>164f,164f</Size><Channel>{d}</Channel></MondjPlatter>"
-    return V(SPV + H(SP + jog + SP, policy="me,min") + SPV, obj="PlatterBox", size="200me,0me")
+    jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>154f,154f</Size><Channel>{d}</Channel></MondjPlatter>"
+    return V(SPV + H(SP + jog + SP, policy="me,min") + SPV, obj="PlatterBox", size="170me,0me")
 
 
 def deck(d):
@@ -315,15 +320,15 @@ def mixer():
 # ------------------------------------------------------------------ transport
 def transport(d):
     ch = f"[Channel{d}]"
-    play = toggle("▶", f"{ch},play", "Play", "70f,32f")
-    cue = button("CUE", f"{ch},cue_default", "Cue", "70f,32f")
-    boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "26f,28f")
-                 + f"<Number><ObjectName>LoopSize</ObjectName><Size>34f,28f</Size><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>"
-                 + button("›", f"{ch},loop_double", "Seg", "26f,28f")
-                 + toggle("⟳", f"{ch},beatloop_activate", "SegLoop", "30f,28f"), policy="min,min")
+    play = toggle("▶", f"{ch},play", "Play", "64f,28f")
+    cue = button("CUE", f"{ch},cue_default", "Cue", "64f,28f")
+    boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "24f,26f")
+                 + f"<Number><ObjectName>LoopSize</ObjectName><Size>32f,26f</Size><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>"
+                 + button("›", f"{ch},loop_double", "Seg", "24f,26f")
+                 + toggle("⟳", f"{ch},beatloop_activate", "SegLoop", "28f,26f"), policy="min,min")
                + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
-    phrase = V(H(button("◂◂", f"{ch},beatjump_32_backward", "Seg", "44f,28f")
-                 + button("▸▸", f"{ch},beatjump_32_forward", "Seg", "44f,28f"), policy="min,min")
+    phrase = V(H(button("◂◂", f"{ch},beatjump_32_backward", "Seg", "40f,26f")
+                 + button("▸▸", f"{ch},beatjump_32_forward", "Seg", "40f,26f"), policy="min,min")
                + label("‹ PHRASE ›", "Tiny", "0me,11f"), policy="min,min")
     if d == 1:
         return H(play + cue + boucle + SP + phrase, obj="Transport", policy="me,min")
@@ -356,9 +361,9 @@ def skin():
               '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
-    infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", policy="me,min")
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,222f")
-    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,54f")
+    infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", size="0me,96f")
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f")
+    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f")
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>
@@ -438,14 +443,14 @@ QMenu::item:selected { background-color: #2f6bff; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
 #Info1, #Info2 { padding: 6px 10px 4px 10px; }
-#Title { font-size: 16px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
-#Artist, #Duration, #Unit, #BpmSmall { font-size: 13px; color: #a4a7b0; padding-left: 10px; }
+#Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
+#Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }
 #BpmSmall { qproperty-alignment: 'AlignRight|AlignVCenter'; }
-#Remain { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignRight; }
+#Remain { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignRight; }
 #Duration { qproperty-alignment: AlignRight; }
 #KeyBox { border-left: 1px solid #2a2b30; padding-left: 8px; }
-#KeyBig { font-size: 16px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#KeyBig { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #KeyTag { font-size: 9px; color: #c9ccd3; border: 1px solid #3a3b42; qproperty-alignment: AlignCenter; }
 #KeyArrow { background: transparent; border: none; color: #c9ccd3; font-size: 13px; }
 #Centre { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
@@ -462,13 +467,13 @@ QMenu::item:selected { background-color: #2f6bff; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #Deck1, #Deck2 { background-color: #141417; }
 #TempoBox { padding-top: 8px; }
-#Sync { font-size: 14px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
+#Sync { font-size: 13px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
 #Sync[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-#BpmBig { font-size: 19px; color: #e9eaee; qproperty-alignment: AlignCenter; }
+#BpmBig { font-size: 17px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #Rate { font-size: 11px; color: #a4a7b0; qproperty-alignment: AlignCenter; }
 #Small { font-size: 9px; border-radius: 4px; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
-#PadMode { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
+#PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: #26272c; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
@@ -489,12 +494,13 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Pfl { font-size: 10px; border-radius: 4px; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #TransportRow { padding: 0px 12px; }
-#Play { font-size: 15px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
+#Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#Cue { font-size: 13px; border: none; border-radius: 6px; }
-#Seg, #SegLoop { border-radius: 6px; border: none; font-size: 14px; }
+#Cue { font-size: 12px; border: none; border-radius: 6px; }
+#Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
+#QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#LoopSize { font-size: 15px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
+#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
 WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }
