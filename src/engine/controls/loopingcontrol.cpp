@@ -1198,7 +1198,9 @@ void LoopingControl::notifySeek(mixxx::audio::FramePos newPosition) {
     // DDJ-1000BOX : un saut programme ne sert qu'une fois
     {
         const double jumpTo = m_pMondjJumpTo->get();
-        if (jumpTo >= 0.0 && newPosition.isValid() && std::abs(newPosition.value() - jumpTo) < 4.0) {
+        // le moteur garde la phase : la position d'arrivee depasse la cible de quelques
+        // centaines d'echantillons (au plus un tampon audio)
+        if (jumpTo >= 0.0 && newPosition.isValid() && std::abs(newPosition.value() - jumpTo) < 8192.0) {
             m_pMondjJumpFrom->set(-1.0);
             m_pMondjJumpTo->set(-1.0);
         }

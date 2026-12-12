@@ -2,7 +2,7 @@
 
 namespace {
 //  Used to avoid gain discontinuities when changing parameters too fast
-constexpr double kMaxGainIncrement = 0.001;
+constexpr double kMaxGainIncrement = 0.004; // DDJ-1000BOX : Trans plus franc (~5 ms), sans clic
 } // namespace
 
 // static

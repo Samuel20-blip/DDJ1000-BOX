@@ -7,6 +7,14 @@
 #GridLbl { font-size: 9px; font-weight: bold; color: #e8a317; }
 #PhraseNav { background: transparent; border: none; font-size: 11px; color: #c9ccd3; }
 #Logo { font-size: 13px; font-weight: bold; color: #8b8e97; padding-left: 12px; }
+WMainMenuBar, QMenuBar { background-color: #141417; color: #e9eaee; font-size: 13px; }
+WMainMenuBar::item, QMenuBar::item { background: transparent; color: #e9eaee; padding: 4px 10px; }
+WMainMenuBar::item:selected, QMenuBar::item:selected { background-color: #2f6bff; color: #ffffff; border-radius: 4px; }
+WMainMenuBar::item:disabled, QMenuBar::item:disabled { color: #8b8e97; }
+QMenu { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
+QMenu::item:selected { background-color: #2f6bff; }
+#ZoomLbl { font-size: 10px; font-weight: 600; color: #8b8e97; qproperty-alignment: AlignCenter; }
+#ZoomBtn { font-size: 14px; border-radius: 5px; margin: 0px 1px; }
 #AppTitle { font-size: 18px; font-weight: bold; color: #e9eaee; qproperty-alignment: 'AlignRight|AlignVCenter'; }
 #AppPro { font-size: 18px; color: #8b8e97; padding-left: 6px; qproperty-alignment: 'AlignLeft|AlignVCenter'; }
 #PadHead { background-color: #141417; }

@@ -99,8 +99,8 @@ void SectionControl::slotStoreChanged(const QString& location) {
 
 void SectionControl::reload() {
     m_selected = -1;
-    rebuildColors();
     m_data = m_location.isEmpty() ? SectionData() : SectionStore::instance()->load(m_location);
+    rebuildColors();
     m_pSectionCount->set(static_cast<double>(m_data.sections.size()));
     static const char* const kTypes[] = {"Intro", "Groove", "Buildup", "Drop", "Break", "Outro"};
     const std::vector<int> pads = m_data.valid ? m_data.smartPads() : std::vector<int>(8, -1);
@@ -179,8 +179,11 @@ void SectionControl::slotTick() {
     if (!m_data.valid || m_data.order.empty() || m_pPlay->get() <= 0.0) {
         return;
     }
-    // flip : a la fin de la section en cours, on enchaine sur la suivante de l'ordre choisi
-    const int cur = m_data.sectionAt(positionSec());
+    // flip : a la fin de la section en cours, on enchaine sur la suivante de l'ordre choisi.
+    // (+50 ms : juste apres un saut, la tete peut etre une fraction avant le debut de la
+    // section visee ; sans cette marge on la croyait encore dans la section d'avant et
+    // on resautait en boucle)
+    const int cur = m_data.sectionAt(positionSec() + 0.05);
     if (cur < 0) {
         return;
     }
@@ -199,7 +202,7 @@ void SectionControl::slotTick() {
     }
     if (m_flipArmedFrom != cur || m_pJumpFrom->get() < 0.0) {
         const auto& s = m_data.sections[static_cast<size_t>(cur)];
-        if (positionSec() < s.endSec - 0.03) {
+        if (positionSec() < s.endSec - 0.08) {
             armJump(s.endSec, m_data.sections[static_cast<size_t>(next)].startSec);
             m_flipArmedFrom = cur;
         }

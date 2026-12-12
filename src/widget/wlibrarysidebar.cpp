@@ -26,6 +26,10 @@ WLibrarySidebar::WLibrarySidebar(QWidget* parent)
     setAcceptDrops(true);
     setAutoScroll(true);
     setAttribute(Qt::WA_MacShowFocusRect, false);
+    // DDJ-1000BOX : l'arborescence reste collee a gauche (pas de defilement horizontal
+    // automatique quand on ouvre un dossier) ; les noms trop longs finissent par « ... »
+    setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setTextElideMode(Qt::ElideRight);
     header()->setStretchLastSection(false);
     header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     header()->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);

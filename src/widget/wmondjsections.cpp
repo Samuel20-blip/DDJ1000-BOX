@@ -11,6 +11,8 @@
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
+#include "mixer/playerinfo.h"
+#include "track/track.h"
 #include "mondj/sectioncontrol.h"
 #include "moc_wmondjsections.cpp"
 
@@ -478,4 +480,71 @@ void WSectionPad::mousePressEvent(QMouseEvent* e) {
     if (pads[static_cast<size_t>(m_index)] >= 0) {
         c->jumpToSection(pads[static_cast<size_t>(m_index)]);
     }
+}
+
+// ------------------------------------------------------------------ pads de hot cue
+WMondjCuePad::WMondjCuePad(QWidget* pParent, const QString& group, int number)
+        : WMondjBase(pParent, group, 120),
+          m_number(number),
+          m_pStatus(new ControlProxy(group, QStringLiteral("hotcue_%1_status").arg(number), this)),
+          m_pColor(new ControlProxy(group, QStringLiteral("hotcue_%1_color").arg(number), this)),
+          m_pActivate(new ControlProxy(group, QStringLiteral("hotcue_%1_activate").arg(number), this)),
+          m_pClear(new ControlProxy(group, QStringLiteral("hotcue_%1_clear").arg(number), this)) {
+    setToolTip(tr("Clic : poser / jouer la cue  |  Clic droit : effacer"));
+}
+
+void WMondjCuePad::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const int status = static_cast<int>(m_pStatus->get());
+    const bool set = status > 0;
+    const bool active = status == 2;
+    p.fillRect(rect(), active ? QColor("#26272c") : QColor("#1a1b1f"));
+    QColor col = set ? QColor::fromRgb(static_cast<QRgb>(m_pColor->get())) : QColor("#3a3b42");
+    col.setAlpha(255);
+    QString name = QString::number(m_number);
+    if (set) {
+        TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(m_group);
+        if (pTrack) {
+            const auto cues = pTrack->getCuePoints();
+            for (const auto& pCue : cues) {
+                if (pCue && pCue->getHotCue() == m_number - 1 && !pCue->getLabel().isEmpty()) {
+                    name = pCue->getLabel();
+                    break;
+                }
+            }
+        }
+    }
+    QFont f = font();
+    f.setPixelSize(14);
+    p.setFont(f);
+    p.setPen(set ? QColor("#e9eaee") : QColor("#6b6e77"));
+    const QRect tr = rect().adjusted(10, 7, -6, -6);
+    p.drawText(tr, Qt::AlignLeft | Qt::AlignTop, p.fontMetrics().elidedText(name, Qt::ElideRight, tr.width()));
+    QPainterPath tri;
+    const QPointF o(10, height() - 21);
+    tri.moveTo(o);
+    tri.lineTo(o + QPointF(12, 6.5));
+    tri.lineTo(o + QPointF(0, 13));
+    tri.closeSubpath();
+    p.setPen(QPen(col, 1.6));
+    p.setBrush(active ? QBrush(col) : QBrush(Qt::NoBrush));
+    p.drawPath(tri);
+}
+
+void WMondjCuePad::mousePressEvent(QMouseEvent* e) {
+    if (e->button() == Qt::RightButton) {
+        m_pClear->set(1.0);
+        m_pClear->set(0.0);
+    } else if (e->button() == Qt::LeftButton) {
+        m_pActivate->set(1.0);
+    }
+    update();
+}
+
+void WMondjCuePad::mouseReleaseEvent(QMouseEvent* e) {
+    if (e->button() == Qt::LeftButton) {
+        m_pActivate->set(0.0);
+    }
+    update();
 }

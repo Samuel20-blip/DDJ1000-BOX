@@ -94,6 +94,25 @@ class WMondjPlatter : public WMondjBase {
 };
 
 // Pad de section (page SECTIONS) : nom de la section et triangle de couleur
+// Pad de hot cue facon maquette : fond sombre, nom de la cue, petit triangle de couleur
+class WMondjCuePad : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjCuePad(QWidget* pParent, const QString& group, int number);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override;
+    void mouseReleaseEvent(QMouseEvent* e) override;
+
+  private:
+    int m_number; // 1..8
+    ControlProxy* m_pStatus;
+    ControlProxy* m_pColor;
+    ControlProxy* m_pActivate;
+    ControlProxy* m_pClear;
+};
+
 class WSectionPad : public WMondjBase {
     Q_OBJECT
   public:

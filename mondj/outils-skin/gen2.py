@@ -94,15 +94,23 @@ def topbar():
                "<Connection><ConfigKey>[App],audio_latency_usage</ConfigKey></Connection></VuMeter>",
                policy="min,min"), obj="CpuBox", policy="min,min",
              extra="<Connection><ConfigKey>[App],audio_latency_overload</ConfigKey><BindProperty>highlight</BindProperty></Connection>"))
-    return H(label("", "Logo", "180f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "150f,0me")
-             + label("PRO", "AppPro", "60f,0me") + SP + H(SP + cpu, size="160f,0me") + label("", "Gap", "20f,0me"),
+    def zb(t, k, tip):
+        return (f"<PushButton><ObjectName>ZoomBtn</ObjectName><Size>30f,24f</Size><TooltipId>{tip}</TooltipId><NumberStates>1</NumberStates>"
+                f"<State><Number>0</Number><Text>{t}</Text></State>"
+                f"<Connection><ConfigKey>[Channel1],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
+                f"<Connection><ConfigKey>[Channel2],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+    zoom = H(label("ZOOM", "ZoomLbl", "44f,24f") + zb("\u2212", "waveform_zoom_up", "waveform_zoom_up")
+             + zb("+", "waveform_zoom_down", "waveform_zoom_down") + zb("\u21ba", "waveform_zoom_set_default", "waveform_zoom_set_default"),
+             obj="ZoomBox", size="220f,0me")
+    return H(label("", "Gap", "14f,0me") + zoom + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
+             + label("PRO", "AppPro", "64f,0me") + SP + H(SP + cpu, size="220f,0me") + label("", "Gap", "14f,0me"),
              obj="TopBar", size="0me,38f")
 
 
 # ------------------------------------------------------------------ grandes waveforms
 def waveform(d):
     a, b = VAGUE[d]
-    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,60me</Size><Channel>{d}</Channel>"
+    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,92me</Size><Channel>{d}</Channel>"
             "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor>"
             "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
             "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
@@ -116,7 +124,7 @@ def waveform(d):
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,124me")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,184me")
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -211,9 +219,7 @@ def pads(d):
     def grid(cells):
         return V(H("".join(cells[:4]), obj="PadRow") + H("".join(cells[4:]), obj="PadRow"), obj="PadGrid", policy="me,me")
     pages = []
-    hc = [f"<HotcueButton><ObjectName>Pad{i}</ObjectName><Size>0me,0me</Size><Group>{ch}</Group><Hotcue>{i}</Hotcue>"
-          f"<NumberStates>3</NumberStates><State><Number>0</Number><Text>{i}</Text></State>"
-          f"<State><Number>1</Number><Text>{i}</Text></State><State><Number>2</Number><Text>{i}</Text></State></HotcueButton>"
+    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0me,0me</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
           for i in range(1, 9)]
     pages.append(grid(hc))
 
@@ -271,8 +277,8 @@ def tempo(d):
 
 
 def platine(d):
-    return V(f"<MondjPlatter><ObjectName>Platter</ObjectName><SizePolicy>me,me</SizePolicy><Channel>{d}</Channel></MondjPlatter>",
-             obj="PlatterBox", size="190f,0me")
+    jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>164f,164f</Size><Channel>{d}</Channel></MondjPlatter>"
+    return V(SPV + H(SP + jog + SP, policy="me,min") + SPV, obj="PlatterBox", size="200me,0me")
 
 
 def deck(d):
@@ -410,6 +416,14 @@ QSS = """/* DDJ-1000BOX - theme facon djay Pro */
 #GridLbl { font-size: 9px; font-weight: bold; color: #e8a317; }
 #PhraseNav { background: transparent; border: none; font-size: 11px; color: #c9ccd3; }
 #Logo { font-size: 13px; font-weight: bold; color: #8b8e97; padding-left: 12px; }
+WMainMenuBar, QMenuBar { background-color: #141417; color: #e9eaee; font-size: 13px; }
+WMainMenuBar::item, QMenuBar::item { background: transparent; color: #e9eaee; padding: 4px 10px; }
+WMainMenuBar::item:selected, QMenuBar::item:selected { background-color: #2f6bff; color: #ffffff; border-radius: 4px; }
+WMainMenuBar::item:disabled, QMenuBar::item:disabled { color: #8b8e97; }
+QMenu { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
+QMenu::item:selected { background-color: #2f6bff; }
+#ZoomLbl { font-size: 10px; font-weight: 600; color: #8b8e97; qproperty-alignment: AlignCenter; }
+#ZoomBtn { font-size: 14px; border-radius: 5px; margin: 0px 1px; }
 #AppTitle { font-size: 18px; font-weight: bold; color: #e9eaee; qproperty-alignment: 'AlignRight|AlignVCenter'; }
 #AppPro { font-size: 18px; color: #8b8e97; padding-left: 6px; qproperty-alignment: 'AlignLeft|AlignVCenter'; }
 #PadHead { background-color: #141417; }
