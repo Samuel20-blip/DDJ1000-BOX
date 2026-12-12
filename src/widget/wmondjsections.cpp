@@ -351,11 +351,14 @@ void WPhraseCounter::paintEvent(QPaintEvent*) {
     }
     const auto& s = d.sections[static_cast<size_t>(si)];
     const int bar = d.barAt(pos) - d.barAt(s.startSec + 0.01) + 1;
+    // petit et discret, centre verticalement (maquette : 17 px et 16 px)
     QFont f = font();
-    f.setPixelSize(std::max(12, height() / 2 - 4));
+    f.setPixelSize(14);
     p.setFont(f);
-    const QRect top(0, 0, width(), height() / 2);
-    const QRect bottom(0, height() / 2, width(), height() / 2);
+    const int h2 = 18;
+    const int y0 = std::max(0, (height() - 2 * h2) / 2);
+    const QRect top(0, y0, width(), h2);
+    const QRect bottom(0, y0 + h2, width(), h2);
     p.setPen(QColor("#e9eaee"));
     p.drawText(top, Qt::AlignCenter, QStringLiteral("%1/%2").arg(std::max(1, bar)).arg(s.bars));
     p.setPen(colorFor(s.label));
@@ -530,14 +533,16 @@ void WMondjCuePad::paintEvent(QPaintEvent*) {
     p.fillRect(rect(), active ? QColor("#26272c") : QColor("#1a1b1f"));
     QColor col = set ? QColor::fromRgb(static_cast<QRgb>(m_pColor->get())) : QColor("#3a3b42");
     col.setAlpha(255);
-    QString name = QString::number(m_number);
+    // lettre A..H comme sur les jogs du DDJ-1000, puis le nom de la cue s'il y en a un
+    const QString lettre = QString(QChar(static_cast<char16_t>(u'A' + (m_number - 1))));
+    QString name = lettre;
     if (set) {
         TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(m_group);
         if (pTrack) {
             const auto cues = pTrack->getCuePoints();
             for (const auto& pCue : cues) {
                 if (pCue && pCue->getHotCue() == m_number - 1 && !pCue->getLabel().isEmpty()) {
-                    name = pCue->getLabel();
+                    name = lettre + QStringLiteral("  ") + pCue->getLabel();
                     break;
                 }
             }

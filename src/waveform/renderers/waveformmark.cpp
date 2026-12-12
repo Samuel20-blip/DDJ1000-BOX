@@ -456,7 +456,9 @@ QImage WaveformMark::generateImage(qreal devicePixelRatio) {
         if (!label.isEmpty()) {
             label.prepend(": ");
         }
-        label.prepend(QString::number(getHotCue() + 1));
+        // DDJ-1000BOX : lettres A..H comme sur les ecrans des jogs du DDJ-1000
+        label.prepend(getHotCue() < 26 ? QString(QChar(static_cast<char16_t>(u'A' + getHotCue())))
+                                       : QString::number(getHotCue() + 1));
     }
 
     const bool useIcon = m_iconPath != "";

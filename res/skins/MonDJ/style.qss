@@ -80,6 +80,8 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
+#SyncText { font-size: 12px; font-weight: bold; background: transparent; border: none; color: #6b6e77; }
+#SyncText[displayValue="1"] { color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }

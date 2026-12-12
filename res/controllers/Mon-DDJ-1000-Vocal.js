@@ -1061,7 +1061,7 @@
         return st && st.page && st.page[P.mode.keyboard] === 2 ? 2 : 1;
     };
     P.padColors[P.mode.keyboard] = function(deck, page, pad) {
-        if (page === 2 || deck > 2) { return clavierCouleur(deck, 1, pad); }
+        if (deck > 2) { return clavierCouleur(deck, page, pad); }
         var type = engine.getValue(groupe(deck), "mondj_section_pad_" + (pad + 1) + "_type");
         if (!type) { return c.off; }
         var couleur = SECTION_COULEUR[type] || c.white;
@@ -1071,23 +1071,22 @@
         return couleur;
     };
     P.padActions[P.mode.keyboard] = function(deck, page, pad, value, shifted) {
-        if (page === 2 || deck > 2) { return clavierAction(deck, 1, pad, value, shifted); }
+        if (deck > 2) { return clavierAction(deck, page, pad, value, shifted); }
         if (value) { engine.setValue(groupe(deck), "mondj_section_pad_" + (pad + 1), 1); }
     };
     var modeLedsSections = P.updateModeLeds;
     P.updateModeLeds = function(deck) {
         modeLedsSections.apply(P, arguments);
         var st = P.deck[deck];
-        if (st && st.mode === P.mode.keyboard && pageClavier(deck) === 1) {
-            skin("ddj_pads_" + deck, 8);          // page SECTIONS de la skin
+        if (deck <= 2 && st && st.mode === P.mode.keyboard) {
+            skin("ddj_pads_" + deck, 8);          // page SECTIONS de la skin (les 2 pages du DDJ)
         }
     };
     // PAGE < / > (PARAMETER) sur la page SECTIONS : attente du saut avec QUANTIZE
     // (1 -> 4 -> 16 -> 32 temps). Ailleurs : comportement normal.
-    // SHIFT + HOT CUE une 2e fois : bascule entre SECTIONS et le clavier.
     function surSections(deck) {
         var st = P.deck[deck];
-        return deck <= 2 && st && st.mode === P.mode.keyboard && pageClavier(deck) === 1;
+        return deck <= 2 && st && st.mode === P.mode.keyboard;
     }
     ["pagePrev", "pageNext"].forEach(function(nom, i) {
         var original = P[nom];
@@ -1105,16 +1104,13 @@
             return original(channel, control, value, status, group);
         };
     });
-    var padModeSections = P.padMode;
-    P.padMode = function(channel, control, value, status, group) {
-        var deck = P.deckFromGroup(group);
-        var st = P.deck[deck];
-        if (value && st && P.modeButtons.indexOf(control) === P.mode.keyboard && st.mode === P.mode.keyboard) {
-            st.page[P.mode.keyboard] = pageClavier(deck) === 1 ? 2 : 1;
-            P.updateModeLeds(deck);
-            return;
+    // 4 BEAT LOOP du DDJ : la taille de boucle affichee dans le logiciel devient 4
+    var boucle4 = P.beatLoop4;
+    P.beatLoop4 = function(channel, control, value, status, group) {
+        if (value && !engine.getValue(group, "loop_enabled")) {
+            engine.setValue(group, "beatloop_size", 4);
         }
-        return padModeSections(channel, control, value, status, group);
+        return boucle4(channel, control, value, status, group);
     };
 
     var initSections = P.init;

@@ -155,9 +155,9 @@ def grille(d):
 def deck_info(d):
     ch = f"[Channel{d}]"
     titre = V(f"<TrackProperty><ObjectName>Title</ObjectName><Size>0me,20f</Size><Property>title</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
-              + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0min,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
+              + H(f"<TrackProperty><ObjectName>Artist</ObjectName><Size>0me,18f</Size><Property>artist</Property><Elide>right</Elide><Channel>{d}</Channel></TrackProperty>"
                   + f"<Number><ObjectName>BpmSmall</ObjectName><Size>56f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
-                  + label("BPM", "Unit", "40f,18f") + SP, policy="me,min"),
+                  + label("BPM", "Unit", "40f,18f"), policy="me,min"),
               obj="TitleBox", policy="me,min")
     temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>130f,20f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
               + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>130f,16f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
@@ -185,10 +185,8 @@ COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 def centre():
     onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "66f,17f") +
                 button("EFFETS", "[Skin],mondj_centre_1", "TabR", "66f,17f") + SP, policy="me,min")
-    phrases = H(button("\u2039 PHRASE", "[Channel1],beatjump_32_backward", "PhraseNav", "70f,0me")
-                + f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>"
-                + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>"
-                + button("PHRASE \u203a", "[Channel2],beatjump_32_forward", "PhraseNav", "70f,0me"),
+    phrases = H(f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>"
+                + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>",
                 obj="Phrases", policy="me,me")
     nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,18f")) for n in FX_NAMES], "FxStack", "me,min")
     beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "40f,18f")) for n in BEATS], "FxStack", "min,min")
@@ -197,7 +195,7 @@ def centre():
     beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
                obj="FxCard", policy="me,me")
     cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,18f")) for n in COLORFX], "FxStack", "me,min")
-    colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("A  ●   ●  B", "FxSmall", "0me,12f"),
+    colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("", "Gap", "0me,12f"),
                 obj="FxCard", policy="me,me")
     effets = H(beatfx + colorfx, obj="Effets", policy="me,me")
     pages = stack("[Skin],mondj_centre", [("[Skin],mondj_centre_0", phrases), ("[Skin],mondj_centre_1", effets)], "CentreStack", "me,me")
@@ -276,7 +274,7 @@ def pads(d):
 
 def tempo(d):
     ch = f"[Channel{d}]"
-    return V(toggle("SYNC", f"{ch},sync_enabled", "Sync", "70f,26f")
+    return V(label("", "Gap", "0me,6f")
              + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
              + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,24f</Size><Channel>{d}</Channel></TempoInfo>"
              + H(SP + slider(f"{ch},rate", size="24f,0e") + SP, policy="me,e")
@@ -325,14 +323,18 @@ def transport(d):
     boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "24f,26f")
                  + f"<Number><ObjectName>LoopSize</ObjectName><Size>32f,26f</Size><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>"
                  + button("›", f"{ch},loop_double", "Seg", "24f,26f")
-                 + toggle("⟳", f"{ch},beatloop_activate", "SegLoop", "28f,26f"), policy="min,min")
+                 + (f"<PushButton><ObjectName>SegLoop</ObjectName><Size>28f,26f</Size><NumberStates>2</NumberStates>"
+                    "<State><Number>0</Number><Text>⟳</Text></State><State><Number>1</Number><Text>⟳</Text></State>"
+                    f"<Connection><ConfigKey>{ch},beatloop_activate</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
+                    f"<Connection><ConfigKey>{ch},loop_enabled</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>"), policy="min,min")
                + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
-    phrase = V(H(button("◂◂", f"{ch},beatjump_32_backward", "Seg", "40f,26f")
-                 + button("▸▸", f"{ch},beatjump_32_forward", "Seg", "40f,26f"), policy="min,min")
-               + label("‹ PHRASE ›", "Tiny", "0me,11f"), policy="min,min")
+    # SYNC discret sous la jog, du cote du mixeur (gris ; blanc quand il est actif)
+    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "56f,22f")
+    ecart = label("", "Gap", "14f,10f")
+    marge = label("", "Gap", "62f,10f")
     if d == 1:
-        return H(play + cue + boucle + SP + phrase, obj="Transport", policy="me,min")
-    return H(phrase + SP + boucle + cue + play, obj="Transport", policy="me,min")
+        return H(play + ecart + cue + label("", "Gap", "24f,10f") + boucle + SP + sync + marge, obj="Transport", policy="me,min")
+    return H(marge + sync + SP + boucle + label("", "Gap", "24f,10f") + cue + ecart + play, obj="Transport", policy="me,min")
 
 
 def xfader():
@@ -497,6 +499,8 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
+#SyncText { font-size: 12px; font-weight: bold; background: transparent; border: none; color: #6b6e77; }
+#SyncText[displayValue="1"] { color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }

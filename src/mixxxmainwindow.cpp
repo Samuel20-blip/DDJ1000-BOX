@@ -3,6 +3,7 @@
 #include "mondj/sectioncontrol.h"
 
 #include <QThread>
+#include <QTimer>
 
 #include <QCheckBox>
 #include <QCloseEvent>
@@ -1423,6 +1424,19 @@ void MixxxMainWindow::tryParseAndSetDefaultStyleSheet() {
 
 /// Catch ToolTip and WindowStateChange events
 bool MixxxMainWindow::eventFilter(QObject* obj, QEvent* event) {
+    // DDJ-1000BOX : en revenant sur la fenetre (Alt+Tab, clic dans la barre des taches),
+    // tout redessiner ; sinon une partie pouvait rester noire.
+    if (obj == this &&
+            (event->type() == QEvent::WindowActivate || event->type() == QEvent::Show)) {
+        QTimer::singleShot(60, this, [this]() {
+            const auto widgets = findChildren<QWidget*>();
+            for (QWidget* pWidget : widgets) {
+                if (pWidget->isVisible()) {
+                    pWidget->update();
+                }
+            }
+        });
+    }
     // Always show tooltips if Ctrl is held down
     if (event->type() == QEvent::ToolTip &&
             !QApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) {

@@ -512,11 +512,14 @@ void WOverview::updateCues(const QList<CuePointer> &loadedCues) {
                         currentCue->getType() == mixxx::CueType::Loop) &&
                     hotcueNumber != Cue::kNoHotCue) {
                 // Prepend the hotcue number to hotcues' labels
+                // DDJ-1000BOX : lettres A..H comme sur les ecrans des jogs du DDJ-1000
+                const QString lettre = hotcueNumber < 26 ? QString(QChar(static_cast<char16_t>(u'A' + hotcueNumber)))
+                                                         : QString::number(hotcueNumber + 1);
                 QString newLabel = currentCue->getLabel();
                 if (newLabel.isEmpty()) {
-                    newLabel = QString::number(hotcueNumber + 1);
+                    newLabel = lettre;
                 } else {
-                    newLabel = QString("%1: %2").arg(hotcueNumber + 1).arg(newLabel);
+                    newLabel = QStringLiteral("%1: %2").arg(lettre, newLabel);
                 }
 
                 if (pMark->m_text != newLabel) {
