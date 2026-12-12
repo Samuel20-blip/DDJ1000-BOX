@@ -137,7 +137,6 @@ def overview(d):
             "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
             "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
             "<EndOfTrackColor>#ff3b3b</EndOfTrackColor><PlayedOverlayColor>#00000000</PlayedOverlayColor>"
-            "<DefaultMark><Align>top|left</Align><Color>#e8a317</Color><TextColor>#0b0b0e</TextColor><Text>%1</Text></DefaultMark>"
             "<Mark><Control>cue_point</Control><Text>C</Text><Align>top|left</Align><Color>#ffffff</Color><TextColor>#0b0b0e</TextColor></Mark>"
             f"<Connection><ConfigKey>[Channel{d}],playposition</ConfigKey></Connection></Overview>")
 
@@ -183,10 +182,14 @@ COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 
 
 def centre():
-    onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "66f,17f") +
+    onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "66f,17f") + label("", "Gap", "12f,10f") +
                 button("EFFETS", "[Skin],mondj_centre_1", "TabR", "66f,17f") + SP, policy="me,min")
-    phrases = H(f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>"
-                + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>",
+    phrases = H(V(label("DECK A", "FxTitle", "0me,13f")
+                  + f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>",
+                  obj="FxCard", policy="me,me")
+                + V(label("DECK B", "FxTitle", "0me,13f")
+                    + f"<PhraseCounter><ObjectName>PhraseB</ObjectName><SizePolicy>me,me</SizePolicy><Channel>2</Channel></PhraseCounter>",
+                    obj="FxCard", policy="me,me"),
                 obj="Phrases", policy="me,me")
     nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,18f")) for n in FX_NAMES], "FxStack", "me,min")
     beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "40f,18f")) for n in BEATS], "FxStack", "min,min")
@@ -217,7 +220,10 @@ def pads(d):
     ch = f"[Channel{d}]"
 
     def grid(cells):
-        return V(H("".join(cells[:4]), obj="PadRow", policy="me,e") + H("".join(cells[4:]), obj="PadRow", policy="me,e"),
+        # pads compacts (52 px de haut) avec de l'espace autour et entre eux
+        return V(SPV + H("".join(cells[:4]), obj="PadRow", size="0me,52f")
+                 + label("", "Gap", "0me,6f")
+                 + H("".join(cells[4:]), obj="PadRow", size="0me,52f") + SPV,
                  obj="PadGrid", policy="me,e")
     pages = []
     hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
@@ -283,8 +289,13 @@ def tempo(d):
 
 
 def platine(d):
+    ch = f"[Channel{d}]"
     jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>154f,154f</Size><Channel>{d}</Channel></MondjPlatter>"
-    return V(SPV + H(SP + jog + SP, policy="me,min") + SPV, obj="PlatterBox", size="170me,0me")
+    # SYNC discret tout pres de la jog : vers 5 h a gauche, vers 7 h a droite (gris ; blanc quand il est actif)
+    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "46f,16f")
+    bas = H(SP + sync + label("", "Gap", "4f,10f"), policy="me,min") if d == 1 else \
+        H(label("", "Gap", "4f,10f") + sync + SP, policy="me,min")
+    return V(label("", "Gap", "0me,6f") + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
 
 
 def deck(d):
@@ -320,21 +331,25 @@ def transport(d):
     ch = f"[Channel{d}]"
     play = toggle("▶", f"{ch},play", "Play", "64f,28f")
     cue = button("CUE", f"{ch},cue_default", "Cue", "64f,28f")
-    boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "24f,26f")
-                 + f"<Number><ObjectName>LoopSize</ObjectName><Size>32f,26f</Size><NumberOfDigits>0</NumberOfDigits><Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>"
-                 + button("›", f"{ch},loop_double", "Seg", "24f,26f")
+    pas = label("", "Gap", "5f,10f")
+    taille = (f"<Number><ObjectName>LoopSize</ObjectName><Size>34f,26f</Size><NumberOfDigits>0</NumberOfDigits>"
+              f"<Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>")
+    # le chiffre de la boucle passe au vert quand une boucle joue
+    taille = (f"<WidgetGroup><ObjectName>LoopSizeBox</ObjectName><Layout>horizontal</Layout><Size>34f,26f</Size>"
+              f"<Children>{taille}</Children><Connection><ConfigKey>{ch},loop_enabled</ConfigKey>"
+              f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
+    boucle = V(H(button("‹", f"{ch},loop_halve", "Seg", "24f,26f") + pas + taille + pas
+                 + button("›", f"{ch},loop_double", "Seg", "24f,26f") + pas
                  + (f"<PushButton><ObjectName>SegLoop</ObjectName><Size>28f,26f</Size><NumberStates>2</NumberStates>"
                     "<State><Number>0</Number><Text>⟳</Text></State><State><Number>1</Number><Text>⟳</Text></State>"
                     f"<Connection><ConfigKey>{ch},beatloop_activate</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                     f"<Connection><ConfigKey>{ch},loop_enabled</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>"), policy="min,min")
                + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
-    # SYNC discret sous la jog, du cote du mixeur (gris ; blanc quand il est actif)
-    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "56f,22f")
     ecart = label("", "Gap", "14f,10f")
-    marge = label("", "Gap", "62f,10f")
+    loin = label("", "Gap", "40f,10f")
     if d == 1:
-        return H(play + ecart + cue + label("", "Gap", "24f,10f") + boucle + SP + sync + marge, obj="Transport", policy="me,min")
-    return H(marge + sync + SP + boucle + label("", "Gap", "24f,10f") + cue + ecart + play, obj="Transport", policy="me,min")
+        return H(play + ecart + cue + loin + boucle + SP, obj="Transport", policy="me,min")
+    return H(SP + boucle + loin + cue + ecart + play, obj="Transport", policy="me,min")
 
 
 def xfader():
@@ -476,18 +491,19 @@ QMenu::item:selected { background-color: #2f6bff; }
 #Small { font-size: 9px; border-radius: 4px; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
-#PadGrid { background-color: #26272c; }
+#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(8 0 8 0); }
+#PadRow { qproperty-layoutSpacing: 6; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-WHotcueButton { font-size: 15px; font-weight: 500; border-radius: 0px; margin: 0px; background-color: #1a1b1f; color: #c9ccd3; text-align: left; padding: 6px; }
-#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 0px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
-WLabel#Pad1 { color: #ff5c5c; background-color: #1a1b1f; } WLabel#Pad2 { color: #ffb03d; background-color: #1a1b1f; }
-WLabel#Pad3 { color: #ffe14d; background-color: #1a1b1f; } WLabel#Pad4 { color: #5ee07a; background-color: #1a1b1f; }
-WLabel#Pad5 { color: #3ddcff; background-color: #1a1b1f; } WLabel#Pad6 { color: #5c8aff; background-color: #1a1b1f; }
-WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: #ff6fcf; background-color: #1a1b1f; }
-#PadKey { background-color: #1a1b1f; color: #b07aff; }
-#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 0px; margin: 0px; background-color: #1a1b1f; }
+WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
+WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
+WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
+WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
+WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+#PadKey { background-color: #1d1e23; color: #b07aff; }
+#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; background-color: #1d1e23; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }
@@ -499,12 +515,13 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
-#SyncText { font-size: 12px; font-weight: bold; background: transparent; border: none; color: #6b6e77; }
-#SyncText[displayValue="1"] { color: #ffffff; }
+#SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
+#SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
+#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }
+#LoopSizeBox[highlight="1"] #LoopSize { color: #33d14a; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
 WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }

@@ -11,6 +11,7 @@
 #include "control/controlpushbutton.h"
 #include "mixer/playerinfo.h"
 #include "moc_sectioncontrol.cpp"
+#include "track/beats.h"
 #include "track/track.h"
 
 namespace mondj {
@@ -154,20 +155,44 @@ void SectionControl::jumpToSection(int index) {
         m_pPlayPos->set(target / dur);
         return;
     }
-    // QUANTIZE allume : au prochain temps / mesure / 16 temps / 32 temps (reglage du deck)
-    const double now = positionSec() + 0.06;
+    // QUANTIZE allume : au prochain temps / mesure / 16 temps / 32 temps (reglage du deck).
+    // Les instants sont pris sur la grille de Mixxx (celle qu'on entend et que voit le moteur),
+    // pas sur les temps de l'analyse des sections, qui peuvent etre decales d'une fraction de temps.
+    TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(m_group);
+    const mixxx::BeatsPointer pBeats = pTrack ? pTrack->getBeats() : mixxx::BeatsPointer();
+    const double sr = m_pSampleRate->get() > 0.0 ? m_pSampleRate->get() : 44100.0;
+    auto surGrille = [&](double sec) {
+        if (!pBeats) {
+            return sec;
+        }
+        const auto b = pBeats->findClosestBeat(mixxx::audio::FramePos(sec * sr));
+        return b.isValid() ? b.value() / sr : sec;
+    };
+    // tout petit delai pour que le moteur recoive le saut avant le temps vise
+    const double now = positionSec() + 0.012;
     const int q = std::clamp(static_cast<int>(m_pSectionQuant->get()), 0, 3);
     double at = -1.0;
     if (q == 0) {
-        const auto b = std::upper_bound(m_data.beats.begin(), m_data.beats.end(), now);
-        if (b != m_data.beats.end()) {
-            at = *b;
+        if (pBeats) {
+            const auto b = pBeats->findNextBeat(mixxx::audio::FramePos(now * sr));
+            if (b.isValid()) {
+                at = b.value() / sr;
+            }
+        } else {
+            const auto b = std::upper_bound(m_data.beats.begin(), m_data.beats.end(), now);
+            if (b != m_data.beats.end()) {
+                at = *b;
+            }
         }
     } else {
         const int everyBars = q == 1 ? 1 : (q == 2 ? 4 : 8);
         for (size_t i = 0; i < m_data.downbeats.size(); ++i) {
-            if (m_data.downbeats[i] > now && static_cast<int>(i) % everyBars == 0) {
-                at = m_data.downbeats[i];
+            if (static_cast<int>(i) % everyBars != 0) {
+                continue;
+            }
+            const double t = surGrille(m_data.downbeats[i]);
+            if (t > now) {
+                at = t;
                 break;
             }
         }
@@ -175,8 +200,10 @@ void SectionControl::jumpToSection(int index) {
     if (at < 0.0) {
         return;
     }
-    armJump(at, target);
+    armJump(at, surGrille(target));
     m_padJumpPending = true;
+    m_pendingIndex = index;
+    m_pendingFromSec = at;
 }
 
 void SectionControl::slotTick() {
@@ -197,6 +224,10 @@ void SectionControl::slotTick() {
     if (m_padJumpPending) {
         if (m_pJumpFrom->get() < 0.0) {
             m_padJumpPending = false; // le saut a eu lieu
+        } else if (m_pPlay->get() > 0.0 && positionSec() > m_pendingFromSec + 0.03) {
+            // le moteur a manque l'instant (appui a la toute fin du temps) : on vise le suivant
+            m_padJumpPending = false;
+            jumpToSection(m_pendingIndex);
         }
         return;
     }

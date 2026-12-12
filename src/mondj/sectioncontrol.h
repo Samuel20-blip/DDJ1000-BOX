@@ -121,6 +121,8 @@ class SectionControl : public QObject {
     int m_selected = -1;
     int m_flipArmedFrom = -1; // section dont la fin est armee pour le flip
     bool m_padJumpPending = false;
+    int m_pendingIndex = -1;
+    double m_pendingFromSec = -1.0;
 };
 
 } // namespace mondj

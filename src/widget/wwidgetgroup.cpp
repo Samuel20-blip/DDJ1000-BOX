@@ -237,6 +237,13 @@ void WWidgetGroup::setHighlight(int highlight) {
     }
     m_highlight = highlight;
     style()->polish(this);
+    // DDJ-1000BOX : les regles « #Groupe[highlight="1"] #Enfant » doivent aussi s'appliquer aux enfants
+    const auto enfants = findChildren<QWidget*>();
+    for (QWidget* w : enfants) {
+        w->style()->unpolish(w);
+        w->style()->polish(w);
+        w->update();
+    }
     update();
     emit highlightChanged(m_highlight);
 }

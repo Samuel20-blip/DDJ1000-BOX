@@ -465,10 +465,36 @@ WSectionPad::WSectionPad(QWidget* pParent, const QString& group, int index)
           m_index(index) {
 }
 
+// pad compact : fond arrondi, nom puis petit triangle juste dessous, centres verticalement
+static void mondjDrawPad(QPainter& p, const QRect& r, const QString& name, const QColor& textCol,
+        const QColor& triCol, bool fillTri, bool highlighted) {
+    p.setPen(Qt::NoPen);
+    p.setBrush(highlighted ? QColor("#2c2d33") : QColor("#1d1e23"));
+    p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5);
+    QFont f = p.font();
+    f.setPixelSize(13);
+    p.setFont(f);
+    const int textH = 16;
+    const int triH = 10;
+    const int gap = 3;
+    const int y0 = std::max(2, (r.height() - (textH + gap + triH)) / 2);
+    const QRect tr(r.left() + 9, r.top() + y0, r.width() - 14, textH);
+    p.setPen(textCol);
+    p.drawText(tr, Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(name, Qt::ElideRight, tr.width()));
+    QPainterPath tri;
+    const QPointF o(r.left() + 10, r.top() + y0 + textH + gap);
+    tri.moveTo(o);
+    tri.lineTo(o + QPointF(9, triH / 2.0));
+    tri.lineTo(o + QPointF(0, triH));
+    tri.closeSubpath();
+    p.setPen(QPen(triCol, 1.5));
+    p.setBrush(fillTri ? QBrush(triCol) : QBrush(Qt::NoBrush));
+    p.drawPath(tri);
+}
+
 void WSectionPad::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    p.fillRect(rect(), QColor("#1a1b1f"));
     auto* c = control();
     QString name = QStringLiteral("—");
     QColor col("#3a3b42");
@@ -483,23 +509,7 @@ void WSectionPad::paintEvent(QPaintEvent*) {
             current = c->data().sectionAt(c->positionSec()) == si;
         }
     }
-    if (current) {
-        p.fillRect(rect(), QColor("#26272c"));
-    }
-    QFont f = font();
-    f.setPixelSize(14);
-    p.setFont(f);
-    p.setPen(QColor("#c9ccd3"));
-    p.drawText(rect().adjusted(10, 6, -6, -6), Qt::AlignLeft | Qt::AlignTop, name);
-    QPainterPath tri;
-    const QPointF o(10, height() - 22);
-    tri.moveTo(o);
-    tri.lineTo(o + QPointF(12, 6.5));
-    tri.lineTo(o + QPointF(0, 13));
-    tri.closeSubpath();
-    p.setPen(QPen(col, 1.6));
-    p.setBrush(current ? QBrush(col) : QBrush(Qt::NoBrush));
-    p.drawPath(tri);
+    mondjDrawPad(p, rect(), name, QColor("#c9ccd3"), col, current, current);
 }
 
 void WSectionPad::mousePressEvent(QMouseEvent* e) {
@@ -530,7 +540,6 @@ void WMondjCuePad::paintEvent(QPaintEvent*) {
     const int status = static_cast<int>(m_pStatus->get());
     const bool set = status > 0;
     const bool active = status == 2;
-    p.fillRect(rect(), active ? QColor("#26272c") : QColor("#1a1b1f"));
     QColor col = set ? QColor::fromRgb(static_cast<QRgb>(m_pColor->get())) : QColor("#3a3b42");
     col.setAlpha(255);
     // lettre A..H comme sur les jogs du DDJ-1000, puis le nom de la cue s'il y en a un
@@ -548,21 +557,7 @@ void WMondjCuePad::paintEvent(QPaintEvent*) {
             }
         }
     }
-    QFont f = font();
-    f.setPixelSize(14);
-    p.setFont(f);
-    p.setPen(set ? QColor("#e9eaee") : QColor("#6b6e77"));
-    const QRect tr = rect().adjusted(10, 7, -6, -6);
-    p.drawText(tr, Qt::AlignLeft | Qt::AlignTop, p.fontMetrics().elidedText(name, Qt::ElideRight, tr.width()));
-    QPainterPath tri;
-    const QPointF o(10, height() - 21);
-    tri.moveTo(o);
-    tri.lineTo(o + QPointF(12, 6.5));
-    tri.lineTo(o + QPointF(0, 13));
-    tri.closeSubpath();
-    p.setPen(QPen(col, 1.6));
-    p.setBrush(active ? QBrush(col) : QBrush(Qt::NoBrush));
-    p.drawPath(tri);
+    mondjDrawPad(p, rect(), name, set ? QColor("#e9eaee") : QColor("#6b6e77"), col, active, active);
 }
 
 void WMondjCuePad::mousePressEvent(QMouseEvent* e) {

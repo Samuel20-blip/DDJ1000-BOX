@@ -112,8 +112,8 @@ void ReverbEffect::processChannel(
             pState->sendPrevious);
 
     // DDJ-1000BOX : reverb plus presente (comme la REVERB des DDJ/DJM Pioneer) :
-    // la sortie (reverb seule, melangee ensuite par LEVEL/DEPTH) est renforcee d'environ 5 dB
-    SampleUtil::applyGain(pOutput, 1.8f, engineParameters.samplesPerBuffer());
+    // la sortie (reverb seule, melangee ensuite par LEVEL/DEPTH) est renforcee d'environ 7,6 dB (plus de « room »)
+    SampleUtil::applyGain(pOutput, 2.4f, engineParameters.samplesPerBuffer());
 
     // The ramping of the send parameter handles ramping when enabling, so
     // this effect must handle ramping to dry when disabling itself (instead

@@ -57,18 +57,19 @@ QMenu::item:selected { background-color: #2f6bff; }
 #Small { font-size: 9px; border-radius: 4px; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
-#PadGrid { background-color: #26272c; }
+#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(8 0 8 0); }
+#PadRow { qproperty-layoutSpacing: 6; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
-WHotcueButton { font-size: 15px; font-weight: 500; border-radius: 0px; margin: 0px; background-color: #1a1b1f; color: #c9ccd3; text-align: left; padding: 6px; }
-#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 0px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
-WLabel#Pad1 { color: #ff5c5c; background-color: #1a1b1f; } WLabel#Pad2 { color: #ffb03d; background-color: #1a1b1f; }
-WLabel#Pad3 { color: #ffe14d; background-color: #1a1b1f; } WLabel#Pad4 { color: #5ee07a; background-color: #1a1b1f; }
-WLabel#Pad5 { color: #3ddcff; background-color: #1a1b1f; } WLabel#Pad6 { color: #5c8aff; background-color: #1a1b1f; }
-WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: #ff6fcf; background-color: #1a1b1f; }
-#PadKey { background-color: #1a1b1f; color: #b07aff; }
-#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 0px; margin: 0px; background-color: #1a1b1f; }
+WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
+WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
+WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
+WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
+WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+#PadKey { background-color: #1d1e23; color: #b07aff; }
+#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; background-color: #1d1e23; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }
@@ -80,12 +81,13 @@ WLabel#Pad7 { color: #b07aff; background-color: #1a1b1f; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
-#SyncText { font-size: 12px; font-weight: bold; background: transparent; border: none; color: #6b6e77; }
-#SyncText[displayValue="1"] { color: #ffffff; }
+#SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
+#SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
-#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; }
+#LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }
+#LoopSizeBox[highlight="1"] #LoopSize { color: #33d14a; }
 #Tiny { font-size: 9px; color: #8b8e97; qproperty-alignment: AlignCenter; }
 #LibArea { background-color: #141417; }
 WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }

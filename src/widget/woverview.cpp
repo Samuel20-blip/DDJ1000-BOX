@@ -635,17 +635,11 @@ void WOverview::mousePressEvent(QMouseEvent* e) {
             m_iPickupPos = math_clamp(e->pos().y(), 0, height() - 1);
         }
 
-        if (m_pHoveredMark != nullptr) {
-            double dValue = m_pHoveredMark->getSamplePosition() / trackSamples;
-            m_iPickupPos = valueToPosition(dValue);
-            m_iPlayPos = m_iPickupPos;
-            setControlParameterUp(dValue);
-            m_bLeftClickDragging = false;
-        } else {
-            m_bLeftClickDragging = true;
-            m_bTimeRulerActive = true;
-            m_timeRulerPos = e->pos();
-        }
+        // DDJ-1000BOX : un clic va toujours exactement ou l'on clique (jamais aimante
+        // sur un repere) ; le deplacement se fait au relachement, comme un glisser
+        m_bLeftClickDragging = true;
+        m_bTimeRulerActive = true;
+        m_timeRulerPos = e->pos();
     } else if (e->button() == Qt::RightButton) {
         if (m_bLeftClickDragging) {
             // Abort dragging
@@ -739,6 +733,7 @@ void WOverview::paintEvent(QPaintEvent* pEvent) {
             drawPlayedOverlay(&painter);
             drawMinuteMarkers(&painter);
         }
+        drawMondjHotcues(&painter);
         drawPlayPosition(&painter);
         drawEndOfTrackFrame(&painter);
         drawAnalyzerProgress(&painter);
@@ -887,6 +882,48 @@ void WOverview::drawMondjSections(QPainter* pPainter) {
     }
     if (m_iPlayPos > 0) {
         pPainter->fillRect(QRectF(0, 0, m_iPlayPos, height()), QColor(0, 0, 0, 80));
+    }
+}
+
+// hot cues du deck : trait de leur couleur + petite etiquette A..H en haut
+void WOverview::drawMondjHotcues(QPainter* pPainter) {
+    const double trackSamples = getTrackSamples();
+    if (!m_pCurrentTrack || trackSamples <= 0 || m_orientation != Qt::Horizontal) {
+        return;
+    }
+    PainterScope painterScope(pPainter);
+    pPainter->setRenderHint(QPainter::Antialiasing, false);
+    QFont f = pPainter->font();
+    f.setPixelSize(9);
+    f.setBold(true);
+    pPainter->setFont(f);
+    const QList<CuePointer> cues = m_pCurrentTrack->getCuePoints();
+    for (const auto& pCue : cues) {
+        if (!pCue) {
+            continue;
+        }
+        const int n = pCue->getHotCue();
+        if (n < 0 || n > 25) {
+            continue;
+        }
+        const auto pos = pCue->getPosition();
+        if (!pos.isValid()) {
+            continue;
+        }
+        const double value = pos.toEngineSamplePos() / trackSamples;
+        if (value < 0.0 || value > 1.0) {
+            continue;
+        }
+        const int x = valueToPosition(value);
+        QColor col = mixxx::RgbColor::toQColor(pCue->getColor());
+        if (!col.isValid()) {
+            col = QColor("#e8a317");
+        }
+        pPainter->fillRect(QRect(x, 0, 2, height()), col);
+        const QRect tag(x, 0, 11, 11);
+        pPainter->fillRect(tag, col);
+        pPainter->setPen(QColor("#0b0b0e"));
+        pPainter->drawText(tag, Qt::AlignCenter, QString(QChar(static_cast<char16_t>(u'A' + n))));
     }
 }
 
