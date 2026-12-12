@@ -114,7 +114,7 @@ def waveform(d):
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,184f")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,96me")
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -145,8 +145,8 @@ def deck_info(d):
                   + f"<Number><ObjectName>BpmSmall</ObjectName><Size>70f,18f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
                   + label("BPM", "Unit", "28f,18f"), policy="me,min"),
               obj="TitleBox", policy="me,min")
-    temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>110f,22f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
-              + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>110f,18f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
+    temps = V(f"<NumberPos><ObjectName>Remain</ObjectName><Size>140f,22f</Size><Channel>{d}</Channel><Connection><ConfigKey>{ch},playposition</ConfigKey></Connection></NumberPos>"
+              + f"<TrackProperty><ObjectName>Duration</ObjectName><Size>140f,18f</Size><Property>durationTextSeconds</Property><Channel>{d}</Channel></TrackProperty>",
               obj="TimeBox", policy="min,min")
     cle = V(f"<Key><ObjectName>KeyBig</ObjectName><Size>64f,22f</Size><Connection><ConfigKey>{ch},key</ConfigKey></Connection></Key>"
             + H(button("‹", f"{ch},pitch_down", "KeyArrow", "16f,16f") + label("KEY", "KeyTag", "32f,16f")
