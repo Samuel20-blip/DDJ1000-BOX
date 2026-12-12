@@ -42,7 +42,7 @@ struct SectionAnalysis {
 };
 
 constexpr double kAnalysisSampleRate = 22050.0;
-constexpr int kSectionAnalysisVersion = 1;
+constexpr int kSectionAnalysisVersion = 2;
 
 SectionAnalysis analyzeSections(const std::vector<float>& mono22050);
 

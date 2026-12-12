@@ -14,6 +14,7 @@ namespace mondj {
 struct SectionData {
     bool valid = false;
     bool edited = false;
+    int version = 0; // version de l'analyse qui a produit ces sections
     double durationSec = 0.0;
     std::vector<double> beats;
     std::vector<double> downbeats;

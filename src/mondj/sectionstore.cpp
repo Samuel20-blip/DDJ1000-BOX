@@ -106,11 +106,13 @@ bool SectionStore::has(const QString& location) {
     {
         QMutexLocker lock(&m_mutex);
         if (m_cache.contains(location)) {
-            return m_cache.value(location).valid;
+            const SectionData& c = m_cache[location];
+            return c.valid && (c.edited || c.version >= kSectionAnalysisVersion);
         }
     }
+    // une analyse d'une ancienne version est refaite (sauf si l'utilisateur l'a corrigee)
     const SectionData d = load(location);
-    return d.valid;
+    return d.valid && (d.edited || d.version >= kSectionAnalysisVersion);
 }
 
 SectionData SectionStore::load(const QString& location) {
@@ -145,7 +147,9 @@ void SectionStore::save(const QString& location, const SectionData& data) {
     }
     {
         QMutexLocker lock(&m_mutex);
-        m_cache.insert(location, data);
+        SectionData saved = data;
+        saved.version = kSectionAnalysisVersion; // c'est la version ecrite dans le fichier
+        m_cache.insert(location, saved);
     }
     // les widgets vivent dans le fil de l'interface : signal mis en file d'attente
     QMetaObject::invokeMethod(
@@ -192,6 +196,7 @@ SectionData SectionStore::parse(const QByteArray& json) const {
         return d;
     }
     d.edited = o.value(QStringLiteral("edited")).toBool();
+    d.version = o.value(QStringLiteral("version")).toInt();
     d.durationSec = o.value(QStringLiteral("duree")).toDouble();
     for (const auto& v : o.value(QStringLiteral("beats")).toArray()) {
         d.beats.push_back(v.toDouble());

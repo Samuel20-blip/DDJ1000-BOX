@@ -814,7 +814,12 @@ Downbeats findDownbeats(const vecd& beats, const Features& F, int debut) {
     for (int i = 2; i < nb - 2; ++i) {
         const double avant = (lowb[static_cast<size_t>(i - 2)] + lowb[static_cast<size_t>(i - 1)]) / 2;
         const double apres = (lowb[static_cast<size_t>(i)] + lowb[static_cast<size_t>(i + 1)]) / 2;
-        if (apres > 6.0 * (avant + 1e-6) && apres > 0.25 * lmax) {
+        // la basse doit RESTER 4 temps : un coup isole sur le 4e temps n'est pas un retour
+        double tient = 1e300;
+        for (int k = i; k < std::min(nb, i + 4); ++k) {
+            tient = std::min(tient, lowb[static_cast<size_t>(k)]);
+        }
+        if (apres > 6.0 * (avant + 1e-6) && apres > 0.25 * lmax && tient > 3.0 * (avant + 1e-6)) {
             d[static_cast<size_t>(i)] += 6.0;
             R.events.push_back(i);
         }
@@ -822,6 +827,7 @@ Downbeats findDownbeats(const vecd& beats, const Features& F, int debut) {
     // Viterbi sur la position dans la mesure ; le premier temps audible est un « 1 »
     constexpr int S = 4;
     constexpr double kIrr = 12.0;
+    const bool introFixe = !R.events.empty() && (R.events.front() - debut) % S == 0;
     double score[S] = {0.0, -1e9, -1e9, -1e9};
     std::vector<std::array<int, S>> back(static_cast<size_t>(nb));
     for (int i = debut + 1; i < nb; ++i) {
@@ -837,7 +843,12 @@ Downbeats findDownbeats(const vecd& beats, const Features& F, int debut) {
                 }
             }
             back[static_cast<size_t>(i)][static_cast<size_t>(s)] = bj;
-            ns[s] = best + (s == 0 ? d[static_cast<size_t>(i)] : -0.33 * d[static_cast<size_t>(i)]);
+            double em = (s == 0 ? d[static_cast<size_t>(i)] : -0.33 * d[static_cast<size_t>(i)]);
+            // intro reguliere entre le premier temps audible et le premier retour de la basse
+            if (introFixe && i <= R.events.front() && s != (i - debut) % S) {
+                em = -1e6;
+            }
+            ns[s] = best + em;
         }
         for (int s = 0; s < S; ++s) {
             score[s] = ns[s];
@@ -1273,7 +1284,18 @@ SectionAnalysis analyzeSections(const std::vector<float>& x) {
     std::set<int> strong;
     for (int i : DB.events) {
         if (DB.state[static_cast<size_t>(i)] == 0) {
-            const int j = static_cast<int>(std::lower_bound(bars.begin(), bars.end(), beats[static_cast<size_t>(i)] - 1) - bars.begin());
+            int j = static_cast<int>(std::lower_bound(bars.begin(), bars.end(), beats[static_cast<size_t>(i)] - 1) - bars.begin());
+            // basse qui entre UNE mesure avant la fin d'une phrase de 8 mesures :
+            // mesure d'appel, la section commence a la mesure suivante
+            int prec = 0;
+            for (int a : anchors) {
+                if (a < j) {
+                    prec = std::max(prec, a);
+                }
+            }
+            if ((j - prec) % 8 == 7) {
+                ++j;
+            }
             if (j > 0 && j < sz(bars) - 1) {
                 strong.insert(j);
                 anchors.push_back(j);
