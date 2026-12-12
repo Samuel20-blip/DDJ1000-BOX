@@ -1138,4 +1138,36 @@
         });
         shutdownDeBase.apply(P, arguments);
     };
+
+    // ---- Jog : correction du tempo plus sensible ; SHIFT + bord = Slip de la grille ------
+    // Bord de la jog (correction du tempo) : 2,5 fois plus sensible qu'a l'origine (200).
+    // Le dessus (scratch) ne change pas.
+    P.config.bendPerRevolution = 500;
+
+    // SHIFT + bord de la jog : fait glisser toute la grille (Slip) ; les hot cues et les
+    // sections suivent si la case « Hot cues suivent » est cochee dans l'editeur.
+    // Un tour de bord = 100 ms. SHIFT + dessus de la jog garde la recherche dans la piste.
+    var SLIP_MS_PAR_TOUR = 100;
+    var slipAccu = {};
+    var slipTimer = {};
+    var envoyerSlip = function(deck) {
+        slipTimer[deck] = 0;
+        var ms = Math.round(slipAccu[deck] * 2) / 2;     // pas de 0,5 ms
+        if (ms === 0) { return; }
+        slipAccu[deck] -= ms;
+        engine.setValue(groupe(deck), "mondj_grid_slip", ms);
+        engine.setValue(groupe(deck), "mondj_grid_slip", 0);
+    };
+    var jogShiftRingDeBase = P.jogShiftRing;
+    P.jogShiftRing = function(channel, control, value, status, group) {
+        var deck = P.deckFromGroup(group);
+        if (P.deck[deck].gridMode) {                    // modes GRID ADJUST/SLIDE du DDJ
+            return jogShiftRingDeBase.apply(P, arguments);
+        }
+        var ticks = P.jogDelta(value);
+        slipAccu[deck] = (slipAccu[deck] || 0) + ticks * SLIP_MS_PAR_TOUR / P.config.jogTicksPerRevolution;
+        if (!slipTimer[deck]) {
+            slipTimer[deck] = engine.beginTimer(60, function() { envoyerSlip(deck); }, true);
+        }
+    };
 })();

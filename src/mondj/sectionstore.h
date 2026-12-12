@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QMutex>
 #include <QObject>
@@ -20,6 +21,12 @@ struct SectionData {
     std::vector<double> downbeats;
     std::vector<Section> sections;
     std::vector<int> order; // ordre de lecture (flip) ; vide = ordre naturel
+    // editeur : ancres de tempo (s) posees a la main (grille variable)
+    std::vector<double> anchors;
+    // grille de Mixxx d'avant la premiere correction (pour « Reset to analysis »)
+    QString gridOrigVersion;
+    QString gridOrigSubVersion;
+    QByteArray gridOrig;
 
     int sectionAt(double sec) const;
     // couleur de chaque type de section
@@ -43,6 +50,8 @@ class SectionStore : public QObject {
     void saveAnalysis(const QString& location, const SectionAnalysis& analysis);
     // efface les corrections : l'analyse sera refaite au prochain chargement
     void reset(const QString& location);
+    // oublie tout (analyse et corrections) : la structure sera analysee de nouveau
+    void forget(const QString& location);
 
   signals:
     void changed(const QString& location);

@@ -189,6 +189,19 @@ void SectionStore::reset(const QString& location) {
     emit changed(location);
 }
 
+void SectionStore::forget(const QString& location) {
+    if (location.isEmpty()) {
+        return;
+    }
+    QFile::remove(fileFor(location));
+    QFile::remove(fileFor(location) + QStringLiteral(".auto"));
+    {
+        QMutexLocker lock(&m_mutex);
+        m_cache.remove(location);
+    }
+    emit changed(location);
+}
+
 SectionData SectionStore::parse(const QByteArray& json) const {
     SectionData d;
     const QJsonObject o = QJsonDocument::fromJson(json).object();
@@ -206,6 +219,15 @@ SectionData SectionStore::parse(const QByteArray& json) const {
     }
     for (const auto& v : o.value(QStringLiteral("order")).toArray()) {
         d.order.push_back(v.toInt());
+    }
+    for (const auto& v : o.value(QStringLiteral("ancres")).toArray()) {
+        d.anchors.push_back(v.toDouble());
+    }
+    {
+        const QJsonObject g = o.value(QStringLiteral("grilleOrigine")).toObject();
+        d.gridOrigVersion = g.value(QStringLiteral("version")).toString();
+        d.gridOrigSubVersion = g.value(QStringLiteral("sousVersion")).toString();
+        d.gridOrig = QByteArray::fromBase64(g.value(QStringLiteral("donnees")).toString().toLatin1());
     }
     for (const auto& v : o.value(QStringLiteral("sections")).toArray()) {
         const QJsonObject s = v.toObject();
@@ -255,6 +277,20 @@ QByteArray SectionStore::serialize(const SectionData& d) const {
     o.insert(QStringLiteral("downbeats"), downs);
     o.insert(QStringLiteral("order"), order);
     o.insert(QStringLiteral("sections"), secs);
+    if (!d.anchors.empty()) {
+        QJsonArray an;
+        for (double a : d.anchors) {
+            an.append(a);
+        }
+        o.insert(QStringLiteral("ancres"), an);
+    }
+    if (!d.gridOrig.isEmpty()) {
+        QJsonObject g;
+        g.insert(QStringLiteral("version"), d.gridOrigVersion);
+        g.insert(QStringLiteral("sousVersion"), d.gridOrigSubVersion);
+        g.insert(QStringLiteral("donnees"), QString::fromLatin1(d.gridOrig.toBase64()));
+        o.insert(QStringLiteral("grilleOrigine"), g);
+    }
     return QJsonDocument(o).toJson(QJsonDocument::Compact);
 }
 

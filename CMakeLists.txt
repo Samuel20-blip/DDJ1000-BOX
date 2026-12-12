@@ -1247,6 +1247,7 @@ add_library(
   src/mondj/sectionanalysis.cpp
   src/mondj/sectionstore.cpp
   src/mondj/sectioncontrol.cpp
+  src/mondj/gridedit.cpp
   src/analyzer/analyzerthread.cpp
   src/analyzer/analyzertrack.cpp
   src/analyzer/analyzerwaveform.cpp
@@ -1815,6 +1816,7 @@ add_library(
   src/widget/wbasewidget.cpp
   src/widget/wbattery.cpp
   src/widget/wmondjsections.cpp
+  src/widget/wmondjeditor.cpp
   src/widget/wbeatspinbox.cpp
   src/widget/wcollapsiblegroupbox.cpp
   src/widget/wcolorpicker.cpp

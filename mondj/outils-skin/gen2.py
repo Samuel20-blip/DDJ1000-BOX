@@ -29,6 +29,9 @@ def V(children, **k):
     return group("vertical", children, **k)
 
 
+# bouton VIEW du DDJ : ce qui disparait quand la bibliotheque est agrandie
+CACHER_VIEW = ("<Connection><ConfigKey>[Skin],show_maximized_library</ConfigKey>"
+               "<Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection>")
 SP = "<WidgetGroup><SizePolicy>me,min</SizePolicy><Layout>horizontal</Layout></WidgetGroup>"
 SPV = "<WidgetGroup><SizePolicy>min,me</SizePolicy><Layout>vertical</Layout></WidgetGroup>"
 
@@ -126,7 +129,7 @@ def waveform(d):
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,122me")
+    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,122me", extra=CACHER_VIEW)
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -382,11 +385,9 @@ def skin():
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", size="0me,96f")
     # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
-    # pour agrandir la bibliotheque ; waveforms et infos des morceaux restent visibles
-    cacher = ("<Connection><ConfigKey>[Skin],show_maximized_library</ConfigKey>"
-              "<Transform><Not/></Transform><BindProperty>visible</BindProperty></Connection>")
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f", extra=cacher)
-    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f", extra=cacher)
+    # (et les waveforms) pour agrandir la bibliotheque ; seules les infos des morceaux restent
+    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f", extra=CACHER_VIEW)
+    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f", extra=CACHER_VIEW)
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>

@@ -1,5 +1,7 @@
 #include "coreservices.h"
 
+#include "mondj/services.h"
+
 #include <QApplication>
 #include <QFileDialog>
 #include <QProcess>
@@ -754,6 +756,10 @@ void CoreServices::initialize(QApplication* pApp) {
 
     m_isInitialized = true;
 
+    // DDJ-1000BOX : services pour l'editeur de grille et de structure
+    mondj::Services::playerManager = getPlayerManager();
+    mondj::Services::effectsManager = getEffectsManager();
+
 #ifdef MIXXX_USE_QML
     initializeQMLSingletons();
 }
@@ -908,6 +914,9 @@ void CoreServices::finalize() {
 
     Timer t("CoreServices::~CoreServices");
     t.start();
+
+    mondj::Services::playerManager.reset();
+    mondj::Services::effectsManager.reset();
 
 #ifdef MIXXX_USE_QML
     // Delete all the QML singletons in order to prevent controller leaks

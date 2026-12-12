@@ -42,6 +42,8 @@ class SectionControl : public QObject {
     void jumpToSection(int index);
     // corrections de l'editeur de structure : sauvegarde immediate
     void applyEdit(const SectionData& edited);
+    // fusionne les voisines de meme type, recompte les mesures, revient a l'ordre naturel
+    static void normalizeData(SectionData* d);
     void resetToAnalysis();
     void setOrder(const std::vector<int>& order);
     bool isFlipped() const {
@@ -110,6 +112,10 @@ class SectionControl : public QObject {
     // attente avant le saut d'un pad de section : 0 = 1 temps, 1 = 4, 2 = 16, 3 = 32 temps
     std::unique_ptr<ControlObject> m_pSectionQuant;
     std::unique_ptr<ControlProxy> m_pQuantize;
+    // SHIFT + bord de la jog : Slip de la grille en ms (le script remet ensuite 0)
+    std::unique_ptr<ControlObject> m_pGridSlip;
+    // les hot cues suivent la grille quand on la fait glisser (garde d'une session a l'autre)
+    std::unique_ptr<ControlObject> m_pCuesFollow;
     QTimer m_timer;
     struct ColorSpan {
         double start;

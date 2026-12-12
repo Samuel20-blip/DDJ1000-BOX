@@ -9,6 +9,7 @@
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "control/controlpushbutton.h"
+#include "mondj/gridedit.h"
 #include "mixer/playerinfo.h"
 #include "moc_sectioncontrol.cpp"
 #include "track/beats.h"
@@ -54,6 +55,14 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
     m_pSectionQuant = std::make_unique<ControlObject>(
             ConfigKey(group, QStringLiteral("mondj_section_q")), true, false, true, 1.0);
     m_pQuantize = std::make_unique<ControlProxy>(group, QStringLiteral("quantize"), this);
+    m_pCuesFollow = std::make_unique<ControlObject>(
+            ConfigKey(group, QStringLiteral("mondj_cues_follow")), true, false, true, 1.0);
+    m_pGridSlip = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_grid_slip")));
+    connect(m_pGridSlip.get(), &ControlObject::valueChanged, this, [this](double ms) {
+        if (ms != 0.0 && hasTrack()) {
+            EditSession::forGroup(m_group)->jogSlip(ms / 1000.0, m_pCuesFollow->get() > 0.0);
+        }
+    });
     connect(&PlayerInfo::instance(), &PlayerInfo::trackChanged, this, &SectionControl::slotTrackChanged);
     connect(SectionStore::instance(), &SectionStore::changed, this, &SectionControl::slotStoreChanged);
     connect(&m_timer, &QTimer::timeout, this, &SectionControl::slotTick);
@@ -343,6 +352,10 @@ int nearestBeatIndex(const SectionData& d, double sec) {
 }
 
 } // namespace
+
+void SectionControl::normalizeData(SectionData* d) {
+    normalize(d);
+}
 
 void SectionControl::setSelected(int index) {
     m_selected = (index >= 0 && index < static_cast<int>(m_data.sections.size())) ? index : -1;

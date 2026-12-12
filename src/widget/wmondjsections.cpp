@@ -1,5 +1,8 @@
 #include "widget/wmondjsections.h"
 
+#include "widget/wmondjeditor.h"
+
+#include <QFontMetricsF>
 #include <QIcon>
 #include <QMenu>
 #include <QPixmap>
@@ -140,7 +143,7 @@ mondj::SectionControl* WMondjBase::control() const {
 WSectionStrip::WSectionStrip(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 100) {
     setToolTip(tr("Clic : choisir la section et y aller  |  Glisser : changer l'ordre (flip)  |  "
-                  "Menu ✎ ou clic droit : editer"));
+                  "✎ ÉDITER : éditeur de grille et de structure"));
 }
 
 double WSectionStrip::xForSec(double sec) const {
@@ -283,20 +286,14 @@ void WSectionStrip::mouseReleaseEvent(QMouseEvent* e) {
 }
 
 void WSectionStrip::showEditor(const QPoint& pos) {
-    auto* c = control();
-    if (c) {
-        const int idx = sectionAtX(pos.x());
-        if (idx >= 0) {
-            c->setSelected(idx);
-        }
-    }
-    mondjShowEditMenu(this, m_group, mapToGlobal(pos), secAtX(pos.x()));
+    // l'editeur s'ouvre seulement avec le bouton ✎ ÉDITER : le clic droit ne fait rien
+    Q_UNUSED(pos);
 }
 
 // ------------------------------------------------------------------ bouton ✎
 WMondjEditButton::WMondjEditButton(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 500) {
-    setToolTip(tr("Editer la structure et la grille"));
+    setToolTip(tr("Ouvrir l'éditeur de grille et de structure"));
     setCursor(Qt::PointingHandCursor);
 }
 
@@ -317,7 +314,7 @@ void WMondjEditButton::paintEvent(QPaintEvent*) {
 
 void WMondjEditButton::mousePressEvent(QMouseEvent* e) {
     if (e->button() == Qt::LeftButton || e->button() == Qt::RightButton) {
-        mondjShowEditMenu(this, m_group, mapToGlobal(QPoint(0, height())), -1.0);
+        WMondjEditor::openFor(m_group, this);
     }
 }
 
@@ -604,7 +601,16 @@ void WMondjTempoInfo::paintEvent(QPaintEvent*) {
 
 // ------------------------------------------------------------------ bande sous la waveform
 WSectionScroll::WSectionScroll(QWidget* pParent, const QString& group)
-        : WMondjBase(pParent, group, 33) {
+        : WMondjBase(pParent, group, 250) {
+    // redessinee a chaque image de la waveform (meme cadence, meme position) : plus de saccades
+    connect(WaveformWidgetFactory::instance(),
+            &WaveformWidgetFactory::waveformUpdateTick,
+            this,
+            [this]() {
+                if (isVisible()) {
+                    update();
+                }
+            });
 }
 
 void WSectionScroll::paintEvent(QPaintEvent*) {
@@ -626,7 +632,11 @@ void WSectionScroll::paintEvent(QPaintEvent*) {
     QFont f = font();
     f.setPixelSize(std::max(9, height() - 5));
     f.setWeight(QFont::DemiBold);
+    // positions au sous-pixel : le texte glisse au lieu de sauter de pixel en pixel
+    f.setHintingPreference(QFont::PreferNoHinting);
     p.setFont(f);
+    const QFontMetricsF fm(f);
+    const double baseline = (height() + fm.ascent() - fm.descent()) / 2.0;
     for (size_t i = 0; i < d.sections.size(); ++i) {
         const auto& s = d.sections[i];
         const double x0 = (s.startSec / dur - first) / span * W;
@@ -643,8 +653,11 @@ void WSectionScroll::paintEvent(QPaintEvent*) {
         // le nom reste visible meme quand le debut de la section est deja passe
         const QRectF visible = r.intersected(QRectF(0, 0, W, height()));
         p.setPen(QColor(233, 234, 238, 220));
-        p.drawText(visible.adjusted(6, 0, -4, 0), Qt::AlignLeft | Qt::AlignVCenter,
-                p.fontMetrics().elidedText(QString::fromStdString(s.label), Qt::ElideRight,
-                        static_cast<int>(visible.width()) - 10));
+        const QString nom = fm.elidedText(QString::fromStdString(s.label), Qt::ElideRight,
+                visible.width() - 10);
+        p.save();
+        p.setClipRect(visible);
+        p.drawText(QPointF(visible.left() + 6.0, baseline), nom);
+        p.restore();
     }
 }
