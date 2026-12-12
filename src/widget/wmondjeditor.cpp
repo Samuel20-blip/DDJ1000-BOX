@@ -7,7 +7,10 @@
 #include <QComboBox>
 #include <QDateTime>
 #include <QDoubleSpinBox>
+#include <QFontMetrics>
+#include <QGridLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QHash>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -17,6 +20,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QPushButton>
 #include <QSlider>
 #include <QTimer>
@@ -28,11 +32,6 @@
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
-#include "effects/backends/builtin/metronomeeffect.h"
-#include "effects/backends/effectsbackendmanager.h"
-#include "effects/effectchain.h"
-#include "effects/effectslot.h"
-#include "effects/effectsmanager.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "mondj/gridedit.h"
@@ -47,22 +46,12 @@
 namespace {
 
 const QString kPreview = QStringLiteral("[PreviewDeck1]");
-const QString kMetronomeUnit = QStringLiteral("[EffectRack1_EffectUnit5]");
 const QStringList kSectionTypes = {QStringLiteral("Intro"),
         QStringLiteral("Groove"),
         QStringLiteral("Buildup"),
         QStringLiteral("Drop"),
         QStringLiteral("Break"),
         QStringLiteral("Outro")};
-const QStringList kPalette = {QStringLiteral("#ff5c5c"),
-        QStringLiteral("#ffb03d"),
-        QStringLiteral("#e8a317"),
-        QStringLiteral("#5ee07a"),
-        QStringLiteral("#22c3b5"),
-        QStringLiteral("#3b82f6"),
-        QStringLiteral("#8b6cf6"),
-        QStringLiteral("#ff6fcf"),
-        QStringLiteral("#e9eaee")};
 
 QString letter(int i) {
     return QString(QChar(static_cast<char16_t>(u'A' + std::clamp(i, 0, 25))));
@@ -151,9 +140,13 @@ std::vector<MondjMarker> collectMarkers(mondj::EditSession* pSession) {
             m.t = pos.startPosition.value() / sr;
             m.end = pos.endPosition.isValid() ? pos.endPosition.value() / sr : -1.0;
             m.tag = letter(h);
-            m.type = m.kind == MondjMarker::Loop ? QStringLiteral("Loop") : QStringLiteral("Hot Cue");
-            m.name = pCue->getLabel().isEmpty() ? m.type + QStringLiteral(" ") + m.tag : pCue->getLabel();
-            m.color = mixxx::RgbColor::toQColor(pCue->getColor());
+            m.active = m.kind == MondjMarker::Loop && pSession->isActiveLoop(h);
+            m.type = m.kind == MondjMarker::HotCue ? QStringLiteral("Hot Cue")
+                    : m.active                     ? QStringLiteral("Active Loop")
+                                                   : QStringLiteral("Saved Loop");
+            m.name = m.tag + (pCue->getLabel().isEmpty() ? QString() : QStringLiteral(" · ") + pCue->getLabel()) +
+                    (m.active ? QStringLiteral("  (AUTO)") : QString());
+            m.color = QColor::fromRgb(static_cast<QRgb>(mondj::hotcueColor(h)));
             out.push_back(m);
         }
     }
@@ -185,26 +178,15 @@ std::vector<MondjMarker> collectMarkers(mondj::EditSession* pSession) {
                 out.push_back(ph);
             }
         }
-        if (!d.downbeats.empty()) {
+        for (size_t i = 0; i < d.anchors.size(); ++i) {
             MondjMarker m;
             m.kind = MondjMarker::Downbeat;
-            m.idx = 0;
-            m.t = d.downbeats.front();
+            m.idx = static_cast<int>(i);
+            m.t = d.anchors[i];
             m.tag = QStringLiteral("1");
             m.type = QStringLiteral("Downbeat");
             m.name = QStringLiteral("Downbeat");
-            m.color = QColor(QStringLiteral("#e9eaee"));
-            out.push_back(m);
-        }
-        for (size_t i = 0; i < d.anchors.size(); ++i) {
-            MondjMarker m;
-            m.kind = MondjMarker::Anchor;
-            m.idx = static_cast<int>(i);
-            m.t = d.anchors[i];
-            m.tag = QStringLiteral("◆");
-            m.type = QStringLiteral("Anchor");
-            m.name = QStringLiteral("Anchor %1").arg(i + 1);
-            m.color = QColor(QStringLiteral("#ff5c5c"));
+            m.color = QColor(QStringLiteral("#e5484d"));
             out.push_back(m);
         }
     }
@@ -240,7 +222,7 @@ MondjEditorView::MondjEditorView(const QString& group, QWidget* pParent)
           m_pPrevPos(std::make_unique<ControlProxy>(kPreview, QStringLiteral("playposition"), this)),
           m_pPrevDuration(std::make_unique<ControlProxy>(kPreview, QStringLiteral("duration"), this)) {
     setMouseTracking(true);
-    setMinimumHeight(360);
+    setMinimumHeight(240);
     setFocusPolicy(Qt::NoFocus);
 }
 
@@ -272,15 +254,15 @@ MondjEditorView::Rects MondjEditorView::rects() const {
     Rects r;
     const int w = width();
     int y = 0;
-    r.overview = QRect(0, y, w, 46);
-    y += 46;
-    r.ruler = QRect(0, y, w, 24);
-    y += 24;
-    r.sections = QRect(0, y, w, 36);
+    r.overview = QRect(0, y, w, 36);
     y += 36;
-    r.cues = QRect(0, y, w, 28);
+    r.ruler = QRect(0, y, w, 20);
+    y += 20;
+    r.sections = QRect(0, y, w, 28);
     y += 28;
-    const int accH = 20;
+    r.cues = QRect(0, y, w, 24);
+    y += 24;
+    const int accH = 14;
     r.wave = QRect(0, y, w, std::max(60, height() - y - accH));
     r.accuracy = QRect(0, r.wave.bottom() + 1, w, accH);
     return r;
@@ -467,7 +449,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
 
     // ---- vue d'ensemble
     {
-        const QRect o = r.overview.adjusted(12, 6, -12, -6);
+        const QRect o = r.overview.adjusted(10, 5, -10, -5);
         p.fillRect(r.overview, QColor("#141417"));
         const ConstWaveformPointer pSum = t->getWaveformSummary();
         const int mid = o.center().y();
@@ -528,7 +510,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             f.setBold(phrase);
             p.setFont(f);
             p.setPen(phrase ? QColor("#e9eaee") : QColor("#8b8e97"));
-            p.drawText(QPointF(x + 4, r.ruler.top() + 16),
+            p.drawText(QPointF(x + 4, r.ruler.top() + 14),
                     phrase ? QStringLiteral("%1  ·  PHRASE").arg(i + 1) : QString::number(i + 1));
         }
         f.setBold(false);
@@ -547,7 +529,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
     // ---- piste des sections
     {
         p.fillRect(r.sections, QColor("#101013"));
-        laneTitle(r.sections, QStringLiteral("SECTIONS"));
         f.setPixelSize(12);
         f.setBold(true);
         p.setFont(f);
@@ -569,7 +550,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             }
             const QColor col(mondj::SectionData::colorFor(s.label));
             const bool sel = m_sel.kind == MondjMarker::Section && m_sel.idx == static_cast<int>(i);
-            const QRectF box(x0 + 2, r.sections.top() + 12, std::max(2.0, x1 - x0 - 4), r.sections.height() - 15);
+            const QRectF box(x0 + 2, r.sections.top() + 3, std::max(2.0, x1 - x0 - 4), r.sections.height() - 6);
             p.setPen(QPen(sel ? QColor(Qt::white) : col, sel ? 2.0 : 1.0));
             p.setBrush(withAlpha(col, 0x66));
             p.drawRoundedRect(box, 4, 4);
@@ -597,7 +578,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
                 const double hx = sel ? xAtSec(start) : xAtSec(end);
                 p.setPen(Qt::NoPen);
                 p.setBrush(Qt::white);
-                p.drawRoundedRect(QRectF(hx - 3, r.sections.top() + 9, 6, r.sections.height() - 9), 3, 3);
+                p.drawRoundedRect(QRectF(hx - 3, r.sections.top() + 1, 6, r.sections.height() - 2), 3, 3);
             }
         }
         p.setRenderHint(QPainter::Antialiasing, false);
@@ -606,7 +587,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
     // ---- piste des cues et loops
     {
         p.fillRect(r.cues, QColor("#101013"));
-        laneTitle(r.cues, QStringLiteral("CUES & LOOPS"));
         f.setPixelSize(11);
         f.setBold(true);
         p.setFont(f);
@@ -622,14 +602,25 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             const double x = xAtSec(tt);
             if (m.kind == MondjMarker::Loop && m.end > m.t) {
                 const double xe = xAtSec(tt + (m.end - m.t));
-                p.fillRect(QRectF(x, r.cues.top() + 15, std::max(2.0, xe - x), 10), QColor(51, 209, 74, 70));
-                p.setPen(QColor("#33d14a"));
-                p.drawRect(QRectF(x, r.cues.top() + 15, std::max(2.0, xe - x), 10));
+                const QRectF band(x, r.cues.top() + 8, std::max(2.0, xe - x), 11);
+                p.fillRect(band, withAlpha(m.color, 70));
+                p.setPen(QPen(m.color, 1, m.active ? Qt::DashLine : Qt::SolidLine));
+                p.setBrush(Qt::NoBrush);
+                p.drawRect(band);
+                if (m.active) {
+                    QFont af = font();
+                    af.setPixelSize(9);
+                    af.setBold(true);
+                    p.setFont(af);
+                    p.setPen(Qt::white);
+                    p.drawText(band.adjusted(24, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, QStringLiteral("AUTO"));
+                    p.setFont(f);
+                }
             }
             if (x < -30 || x > width() + 2) {
                 continue;
             }
-            const QRectF flag(x, r.cues.top() + 11, 20, 16);
+            const QRectF flag(x, r.cues.top() + 4, 18, 16);
             p.fillRect(flag, m.color);
             const bool sel = findMarker(m_markers, m_sel) == &m;
             if (sel) {
@@ -647,7 +638,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
         p.fillRect(w, QColor("#0b0b0e"));
         const ConstWaveformPointer pWave = t->getWaveform();
         const int mid = w.center().y();
-        const int half = w.height() / 2 - 4;
+        const int half = static_cast<int>(w.height() * 0.42);
         if (pWave && pWave->getDataSize() > 4) {
             const int n = pWave->getDataSize();
             const double perSec = n / dur;
@@ -701,7 +692,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
                 continue;
             }
             p.fillRect(QRectF(x - (phrase ? 1 : 0), w.top(), phrase ? 2 : 1, w.height()),
-                    phrase ? QColor(255, 255, 255, 190) : (bar ? QColor(255, 255, 255, 95) : QColor(255, 255, 255, 32)));
+                    phrase ? QColor(255, 255, 255, 235) : (bar ? QColor(255, 255, 255, 160) : QColor(255, 255, 255, 80)));
         }
         // reperes
         f.setPixelSize(11);
@@ -721,21 +712,11 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
             const bool sel = findMarker(m_markers, m_sel) == &m;
             if (m.kind == MondjMarker::HotCue || m.kind == MondjMarker::Loop) {
                 p.fillRect(QRectF(x, w.top(), sel ? 2 : 1.5, w.height()), withAlpha(m.color, sel ? 255 : 170));
-            } else if (m.kind == MondjMarker::Anchor) {
-                p.fillRect(QRectF(x - 1, w.top(), 2, w.height()), withAlpha(m.color, 200));
-                QPainterPath tri;
-                tri.moveTo(x - 7, w.top());
-                tri.lineTo(x + 7, w.top());
-                tri.lineTo(x, w.top() + 10);
-                tri.closeSubpath();
-                p.setRenderHint(QPainter::Antialiasing, true);
-                p.fillPath(tri, sel ? QColor(Qt::white) : m.color);
-                p.setRenderHint(QPainter::Antialiasing, false);
             } else if (m.kind == MondjMarker::Downbeat) {
-                p.fillRect(QRectF(x - 1, w.top(), 2, w.height()), QColor(232, 163, 23, sel ? 255 : 200));
-                const QRectF flag(x, w.top(), 18, 16);
-                p.fillRect(flag, QColor("#e8a317"));
-                p.setPen(QColor("#0b0b0e"));
+                p.fillRect(QRectF(x - 1, w.top(), 2, w.height()), QColor(229, 72, 77, sel ? 255 : 210));
+                const QRectF flag(x, w.top(), 16, 15);
+                p.fillRect(flag, sel ? QColor(Qt::white) : QColor("#e5484d"));
+                p.setPen(sel ? QColor("#e5484d") : QColor(Qt::white));
                 p.drawText(flag, Qt::AlignCenter, QStringLiteral("1"));
             } else if (sel) {
                 p.fillRect(QRectF(x - 1, w.top(), 2, w.height()), withAlpha(m.color.lighter(150), 230));
@@ -794,7 +775,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
     {
         const QRect a = r.accuracy;
         p.fillRect(a, QColor("#101013"));
-        laneTitle(QRect(a.left(), a.top() + 2, a.width(), a.height()), QStringLiteral("GRID ACCURACY"));
         for (size_t i = 0; i < m_accuracy.size() && i < downs.size(); ++i) {
             const double x0 = xAtSec(downs[i]);
             const double x1 = i + 1 < downs.size() ? xAtSec(downs[i + 1]) : x0 + 4;
@@ -832,8 +812,8 @@ MondjSelection MondjEditorView::hit(const QPoint& pos, double* pTime) const {
                 continue;
             }
             const double x = xAtSec(m.t);
-            if (pos.x() >= x - 3 && pos.x() <= x + 21) {
-                consider(m, std::abs(pos.x() - (x + 10)));
+            if (pos.x() >= x - 3 && pos.x() <= x + 19) {
+                consider(m, std::abs(pos.x() - (x + 9)));
             }
         }
         return best;
@@ -869,7 +849,7 @@ MondjSelection MondjEditorView::hit(const QPoint& pos, double* pTime) const {
         const bool top = pos.y() < r.wave.top() + 22;
         for (const auto& m : m_markers) {
             const double dx = std::abs(pos.x() - xAtSec(m.t));
-            if (top && (m.kind == MondjMarker::Anchor || m.kind == MondjMarker::Downbeat) && dx <= 9) {
+            if (top && m.kind == MondjMarker::Downbeat && dx <= 9) {
                 consider(m, dx);
             } else if ((m.kind == MondjMarker::HotCue || m.kind == MondjMarker::Loop) && dx <= 3) {
                 consider(m, dx + 2);
@@ -892,10 +872,9 @@ void MondjEditorView::mousePressEvent(QMouseEvent* e) {
     const double dur = durationSec();
     if (r.overview.contains(pos) && dur > 0.0) {
         m_drag = Drag::Overview;
-        const QRect o = r.overview.adjusted(12, 6, -12, -6);
-        const double sec = std::clamp((pos.x() - o.left()) / static_cast<double>(o.width()), 0.0, 1.0) * dur;
-        centerOn(sec);
-        emit seekRequested(sec);
+        const QRect o = r.overview.adjusted(10, 5, -10, -5);
+        m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
+        centerOn(std::clamp((pos.x() - o.left()) / static_cast<double>(o.width()), 0.0, 1.0) * dur);
         return;
     }
     if (r.ruler.contains(pos)) {
@@ -939,7 +918,8 @@ void MondjEditorView::mouseMoveEvent(QMouseEvent* e) {
     const double dur = durationSec();
     switch (m_drag) {
     case Drag::Overview: {
-        const QRect o = rects().overview.adjusted(12, 6, -12, -6);
+        m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
+        const QRect o = rects().overview.adjusted(10, 5, -10, -5);
         centerOn(std::clamp((pos.x() - o.left()) / static_cast<double>(o.width()), 0.0, 1.0) * dur);
         break;
     }
@@ -947,6 +927,7 @@ void MondjEditorView::mouseMoveEvent(QMouseEvent* e) {
         emit seekRequested(std::clamp(secAtX(pos.x()), 0.0, dur));
         break;
     case Drag::Pan:
+        m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
         m_t0 = m_pressT0 - (pos.x() - m_pressPos.x()) * m_span / std::max(1, width());
         ensureView();
         break;
@@ -956,7 +937,8 @@ void MondjEditorView::mouseMoveEvent(QMouseEvent* e) {
     case Drag::Marker:
     case Drag::SectionStart: {
         const double raw = m_pressTime + (pos.x() - m_pressPos.x()) * m_span / std::max(1, width());
-        const bool free = e->modifiers().testFlag(Qt::ShiftModifier) || m_dragSel.kind == MondjMarker::Anchor;
+        // un downbeat se pose ou on l'entend : jamais aimante
+        const bool free = e->modifiers().testFlag(Qt::ShiftModifier) || m_dragSel.kind == MondjMarker::Downbeat;
         m_dragTime = std::clamp(snapTime(raw, free), 0.0, dur);
         break;
     }
@@ -981,7 +963,7 @@ void MondjEditorView::mouseReleaseEvent(QMouseEvent* e) {
         break;
     case Drag::Slip:
         if (m_moved && std::abs(m_dragTime) > 0.0005) {
-            m_pSession->slip(m_dragTime, m_cuesFollow);
+            m_pSession->slip(m_dragTime);
         }
         break;
     case Drag::Marker:
@@ -998,11 +980,8 @@ void MondjEditorView::mouseReleaseEvent(QMouseEvent* e) {
             case MondjMarker::Phrase:
                 m_pSession->movePhrase(m_dragSel.idx, m_dragSel.sub, m_dragTime);
                 break;
-            case MondjMarker::Anchor:
-                m_pSession->moveAnchor(m_dragSel.idx, m_dragTime);
-                break;
             case MondjMarker::Downbeat:
-                m_pSession->setDownbeat(m_dragTime, m_cuesFollow);
+                m_pSession->moveDownbeat(m_dragSel.idx, m_dragTime);
                 break;
             default:
                 break;
@@ -1019,6 +998,13 @@ void MondjEditorView::mouseReleaseEvent(QMouseEvent* e) {
 void MondjEditorView::mouseDoubleClickEvent(QMouseEvent* e) {
     const QPoint pos = e->position().toPoint();
     const Rects r = rects();
+    if (r.overview.contains(pos)) {
+        const QRect o = r.overview.adjusted(10, 5, -10, -5);
+        const double at = std::clamp((pos.x() - o.left()) / static_cast<double>(o.width()), 0.0, 1.0) * durationSec();
+        emit seekRequested(at);
+        centerOn(at);
+        return;
+    }
     const double sec = snapTime(secAtX(pos.x()), e->modifiers().testFlag(Qt::ShiftModifier));
     if (r.cues.contains(pos)) {
         const int h = m_pSession->addHotCue(sec);
@@ -1033,7 +1019,21 @@ void MondjEditorView::mouseDoubleClickEvent(QMouseEvent* e) {
     }
 }
 
+void MondjEditorView::followPlayhead(bool playing) {
+    if (!playing || m_drag != Drag::None ||
+            QDateTime::currentMSecsSinceEpoch() - m_lastUserMoveMs < 3000) {
+        return;
+    }
+    const double head = playheadSec();
+    if (head < m_t0 || head > m_t0 + m_span * 0.92) {
+        m_t0 = head - m_span * 0.08;
+        ensureView();
+        update();
+    }
+}
+
 void MondjEditorView::wheelEvent(QWheelEvent* e) {
+    m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
     const double steps = e->angleDelta().y() / 120.0;
     if (e->modifiers().testFlag(Qt::ShiftModifier) || std::abs(e->angleDelta().x()) > std::abs(e->angleDelta().y())) {
         const double d = (e->angleDelta().x() != 0 ? e->angleDelta().x() : e->angleDelta().y()) / 120.0;
@@ -1058,59 +1058,56 @@ QHash<QString, QPointer<WMondjEditor>>& editors() {
     return s;
 }
 
+constexpr int kEditorWidth = 1180;
+constexpr int kEditorHeight = 620;
+
 const char* kWindowStyle = R"(
 QWidget#MondjEditor { background-color: #141417; }
-QWidget { color: #e9eaee; font-size: 12px; }
+QWidget { color: #e9eaee; font-size: 11px; }
 QWidget#Bar { background-color: #1b1c20; }
 QWidget#Panel { background-color: #141417; }
 QWidget#Inspector { background-color: #17181b; }
-QLabel#Title { font-size: 15px; font-weight: 700; }
-QLabel#TrackTitle { font-size: 14px; font-weight: 600; }
+QLabel#TrackTitle { font-size: 13px; font-weight: 600; }
 QLabel#Dim { color: #a4a7b0; }
-QLabel#Mini { color: #8b8e97; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
-QLabel#DeckA { background-color: #8b6cf6; color: #0d0d10; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
-QLabel#DeckB { background-color: #22c3b5; color: #0d0d10; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+QLabel#Mini { color: #8b8e97; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+QLabel#DeckA { background-color: #8b6cf6; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
+QLabel#DeckB { background-color: #22c3b5; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
 QLabel#Saved { color: #33d14a; }
-QLabel#Pos { font-size: 17px; font-weight: 600; }
-QLabel#Hint { color: #6b6e77; font-size: 11px; }
-QPushButton { background-color: #26272c; border: 0; border-radius: 6px; padding: 6px 10px; font-weight: 600; color: #e9eaee; }
+QLabel#Pos { font-size: 15px; font-weight: 600; }
+QPushButton { background-color: #26272c; border: 0; border-radius: 6px; padding: 5px 8px; font-weight: 600; color: #e9eaee; }
 QPushButton:hover { background-color: #303137; }
 QPushButton:disabled { color: #55575f; }
 QPushButton:checked { background-color: #e9eaee; color: #0d0d10; }
-QPushButton#Seg { background-color: transparent; padding: 4px 10px; border-radius: 4px; }
+QPushButton#Seg { background-color: transparent; padding: 3px 8px; border-radius: 4px; }
+QPushButton#Seg:hover { background-color: #2a2b30; }
 QPushButton#Seg:checked { background-color: #e9eaee; color: #0d0d10; }
-QPushButton#Chip { background-color: transparent; border: 1px solid #3a3b42; border-radius: 12px; padding: 3px 10px; }
+QPushButton#Chip { background-color: transparent; border: 1px solid #3a3b42; border-radius: 11px; padding: 2px 6px; }
 QPushButton#Chip:checked { background-color: #e9eaee; color: #0d0d10; border-color: #e9eaee; }
-QPushButton#Downbeat { background-color: transparent; border: 1px solid #e8a317; color: #e8a317; }
-QPushButton#Downbeat:hover { background-color: #2a2317; }
-QPushButton#Play { background-color: #121314; border: 2px solid #33d14a; font-size: 14px; }
+QPushButton#Downbeat { background-color: #e5484d; color: #ffffff; }
+QPushButton#Downbeat:hover { background-color: #f05a5f; }
+QPushButton#Play { background-color: #121314; border: 2px solid #33d14a; font-size: 13px; }
 QPushButton#Play:checked { background-color: #33d14a; color: #0d0d10; }
 QPushButton#LoopBtn:checked { background-color: #33d14a; color: #0d0d10; }
-QPushButton#Metro:checked { background-color: #e8a317; color: #0d0d10; }
 QPushButton#Add { background-color: #2f6bff; color: #ffffff; }
 QPushButton#Delete { background-color: #3a1d1f; color: #ff7a7a; }
-QPushButton#Done { background-color: #e9eaee; color: #0d0d10; padding: 6px 18px; font-size: 13px; }
 QPushButton#Ghost { background-color: transparent; color: #c9ccd3; }
 QPushButton#Outline { background-color: transparent; border: 1px solid #3a3b42; color: #c9ccd3; }
+QPushButton#Help { border-radius: 12px; padding: 0; }
 QWidget#SegBox { background-color: #1d1e23; border-radius: 6px; }
-QDoubleSpinBox { background-color: #1d1e23; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 15px; font-weight: 600; }
-QLineEdit { background-color: #26272c; border: 0; border-radius: 6px; padding: 6px 10px; }
-QComboBox { background-color: #26272c; border: 0; border-radius: 6px; padding: 6px 10px; font-weight: 600; }
+QDoubleSpinBox { background-color: #1d1e23; border: 0; border-radius: 6px; padding: 3px 6px; font-size: 13px; font-weight: 600; }
+QLineEdit { background-color: #26272c; border: 0; border-radius: 6px; padding: 4px 8px; }
+QComboBox { background-color: #26272c; border: 0; border-radius: 6px; padding: 4px 8px; font-weight: 600; }
 QComboBox QAbstractItemView { background-color: #1d1e23; color: #e9eaee; selection-background-color: #2f6bff; }
-QCheckBox { color: #c9ccd3; spacing: 6px; }
-QTreeWidget { background-color: #141417; border: 0; font-size: 13px; }
-QTreeWidget::item { height: 34px; border-bottom: 1px solid #1f2024; }
+QTreeWidget { background-color: #141417; border: 0; font-size: 12px; }
+QTreeWidget::item { height: 28px; }
 QTreeWidget::item:selected { background-color: #2a2b33; color: #e9eaee; }
-QSlider::groove:horizontal { height: 4px; background: #2a2b30; border-radius: 2px; }
-QSlider::sub-page:horizontal { background: #e9eaee; border-radius: 2px; }
-QSlider::handle:horizontal { background: #e9eaee; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }
 QMenu { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
 QMenu::item:selected { background-color: #2f6bff; }
-QScrollBar:vertical { background: #141417; width: 12px; margin: 0; }
-QScrollBar::handle:vertical { background: #4a4c55; min-height: 40px; border-radius: 4px; margin: 1px 3px; }
+QScrollBar:vertical { background: #141417; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #4a4c55; min-height: 40px; border-radius: 4px; margin: 1px 2px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: none; }
-QToolTip { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; }
+QToolTip { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42; padding: 4px; }
 )";
 
 QPushButton* makeButton(const QString& text, const QString& obj = QString(), QWidget* pParent = nullptr) {
@@ -1133,10 +1130,36 @@ QLabel* makeLabel(const QString& text, const QString& obj = QString()) {
 
 QWidget* vline() {
     auto* w = new QWidget();
-    w->setFixedSize(1, 28);
+    w->setFixedSize(1, 24);
     w->setStyleSheet(QStringLiteral("background-color: #2a2b30;"));
     return w;
 }
+
+// petite case de couleur pour la liste des reperes
+QIcon swatch(const QColor& c) {
+    QPixmap pm(12, 12);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(c);
+    p.drawRoundedRect(QRectF(1, 1, 10, 10), 2, 2);
+    return QIcon(pm);
+}
+
+const QString kShortcuts = QStringLiteral(
+        "Espace : lecture / pause\n"
+        "← → : un temps (le repère choisi, sinon la lecture)\n"
+        "Maj + ← → : une mesure\n"
+        "Ctrl + ← → : Slip de 1 ms (Maj : 10 ms)\n"
+        "X : Set Downbeat sous la tête de lecture\n"
+        "1 à 8 : hot cue A à H (le pose s'il est vide)\n"
+        "Suppr : effacer le repère choisi\n"
+        "Ctrl + Z / Ctrl + Y : Undo / Redo\n"
+        "Molette : zoom · Maj + molette : défiler\n"
+        "Alt + glisser sur la waveform : Slip\n"
+        "Vue d'ensemble : clic = déplacer la vue, double-clic = lecture ici\n"
+        "Double-clic dans la piste des cues : nouveau hot cue");
 } // namespace
 
 void WMondjEditor::openFor(const QString& group, QWidget* pAnyWidget) {
@@ -1144,7 +1167,11 @@ void WMondjEditor::openFor(const QString& group, QWidget* pAnyWidget) {
     if (!p) {
         QWidget* pTop = pAnyWidget ? pAnyWidget->window() : nullptr;
         p = new WMondjEditor(group, pTop);
-        p->resize(1560, 880);
+        if (pTop) {
+            const QRect g = pTop->geometry();
+            p->move(g.left() + std::max(0, (g.width() - kEditorWidth) / 2),
+                    g.top() + std::max(0, (g.height() - kEditorHeight) / 3));
+        }
     }
     p->show();
     p->raise();
@@ -1152,7 +1179,8 @@ void WMondjEditor::openFor(const QString& group, QWidget* pAnyWidget) {
 }
 
 WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
-        : QWidget(pParent, Qt::Window),
+        : QWidget(pParent,
+                  Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint),
           m_group(group),
           m_pSession(mondj::EditSession::forGroup(group)),
           m_pPrevPlay(std::make_unique<ControlProxy>(kPreview, QStringLiteral("play"), this)),
@@ -1164,6 +1192,8 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
     setAttribute(Qt::WA_DeleteOnClose);
     setObjectName(QStringLiteral("MondjEditor"));
     setStyleSheet(QString::fromLatin1(kWindowStyle));
+    // fenetre fixe : seulement le X (pas de reduction, pas d'agrandissement)
+    setFixedSize(kEditorWidth, kEditorHeight);
     build();
     connect(&PlayerInfo::instance(), &PlayerInfo::trackChanged, this, &WMondjEditor::slotTrackChanged);
     connect(m_pSession, &mondj::EditSession::changed, this, &WMondjEditor::refresh);
@@ -1207,13 +1237,16 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
                             .arg(std::max(1, b1 - b0 + 1));
         }
         m_pPositionInfo->setText(info);
-        m_pPlay->setChecked(m_pPrevPlay->get() > 0.0);
+        const bool playing = m_pPrevPlay->get() > 0.0;
+        m_pPlay->setChecked(playing);
         m_pLoop->setChecked(m_pPrevLoopOn->get() > 0.0);
         const double acc = m_pView->accuracyMs();
-        m_pAccuracy->setText(acc > 0.0 ? QStringLiteral("± %1 ms en moyenne").arg(acc, 0, 'f', 0) : QString());
+        m_pAccuracy->setText(acc > 0.0 ? QStringLiteral("Grid ± %1 ms").arg(acc, 0, 'f', 0) : QString());
         m_pAccuracy->setStyleSheet(acc < 10.0 ? QStringLiteral("color: #33d14a;")
                                               : (acc < 25.0 ? QStringLiteral("color: #e8a317;")
                                                             : QStringLiteral("color: #ff7a7a;")));
+        m_pZoomLabel->setText(QStringLiteral("%1 bars").arg(std::max(1.0, std::round(m_pView->spanBars()))));
+        m_pView->followPlayhead(playing);
         m_pView->update();
     });
     pTick->start(33);
@@ -1225,39 +1258,37 @@ void WMondjEditor::build() {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // ---- barre de titre
+    // ---- entete : deck, titre, artiste
     auto* top = new QWidget();
     top->setObjectName(QStringLiteral("Bar"));
-    top->setFixedHeight(50);
+    top->setFixedHeight(38);
     auto* tl = new QHBoxLayout(top);
-    tl->setContentsMargins(16, 0, 16, 0);
-    tl->setSpacing(14);
-    tl->addWidget(makeLabel(tr("Éditeur"), QStringLiteral("Title")));
-    const bool deckB = m_group.contains(QLatin1Char('2')) || m_group.contains(QLatin1Char('4'));
-    m_pDeckTag = makeLabel(QStringLiteral("DECK %1").arg(m_group.contains(QLatin1Char('1')) ? QStringLiteral("A")
-                                   : m_group.contains(QLatin1Char('2'))                 ? QStringLiteral("B")
-                                   : m_group.contains(QLatin1Char('3'))                 ? QStringLiteral("C")
-                                                                                        : QStringLiteral("D")),
-            deckB ? QStringLiteral("DeckB") : QStringLiteral("DeckA"));
+    tl->setContentsMargins(12, 0, 12, 0);
+    tl->setSpacing(10);
+    const QString deckLetter = m_group.contains(QLatin1Char('1')) ? QStringLiteral("A")
+            : m_group.contains(QLatin1Char('2'))                  ? QStringLiteral("B")
+            : m_group.contains(QLatin1Char('3'))                  ? QStringLiteral("C")
+                                                                  : QStringLiteral("D");
+    const bool deckB = deckLetter == QStringLiteral("B") || deckLetter == QStringLiteral("D");
+    m_pDeckTag = makeLabel(QStringLiteral("DECK ") + deckLetter, deckB ? QStringLiteral("DeckB") : QStringLiteral("DeckA"));
     tl->addWidget(m_pDeckTag);
-    auto* titles = new QVBoxLayout();
-    titles->setSpacing(0);
     m_pTitle = makeLabel(QString(), QStringLiteral("TrackTitle"));
+    m_pTitle->setMaximumWidth(560);
     m_pArtist = makeLabel(QString(), QStringLiteral("Dim"));
-    titles->addWidget(m_pTitle);
-    titles->addWidget(m_pArtist);
-    tl->addLayout(titles);
+    m_pArtist->setMaximumWidth(360);
+    tl->addWidget(m_pTitle);
+    tl->addWidget(m_pArtist);
     tl->addStretch(1);
-    m_pSaved = makeLabel(tr("● Enregistré automatiquement"), QStringLiteral("Saved"));
+    m_pSaved = makeLabel(tr("● Enregistré"), QStringLiteral("Saved"));
     tl->addWidget(m_pSaved);
     root->addWidget(top);
 
-    // ---- barre d'outils
+    // ---- outils
     auto* tools = new QWidget();
-    tools->setFixedHeight(54);
+    tools->setFixedHeight(40);
     auto* ol = new QHBoxLayout(tools);
-    ol->setContentsMargins(16, 0, 16, 0);
-    ol->setSpacing(8);
+    ol->setContentsMargins(12, 0, 12, 0);
+    ol->setSpacing(6);
     ol->addWidget(makeLabel(QStringLiteral("SNAP"), QStringLiteral("Mini")));
     auto* snapBox = new QWidget();
     snapBox->setObjectName(QStringLiteral("SegBox"));
@@ -1277,9 +1308,9 @@ void WMondjEditor::build() {
         m_pView->setSnap(static_cast<MondjEditorView::Snap>(id));
     });
     ol->addWidget(snapBox);
-    ol->addSpacing(10);
+    ol->addSpacing(4);
     ol->addWidget(vline());
-    ol->addSpacing(10);
+    ol->addSpacing(4);
     ol->addWidget(makeLabel(QStringLiteral("GRID"), QStringLiteral("Mini")));
     m_pBpm = new QDoubleSpinBox();
     m_pBpm->setRange(20.0, 400.0);
@@ -1288,7 +1319,7 @@ void WMondjEditor::build() {
     m_pBpm->setSuffix(QStringLiteral(" BPM"));
     m_pBpm->setButtonSymbols(QAbstractSpinBox::NoButtons);
     m_pBpm->setKeyboardTracking(false);
-    m_pBpm->setFixedWidth(118);
+    m_pBpm->setFixedWidth(96);
     connect(m_pBpm, &QDoubleSpinBox::editingFinished, this, [this]() {
         if (!m_updating && std::abs(m_pBpm->value() - m_pSession->bpm()) > 0.0001) {
             m_pSession->setBpm(m_pBpm->value());
@@ -1336,14 +1367,14 @@ void WMondjEditor::build() {
     slipL->setContentsMargins(2, 2, 2, 2);
     slipL->setSpacing(2);
     auto* slipLeft = makeButton(QStringLiteral("◀"), QStringLiteral("Seg"));
-    slipLeft->setToolTip(tr("Slip : toute la grille plus tôt (2 ms, Maj = 20 ms)"));
+    slipLeft->setToolTip(tr("Slip : toute la grille plus tôt (2 ms, Maj = 20 ms). Tout suit."));
     auto* slipLbl = makeLabel(QStringLiteral("Slip"));
-    slipLbl->setStyleSheet(QStringLiteral("font-weight: 600; padding: 0 4px;"));
+    slipLbl->setStyleSheet(QStringLiteral("font-weight: 600; padding: 0 2px;"));
     auto* slipRight = makeButton(QStringLiteral("▶"), QStringLiteral("Seg"));
-    slipRight->setToolTip(tr("Slip : toute la grille plus tard (2 ms, Maj = 20 ms)"));
+    slipRight->setToolTip(tr("Slip : toute la grille plus tard (2 ms, Maj = 20 ms). Tout suit."));
     auto slipBy = [this](double dir) {
         const bool big = QApplication::keyboardModifiers().testFlag(Qt::ShiftModifier);
-        m_pSession->slip(dir * (big ? 0.020 : 0.002), m_pFollow->isChecked());
+        m_pSession->slip(dir * (big ? 0.020 : 0.002));
     };
     connect(slipLeft, &QPushButton::clicked, this, [slipBy]() { slipBy(-1.0); });
     connect(slipRight, &QPushButton::clicked, this, [slipBy]() { slipBy(1.0); });
@@ -1351,45 +1382,41 @@ void WMondjEditor::build() {
     slipL->addWidget(slipLbl);
     slipL->addWidget(slipRight);
     ol->addWidget(slipBox);
-    m_pFollow = new QCheckBox(tr("Hot cues suivent"));
-    m_pFollow->setFocusPolicy(Qt::NoFocus);
-    m_pFollow->setToolTip(tr("Quand la grille glisse (Slip, Set Downbeat, SHIFT + jog), les hot cues bougent avec elle"));
-    m_pFollow->setChecked(ControlObject::get(ConfigKey(m_group, QStringLiteral("mondj_cues_follow"))) > 0.0);
-    connect(m_pFollow, &QCheckBox::toggled, this, [this](bool on) {
-        ControlObject::set(ConfigKey(m_group, QStringLiteral("mondj_cues_follow")), on ? 1.0 : 0.0);
-        m_pView->setCuesFollow(on);
-    });
-    ol->addWidget(m_pFollow);
-    auto* setDown = makeButton(QStringLiteral("Set Downbeat"), QStringLiteral("Downbeat"));
-    setDown->setToolTip(tr("Le temps sous la tête de lecture devient le premier temps de la mesure (X)"));
-    connect(setDown, &QPushButton::clicked, this, [this]() {
-        m_pSession->setDownbeat(playheadSec(), m_pFollow->isChecked());
-    });
+    auto* setDown = makeButton(QStringLiteral("+ Set Downbeat"), QStringLiteral("Downbeat"));
+    setDown->setToolTip(tr("Le temps sous la tête de lecture devient un « 1 », pile ici (X).\n"
+                           "La grille se corrige à partir de ce point ; ce qui est avant ne bouge pas.\n"
+                           "Hot cues, loops, sections et phrases suivent."));
+    connect(setDown, &QPushButton::clicked, this, [this]() { m_pSession->addDownbeat(playheadSec()); });
     ol->addWidget(setDown);
-    auto* anchor = makeButton(QStringLiteral("+ Anchor"));
-    anchor->setToolTip(tr("Épingle la grille sur un vrai temps ici (morceaux au tempo variable)"));
-    connect(anchor, &QPushButton::clicked, this, [this]() { m_pSession->addAnchor(playheadSec()); });
-    ol->addWidget(anchor);
+    ol->addSpacing(4);
+    ol->addWidget(vline());
+    ol->addSpacing(4);
+    ol->addWidget(makeLabel(QStringLiteral("ANALYZE"), QStringLiteral("Mini")));
+    auto* anaBox = new QWidget();
+    anaBox->setObjectName(QStringLiteral("SegBox"));
+    auto* al = new QHBoxLayout(anaBox);
+    al->setContentsMargins(2, 2, 2, 2);
+    al->setSpacing(2);
+    auto* fixed = makeButton(QStringLiteral("Fixed"), QStringLiteral("Seg"));
+    fixed->setToolTip(tr("Grille à tempo constant (électro, house)"));
+    auto* dynamic = makeButton(QStringLiteral("Dynamic"), QStringLiteral("Seg"));
+    dynamic->setToolTip(tr("Grille qui suit chaque vrai temps (musiciens, tempo qui varie)"));
+    connect(fixed, &QPushButton::clicked, this, [this]() { m_pSession->analyzeFixed(); });
+    connect(dynamic, &QPushButton::clicked, this, [this]() { m_pSession->analyzeDynamic(); });
+    al->addWidget(fixed);
+    al->addWidget(dynamic);
+    ol->addWidget(anaBox);
     ol->addStretch(1);
-    m_pMetronome = makeButton(QStringLiteral("♩ Metronome"), QStringLiteral("Metro"));
-    m_pMetronome->setCheckable(true);
-    m_pMetronome->setToolTip(tr("Un clic sur chaque temps de la grille, dans le casque"));
-    connect(m_pMetronome, &QPushButton::toggled, this, [this](bool on) { setMetronome(on); });
-    ol->addWidget(m_pMetronome);
-    ol->addSpacing(12);
-    ol->addWidget(makeLabel(QStringLiteral("ZOOM"), QStringLiteral("Mini")));
     auto* zOut = makeButton(QStringLiteral("−"));
+    zOut->setFixedWidth(26);
     auto* zIn = makeButton(QStringLiteral("+"));
-    m_pZoom = new QSlider(Qt::Horizontal);
-    m_pZoom->setRange(0, 100);
-    m_pZoom->setFixedWidth(110);
-    m_pZoom->setFocusPolicy(Qt::NoFocus);
+    zIn->setFixedWidth(26);
     m_pZoomLabel = makeLabel(QString(), QStringLiteral("Dim"));
-    m_pZoomLabel->setFixedWidth(70);
+    m_pZoomLabel->setFixedWidth(56);
+    m_pZoomLabel->setAlignment(Qt::AlignCenter);
     ol->addWidget(zOut);
-    ol->addWidget(m_pZoom);
-    ol->addWidget(zIn);
     ol->addWidget(m_pZoomLabel);
+    ol->addWidget(zIn);
     root->addWidget(tools);
 
     // ---- corps
@@ -1398,18 +1425,18 @@ void WMondjEditor::build() {
     auto* work = new QVBoxLayout();
     work->setSpacing(0);
     m_pView = new MondjEditorView(m_group, this);
+    m_pView->setFixedWidth(kEditorWidth - 330);
     work->addWidget(m_pView, 1);
-    // pied de la zone de travail : justesse (texte) et transport
     auto* trans = new QWidget();
-    trans->setFixedHeight(58);
+    trans->setFixedHeight(46);
     auto* trl = new QHBoxLayout(trans);
-    trl->setContentsMargins(16, 0, 16, 0);
-    trl->setSpacing(10);
+    trl->setContentsMargins(12, 0, 12, 0);
+    trl->setSpacing(8);
     auto* prev = makeButton(QStringLiteral("⏮"));
     prev->setToolTip(tr("Repère précédent"));
     m_pPlay = makeButton(QStringLiteral("▶"), QStringLiteral("Play"));
     m_pPlay->setCheckable(true);
-    m_pPlay->setFixedWidth(60);
+    m_pPlay->setFixedWidth(48);
     auto* next = makeButton(QStringLiteral("⏭"));
     next->setToolTip(tr("Repère suivant"));
     m_pLoop = makeButton(QStringLiteral("⟳ Loop 4 beats"), QStringLiteral("LoopBtn"));
@@ -1427,39 +1454,44 @@ void WMondjEditor::build() {
     trl->addWidget(m_pPlay);
     trl->addWidget(next);
     trl->addWidget(m_pLoop);
-    trl->addWidget(vline());
     auto* posBox = new QVBoxLayout();
     posBox->setSpacing(0);
     m_pPosition = makeLabel(QString(), QStringLiteral("Pos"));
     m_pPositionInfo = makeLabel(QString(), QStringLiteral("Dim"));
+    m_pPosition->setFixedWidth(270);
+    m_pPositionInfo->setFixedWidth(270);
     posBox->addWidget(m_pPosition);
     posBox->addWidget(m_pPositionInfo);
+    trl->addSpacing(6);
     trl->addLayout(posBox);
     trl->addStretch(1);
     m_pAccuracy = makeLabel(QString());
+    m_pAccuracy->setFixedWidth(90);
+    m_pAccuracy->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_pAccuracy->setToolTip(tr("Écart moyen entre la grille et les coups de grosse caisse"));
     trl->addWidget(m_pAccuracy);
-    trl->addSpacing(12);
-    trl->addWidget(makeLabel(tr("Espace play · ← → beat · Maj+← → bar · Ctrl+← → slip · X set downbeat · "
-                                "1–8 hot cues · Suppr effacer · molette zoom · Alt+glisser slip"),
-            QStringLiteral("Hint")));
+    auto* help = makeButton(QStringLiteral("?"), QStringLiteral("Help"));
+    help->setFixedSize(24, 24);
+    help->setToolTip(kShortcuts);
+    trl->addWidget(help);
     work->addWidget(trans);
-    body->addLayout(work, 1);
+    body->addLayout(work);
 
     // ---- panneau des reperes
     auto* panel = new QWidget();
     panel->setObjectName(QStringLiteral("Panel"));
-    panel->setFixedWidth(400);
+    panel->setFixedWidth(330);
     panel->setStyleSheet(QStringLiteral("QWidget#Panel { border-left: 1px solid #26272c; }"));
     auto* pl = new QVBoxLayout(panel);
     pl->setContentsMargins(0, 0, 0, 0);
     pl->setSpacing(0);
     auto* head = new QWidget();
     auto* hl = new QVBoxLayout(head);
-    hl->setContentsMargins(16, 12, 16, 8);
-    hl->setSpacing(10);
+    hl->setContentsMargins(12, 8, 12, 6);
+    hl->setSpacing(6);
     auto* hRow = new QHBoxLayout();
     auto* markersLbl = makeLabel(QStringLiteral("Markers"));
-    markersLbl->setStyleSheet(QStringLiteral("font-size: 14px; font-weight: 700;"));
+    markersLbl->setStyleSheet(QStringLiteral("font-size: 13px; font-weight: 700;"));
     hRow->addWidget(markersLbl);
     m_pCount = makeLabel(QString(), QStringLiteral("Dim"));
     hRow->addWidget(m_pCount);
@@ -1468,43 +1500,42 @@ void WMondjEditor::build() {
     connect(add, &QPushButton::clicked, this, [this, add]() {
         QMenu menu(this);
         menu.addAction(QStringLiteral("Hot Cue"), this, [this]() { addAtPlayhead(0); });
-        menu.addAction(QStringLiteral("Loop 4 beats"), this, [this]() { addAtPlayhead(1); });
+        menu.addAction(QStringLiteral("Saved Loop (4 beats)"), this, [this]() { addAtPlayhead(1); });
+        menu.addAction(QStringLiteral("Active Loop (4 beats)"), this, [this]() { addAtPlayhead(5); });
         QMenu* sec = menu.addMenu(QStringLiteral("Section"));
         for (const QString& s : kSectionTypes) {
             sec->addAction(s, this, [this, s]() { addAtPlayhead(2, s); });
         }
         menu.addAction(QStringLiteral("Phrase"), this, [this]() { addAtPlayhead(3); });
-        menu.addAction(QStringLiteral("Anchor"), this, [this]() { addAtPlayhead(4); });
+        menu.addAction(QStringLiteral("Downbeat"), this, [this]() { addAtPlayhead(4); });
         menu.exec(add->mapToGlobal(QPoint(0, add->height())));
     });
     hRow->addWidget(add);
     hl->addLayout(hRow);
-    auto* chips = new QHBoxLayout();
-    chips->setSpacing(6);
+    auto* chips = new QGridLayout();
+    chips->setHorizontalSpacing(4);
+    chips->setVerticalSpacing(4);
     m_pFilterGroup = new QButtonGroup(this);
     const QStringList chipNames = {QStringLiteral("All"),
             QStringLiteral("Hot Cues"),
+            QStringLiteral("Loops"),
             QStringLiteral("Sections"),
             QStringLiteral("Phrases"),
-            QStringLiteral("Grid"),
-            QStringLiteral("Loops")};
+            QStringLiteral("Downbeats")};
     const QStringList chipKeys = {QStringLiteral("all"),
             QStringLiteral("cue"),
+            QStringLiteral("loop"),
             QStringLiteral("section"),
             QStringLiteral("phrase"),
-            QStringLiteral("grid"),
-            QStringLiteral("loop")};
+            QStringLiteral("grid")};
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* b = makeButton(chipNames[i], QStringLiteral("Chip"));
         b->setCheckable(true);
         b->setChecked(i == 0);
-        b->setProperty("filterKey", chipKeys[i]);
-        b->setProperty("baseText", chipNames[i]);
         m_pFilterGroup->addButton(b, i);
         m_filterButtons.push_back(b);
-        chips->addWidget(b);
+        chips->addWidget(b, i / 3, i % 3);
     }
-    chips->addStretch(1);
     connect(m_pFilterGroup, &QButtonGroup::idClicked, this, [this, chipKeys](int id) {
         m_filter = chipKeys.value(id, QStringLiteral("all"));
         updateList();
@@ -1512,20 +1543,20 @@ void WMondjEditor::build() {
     hl->addLayout(chips);
     pl->addWidget(head);
     m_pList = new QTreeWidget();
-    m_pList->setColumnCount(4);
+    m_pList->setColumnCount(3);
     m_pList->setHeaderHidden(true);
     m_pList->setRootIsDecorated(false);
     m_pList->setIndentation(0);
     m_pList->setFocusPolicy(Qt::NoFocus);
     m_pList->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_pList->setIconSize(QSize(12, 12));
+    m_pList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_pList->header()->setStretchLastSection(false);
     m_pList->header()->setSectionResizeMode(0, QHeaderView::Fixed);
     m_pList->header()->setSectionResizeMode(1, QHeaderView::Stretch);
     m_pList->header()->setSectionResizeMode(2, QHeaderView::Fixed);
-    m_pList->header()->setSectionResizeMode(3, QHeaderView::Fixed);
-    m_pList->setColumnWidth(0, 34);
-    m_pList->setColumnWidth(2, 56);
-    m_pList->setColumnWidth(3, 78);
+    m_pList->setColumnWidth(0, 98);
+    m_pList->setColumnWidth(2, 44);
     connect(m_pList, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem* it, int) {
         if (!it) {
             return;
@@ -1536,6 +1567,7 @@ void WMondjEditor::build() {
         s.sub = it->data(0, Qt::UserRole + 2).toInt();
         select(s);
         if (const MondjMarker* m = findMarker(m_markers, s)) {
+            seek(m->t);
             m_pView->centerOn(m->t);
         }
     });
@@ -1546,42 +1578,35 @@ void WMondjEditor::build() {
     m_pInspector->setObjectName(QStringLiteral("Inspector"));
     m_pInspector->setStyleSheet(QStringLiteral("QWidget#Inspector { border-top: 1px solid #26272c; }"));
     auto* il = new QVBoxLayout(m_pInspector);
-    il->setContentsMargins(16, 12, 16, 14);
-    il->setSpacing(10);
+    il->setContentsMargins(12, 8, 12, 10);
+    il->setSpacing(6);
     auto* selRow = new QHBoxLayout();
     m_pSelTag = makeLabel(QString());
-    m_pSelTag->setFixedSize(24, 20);
-    m_pSelTag->setAlignment(Qt::AlignCenter);
+    m_pSelTag->setFixedSize(12, 12);
     m_pSelName = makeLabel(QString());
-    m_pSelName->setStyleSheet(QStringLiteral("font-size: 14px; font-weight: 600;"));
+    m_pSelName->setStyleSheet(QStringLiteral("font-size: 12px; font-weight: 600;"));
     m_pSelWhere = makeLabel(QString(), QStringLiteral("Dim"));
     selRow->addWidget(m_pSelTag);
     selRow->addWidget(m_pSelName, 1);
     selRow->addWidget(m_pSelWhere);
     il->addLayout(selRow);
     auto* fields = new QHBoxLayout();
-    auto* typeCol = new QVBoxLayout();
-    typeCol->addWidget(makeLabel(QStringLiteral("TYPE"), QStringLiteral("Mini")));
     m_pType = new QComboBox();
     m_pType->setFocusPolicy(Qt::ClickFocus);
-    typeCol->addWidget(m_pType);
-    auto* nameCol = new QVBoxLayout();
-    nameCol->addWidget(makeLabel(QStringLiteral("NOM"), QStringLiteral("Mini")));
     m_pName = new QLineEdit();
-    nameCol->addWidget(m_pName);
-    fields->addLayout(typeCol, 1);
-    fields->addLayout(nameCol, 1);
+    m_pName->setPlaceholderText(tr("Nom"));
+    fields->addWidget(m_pType, 1);
+    fields->addWidget(m_pName, 1);
     il->addLayout(fields);
-    connect(m_pType, &QComboBox::activated, this, [this](int) {
+    connect(m_pType, &QComboBox::activated, this, [this](int index) {
         if (m_updating) {
             return;
         }
-        const QString v = m_pType->currentText();
         if (m_sel.kind == MondjMarker::HotCue || m_sel.kind == MondjMarker::Loop) {
             const double beat = m_pSession->bpm() > 0.0 ? 60.0 / m_pSession->bpm() : 0.5;
-            m_pSession->setCueType(m_sel.idx, v == QStringLiteral("Loop"), 4.0 * beat);
+            m_pSession->setCueKind(m_sel.idx, index, 4.0 * beat);
         } else if (m_sel.kind == MondjMarker::Section) {
-            m_pSession->setSectionType(m_sel.idx, v);
+            m_pSession->setSectionType(m_sel.idx, m_pType->currentText());
         }
     });
     connect(m_pName, &QLineEdit::editingFinished, this, [this]() {
@@ -1589,25 +1614,8 @@ void WMondjEditor::build() {
             m_pSession->setCueLabel(m_sel.idx, m_pName->text().trimmed());
         }
     });
-    auto* sw = new QHBoxLayout();
-    sw->setSpacing(6);
-    for (const QString& c : kPalette) {
-        auto* b = makeButton(QString());
-        b->setFixedSize(24, 24);
-        b->setProperty("rgb", c);
-        b->setStyleSheet(QStringLiteral("QPushButton { background-color: %1; border-radius: 12px; padding: 0; }").arg(c));
-        connect(b, &QPushButton::clicked, this, [this, c]() {
-            if (m_sel.kind == MondjMarker::HotCue || m_sel.kind == MondjMarker::Loop) {
-                m_pSession->setCueColor(m_sel.idx, QColor(c).rgb() & 0xffffff);
-            }
-        });
-        m_swatches.push_back(b);
-        sw->addWidget(b);
-    }
-    sw->addStretch(1);
-    il->addLayout(sw);
     auto* nudges = new QHBoxLayout();
-    nudges->setSpacing(4);
+    nudges->setSpacing(3);
     struct N {
         const char* t;
         double v;
@@ -1621,6 +1629,7 @@ void WMondjEditor::build() {
             {"+1 bar", 4.0, false}};
     for (const N& n : ns) {
         auto* b = makeButton(QString::fromUtf8(n.t));
+        b->setStyleSheet(QStringLiteral("padding: 4px 2px; font-size: 10px;"));
         const double v = n.v;
         const bool ms = n.ms;
         connect(b, &QPushButton::clicked, this, [this, v, ms]() { nudge(v, ms); });
@@ -1629,6 +1638,7 @@ void WMondjEditor::build() {
     }
     il->addLayout(nudges);
     auto* acts = new QHBoxLayout();
+    acts->setSpacing(4);
     m_pSnapBeat = makeButton(QStringLiteral("Snap to beat"));
     m_pGoTo = makeButton(QStringLiteral("Go to"));
     m_pDelete = makeButton(QStringLiteral("Delete"), QStringLiteral("Delete"));
@@ -1661,8 +1671,8 @@ void WMondjEditor::build() {
         case MondjMarker::Phrase:
             m_pSession->deletePhrase(m_sel.idx, m_sel.sub);
             break;
-        case MondjMarker::Anchor:
-            m_pSession->removeAnchor(m_sel.idx);
+        case MondjMarker::Downbeat:
+            m_pSession->removeDownbeat(m_sel.idx);
             break;
         default:
             return;
@@ -1677,22 +1687,21 @@ void WMondjEditor::build() {
     body->addWidget(panel);
     root->addLayout(body, 1);
 
-    // ---- pied
+    // ---- pied : Undo / Redo seulement
     auto* foot = new QWidget();
     foot->setObjectName(QStringLiteral("Bar"));
-    foot->setFixedHeight(54);
+    foot->setFixedHeight(40);
     auto* fl = new QHBoxLayout(foot);
-    fl->setContentsMargins(16, 0, 16, 0);
-    fl->setSpacing(10);
+    fl->setContentsMargins(12, 0, 12, 0);
+    fl->setSpacing(8);
     m_pUndo = makeButton(QStringLiteral("↶ Undo"));
     m_pRedo = makeButton(QStringLiteral("↷ Redo"));
     connect(m_pUndo, &QPushButton::clicked, this, [this]() { m_pSession->undo(); });
     connect(m_pRedo, &QPushButton::clicked, this, [this]() { m_pSession->redo(); });
-    m_pHistory = makeLabel(QString(), QStringLiteral("Dim"));
     fl->addWidget(m_pUndo);
     fl->addWidget(m_pRedo);
-    fl->addWidget(m_pHistory, 1);
-    auto* reanalyze = makeButton(QStringLiteral("Re-analyze"), QStringLiteral("Ghost"));
+    fl->addStretch(1);
+    auto* reanalyze = makeButton(QStringLiteral("Re-analyze sections"), QStringLiteral("Ghost"));
     reanalyze->setToolTip(tr("Refait l'analyse des sections et des phrases"));
     connect(reanalyze, &QPushButton::clicked, this, [this]() {
         m_pSession->reanalyze();
@@ -1701,40 +1710,19 @@ void WMondjEditor::build() {
     auto* reset = makeButton(QStringLiteral("Reset to analysis"), QStringLiteral("Outline"));
     reset->setToolTip(tr("Remet la grille et la structure comme l'analyse les avait trouvées"));
     connect(reset, &QPushButton::clicked, this, [this]() { m_pSession->resetToAnalysis(); });
-    auto* done = makeButton(QStringLiteral("Terminé"), QStringLiteral("Done"));
-    connect(done, &QPushButton::clicked, this, [this]() { close(); });
     fl->addWidget(reanalyze);
     fl->addWidget(reset);
-    fl->addWidget(done);
     root->addWidget(foot);
 
     // ---- zoom
-    auto barsForSlider = [](int v) { return std::pow(2.0, v / 100.0 * 7.0); }; // 1 a 128 mesures
-    connect(m_pZoom, &QSlider::valueChanged, this, [this, barsForSlider](int v) {
-        if (!m_updating) {
-            m_pView->setSpanBars(barsForSlider(v));
-            m_pZoomLabel->setText(QStringLiteral("%1 bars").arg(std::round(m_pView->spanBars())));
-        }
-    });
-    auto syncZoom = [this]() {
-        const double bars = std::max(1.0, m_pView->spanBars());
-        m_updating = true;
-        m_pZoom->setValue(static_cast<int>(std::round(std::log2(bars) / 7.0 * 100.0)));
-        m_updating = false;
-        m_pZoomLabel->setText(QStringLiteral("%1 bars").arg(std::round(m_pView->spanBars())));
-    };
-    connect(m_pView, &MondjEditorView::zoomChanged, this, syncZoom);
-    connect(zIn, &QPushButton::clicked, this, [this, syncZoom]() {
+    connect(zIn, &QPushButton::clicked, this, [this]() {
         m_pView->setSpanBars(std::max(1.0, m_pView->spanBars() / 2.0));
-        syncZoom();
     });
-    connect(zOut, &QPushButton::clicked, this, [this, syncZoom]() {
+    connect(zOut, &QPushButton::clicked, this, [this]() {
         m_pView->setSpanBars(std::min(128.0, m_pView->spanBars() * 2.0));
-        syncZoom();
     });
     connect(m_pView, &MondjEditorView::selected, this, [this](const MondjSelection& s) { select(s); });
     connect(m_pView, &MondjEditorView::seekRequested, this, [this](double sec) { seek(sec); });
-    m_pView->setCuesFollow(m_pFollow->isChecked());
 }
 
 void WMondjEditor::connectTrack(const TrackPointer& pTrack) {
@@ -1797,13 +1785,17 @@ void WMondjEditor::seek(double sec) {
 void WMondjEditor::refresh() {
     m_updating = true;
     TrackPointer t = m_pSession->track();
-    m_pTitle->setText(t ? t->getTitle() : tr("Aucune piste"));
+    const QFontMetrics fmT(m_pTitle->font());
+    m_pTitle->setText(t ? fmT.elidedText(t->getTitle(), Qt::ElideRight, 540) : tr("Aucune piste"));
     if (t) {
         const int secs = static_cast<int>(t->getDuration());
-        m_pArtist->setText(QStringLiteral("%1 · %2:%3")
-                                   .arg(t->getArtist())
-                                   .arg(secs / 60)
-                                   .arg(secs % 60, 2, 10, QChar('0')));
+        const QFontMetrics fmA(m_pArtist->font());
+        m_pArtist->setText(fmA.elidedText(QStringLiteral("%1 · %2:%3")
+                                                  .arg(t->getArtist())
+                                                  .arg(secs / 60)
+                                                  .arg(secs % 60, 2, 10, QChar('0')),
+                Qt::ElideRight,
+                340));
     } else {
         m_pArtist->setText(QString());
     }
@@ -1819,12 +1811,10 @@ void WMondjEditor::refresh() {
     m_pView->setSelection(m_sel);
     updateList();
     updateInspector();
-    const QStringList h = m_pSession->history();
     m_pUndo->setEnabled(m_pSession->canUndo());
     m_pRedo->setEnabled(m_pSession->canRedo());
-    m_pHistory->setText(h.isEmpty() ? tr("Aucune modification")
-                                    : tr("%n modification(s) : ", "", static_cast<int>(h.size())) +
-                    QStringList(h.mid(0, 3)).join(QStringLiteral(", ")) + (h.size() > 3 ? QStringLiteral("…") : QString()));
+    m_pUndo->setToolTip(m_pSession->canUndo() ? tr("Annuler : %1").arg(m_pSession->nextUndo()) : QString());
+    m_pRedo->setToolTip(m_pSession->canRedo() ? tr("Rétablir : %1").arg(m_pSession->nextRedo()) : QString());
     m_updating = false;
 }
 
@@ -1850,7 +1840,7 @@ void WMondjEditor::updateList() {
             return m.kind == MondjMarker::Phrase;
         }
         if (m_filter == QStringLiteral("grid")) {
-            return m.kind == MondjMarker::Anchor || m.kind == MondjMarker::Downbeat;
+            return m.kind == MondjMarker::Downbeat;
         }
         return true;
     };
@@ -1858,34 +1848,20 @@ void WMondjEditor::updateList() {
     mondj::SectionControl* c = m_pSession->sections();
     const mondj::SectionData d = c ? c->data() : mondj::SectionData();
     const std::vector<double> downs = downbeatsOf(d, beats);
-    int counts[6] = {0, 0, 0, 0, 0, 0};
     int shown = 0;
     for (const auto& m : m_markers) {
-        const int k = m.kind == MondjMarker::HotCue ? 1
-                : m.kind == MondjMarker::Section    ? 2
-                : m.kind == MondjMarker::Phrase     ? 3
-                : (m.kind == MondjMarker::Anchor || m.kind == MondjMarker::Downbeat) ? 4
-                                                                                      : 5;
-        counts[k]++;
-        counts[0]++;
         if (!pass(m)) {
             continue;
         }
         ++shown;
         auto* it = new QTreeWidgetItem(m_pList);
-        it->setText(0, m.tag);
-        it->setTextAlignment(0, Qt::AlignCenter);
-        it->setBackground(0, m.color);
-        it->setForeground(0, QColor("#0b0b0e"));
-        QFont bold = it->font(0);
-        bold.setBold(true);
-        it->setFont(0, bold);
+        it->setIcon(0, swatch(m.color));
+        it->setText(0, m.type);
+        it->setForeground(0, QColor("#a4a7b0"));
         it->setText(1, m.name);
-        it->setText(2, barBeat(beats, downs, m.t));
-        it->setForeground(2, QColor("#a4a7b0"));
-        it->setText(3, fmtTime(m.t));
-        it->setForeground(3, QColor("#a4a7b0"));
-        it->setTextAlignment(3, Qt::AlignRight | Qt::AlignVCenter);
+        it->setText(2, barBeat(beats, downs, m.t).section(QLatin1Char('.'), 0, 0));
+        it->setForeground(2, QColor("#8b8e97"));
+        it->setToolTip(1, QStringLiteral("%1 · %2").arg(m.name, fmtTime(m.t)));
         it->setData(0, Qt::UserRole, m.kind);
         it->setData(0, Qt::UserRole + 1, m.idx);
         it->setData(0, Qt::UserRole + 2, m.sub);
@@ -1893,11 +1869,6 @@ void WMondjEditor::updateList() {
             it->setSelected(true);
             m_pList->scrollToItem(it);
         }
-    }
-    for (size_t i = 0; i < m_filterButtons.size() && i < 6; ++i) {
-        m_filterButtons[i]->setText(QStringLiteral("%1  %2")
-                                            .arg(m_filterButtons[i]->property("baseText").toString())
-                                            .arg(counts[i]));
     }
     m_pCount->setText(QString::number(shown));
     m_updating = was;
@@ -1917,8 +1888,7 @@ void WMondjEditor::updateInspector() {
     m_pInspector->setEnabled(m != nullptr);
     m_pType->clear();
     if (!m) {
-        m_pSelTag->setText(QString());
-        m_pSelTag->setStyleSheet(QStringLiteral("background-color: #26272c; border-radius: 4px;"));
+        m_pSelTag->setStyleSheet(QStringLiteral("background-color: #26272c; border-radius: 2px;"));
         m_pSelName->setText(tr("Choisis un repère"));
         m_pSelWhere->setText(QString());
         m_pName->setText(QString());
@@ -1928,15 +1898,13 @@ void WMondjEditor::updateInspector() {
     const std::vector<double> beats = m_pSession->beats();
     mondj::SectionControl* c = m_pSession->sections();
     const mondj::SectionData d = c ? c->data() : mondj::SectionData();
-    m_pSelTag->setText(m->tag);
-    m_pSelTag->setStyleSheet(QStringLiteral("background-color: %1; color: #0b0b0e; border-radius: 4px; font-weight: 700;")
-                                     .arg(m->color.name()));
-    m_pSelName->setText(m->name);
+    m_pSelTag->setStyleSheet(QStringLiteral("background-color: %1; border-radius: 2px;").arg(m->color.name()));
+    m_pSelName->setText(m->type + QStringLiteral(" · ") + m->name);
     m_pSelWhere->setText(QStringLiteral("bar %1 · %2").arg(barBeat(beats, downbeatsOf(d, beats), m->t), fmtTime(m->t)));
     const bool cue = m->kind == MondjMarker::HotCue || m->kind == MondjMarker::Loop;
     if (cue) {
-        m_pType->addItems({QStringLiteral("Hot Cue"), QStringLiteral("Loop")});
-        m_pType->setCurrentIndex(m->kind == MondjMarker::Loop ? 1 : 0);
+        m_pType->addItems({QStringLiteral("Hot Cue"), QStringLiteral("Saved Loop"), QStringLiteral("Active Loop")});
+        m_pType->setCurrentIndex(m->kind == MondjMarker::HotCue ? 0 : (m->active ? 2 : 1));
     } else if (m->kind == MondjMarker::Section) {
         m_pType->addItems(kSectionTypes);
         const auto& s = d.sections[static_cast<size_t>(std::clamp(m->idx, 0, static_cast<int>(d.sections.size()) - 1))];
@@ -1946,19 +1914,10 @@ void WMondjEditor::updateInspector() {
     }
     m_pType->setEnabled(cue || m->kind == MondjMarker::Section);
     m_pName->setEnabled(cue);
-    m_pName->setText(cue ? m->name : m->type);
-    for (auto* b : m_swatches) {
-        b->setEnabled(cue);
-        const bool on = cue && QColor(b->property("rgb").toString()).rgb() == m->color.rgb();
-        b->setStyleSheet(QStringLiteral("QPushButton { background-color: %1; border-radius: 12px; padding: 0; border: 2px solid %2; }")
-                                 .arg(b->property("rgb").toString(), on ? QStringLiteral("#ffffff") : QStringLiteral("transparent")));
-    }
-    const bool downbeat = m->kind == MondjMarker::Downbeat;
-    for (size_t i = 0; i < m_nudges.size(); ++i) {
-        // le Downbeat ne bouge pas d'une mesure entiere (ce serait le meme « 1 »)
-        m_nudges[i]->setEnabled(!(downbeat && (i == 0 || i == 5)));
-    }
-    m_pDelete->setEnabled(!downbeat);
+    TrackPointer t = m_pSession->track();
+    CuePointer pCue = (cue && t) ? t->findHotcueByIndex(m->idx) : CuePointer();
+    m_pName->setText(pCue ? pCue->getLabel() : QString());
+    m_pDelete->setEnabled(true);
     m_updating = was;
 }
 
@@ -1967,7 +1926,6 @@ void WMondjEditor::moveSelectedTo(double sec) {
     if (!m) {
         return;
     }
-    const bool follow = m_pFollow->isChecked();
     switch (m->kind) {
     case MondjMarker::HotCue:
     case MondjMarker::Loop:
@@ -1979,11 +1937,8 @@ void WMondjEditor::moveSelectedTo(double sec) {
     case MondjMarker::Phrase:
         m_pSession->movePhrase(m->idx, m->sub, sec);
         break;
-    case MondjMarker::Anchor:
-        m_pSession->moveAnchor(m->idx, sec);
-        break;
     case MondjMarker::Downbeat:
-        m_pSession->setDownbeat(sec, follow);
+        m_pSession->moveDownbeat(m->idx, sec);
         break;
     default:
         break;
@@ -1996,11 +1951,7 @@ void WMondjEditor::nudge(double v, bool isMs) {
         return;
     }
     if (isMs) {
-        if (m->kind == MondjMarker::Downbeat) {
-            m_pSession->slip(v, m_pFollow->isChecked()); // le « 1 » glisse avec toute la grille
-        } else {
-            moveSelectedTo(m->t + v);
-        }
+        moveSelectedTo(m->t + v);
         return;
     }
     const std::vector<double> b = m_pSession->beats();
@@ -2015,6 +1966,7 @@ void WMondjEditor::nudge(double v, bool isMs) {
 void WMondjEditor::addAtPlayhead(int what, const QString& label) {
     const double head = playheadSec();
     const double t = m_pView->snapTime(head);
+    const double beat = m_pSession->bpm() > 0.0 ? 60.0 / m_pSession->bpm() : 0.5;
     MondjSelection s;
     switch (what) {
     case 0: {
@@ -2025,9 +1977,9 @@ void WMondjEditor::addAtPlayhead(int what, const QString& label) {
         }
         break;
     }
-    case 1: {
-        const double beat = m_pSession->bpm() > 0.0 ? 60.0 / m_pSession->bpm() : 0.5;
-        const int h = m_pSession->addLoop(t, 4.0 * beat);
+    case 1:
+    case 5: {
+        const int h = m_pSession->addLoop(t, 4.0 * beat, what == 5);
         if (h >= 0) {
             s.kind = MondjMarker::Loop;
             s.idx = h;
@@ -2041,7 +1993,7 @@ void WMondjEditor::addAtPlayhead(int what, const QString& label) {
         m_pSession->addPhrase(t);
         break;
     case 4:
-        m_pSession->addAnchor(head); // une ancre se pose sur le vrai temps entendu
+        m_pSession->addDownbeat(head); // un downbeat se pose sur le vrai temps entendu
         break;
     default:
         break;
@@ -2074,37 +2026,9 @@ void WMondjEditor::stepMarker(int dir) {
     }
 }
 
-void WMondjEditor::setMetronome(bool on) {
-    const auto pEM = mondj::Services::effectsManager;
-    if (!pEM) {
-        return;
-    }
-    if (on) {
-        // 5e unite d'effets : le metronome de Mixxx seul, cale sur la grille de la pre-ecoute
-        EffectChainPointer pChain = pEM->getStandardEffectChain(4);
-        if (pChain) {
-            const EffectManifestPointer pManifest = pEM->getBackendManager()->getManifest(
-                    MetronomeEffect::getId(), EffectBackendType::BuiltIn);
-            const auto& effectSlots = pChain->getEffectSlots();
-            for (int i = 0; i < effectSlots.size(); ++i) {
-                if (effectSlots.at(i)) {
-                    effectSlots.at(i)->loadEffectWithDefaults(i == 0 ? pManifest : EffectManifestPointer());
-                }
-            }
-        }
-        ControlObject::set(ConfigKey(kMetronomeUnit, QStringLiteral("mix_mode")), 0.0); // D/W
-        ControlObject::set(ConfigKey(kMetronomeUnit, QStringLiteral("mix")), 1.0);
-        ControlObject::set(ConfigKey(kMetronomeUnit, QStringLiteral("enabled")), 1.0);
-        ControlObject::set(ConfigKey(QStringLiteral("[EffectRack1_EffectUnit5_Effect1]"), QStringLiteral("enabled")), 1.0);
-    }
-    ControlObject::set(ConfigKey(kMetronomeUnit, QStringLiteral("group_") + kPreview + QStringLiteral("_enable")),
-            on ? 1.0 : 0.0);
-}
-
 void WMondjEditor::keyPressEvent(QKeyEvent* e) {
     const bool shift = e->modifiers().testFlag(Qt::ShiftModifier);
     const bool ctrl = e->modifiers().testFlag(Qt::ControlModifier);
-    const bool follow = m_pFollow->isChecked();
     switch (e->key()) {
     case Qt::Key_Space:
         m_pPrevPlay->set(m_pPrevPlay->get() > 0.0 ? 0.0 : 1.0);
@@ -2113,7 +2037,7 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
     case Qt::Key_Right: {
         const double dir = e->key() == Qt::Key_Left ? -1.0 : 1.0;
         if (ctrl) {
-            m_pSession->slip(dir * (shift ? 0.010 : 0.001), follow);
+            m_pSession->slip(dir * (shift ? 0.010 : 0.001));
         } else if (m_sel.valid()) {
             nudge(dir * (shift ? 4.0 : 1.0), false);
         } else {
@@ -2127,11 +2051,11 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
         break;
     }
     case Qt::Key_X:
-        m_pSession->setDownbeat(playheadSec(), follow);
+        m_pSession->addDownbeat(playheadSec());
         break;
     case Qt::Key_Delete:
     case Qt::Key_Backspace:
-        if (m_pDelete->isEnabled()) {
+        if (m_pDelete->isEnabled() && m_sel.valid()) {
             m_pDelete->click();
         }
         break;
@@ -2152,11 +2076,9 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
     case Qt::Key_Plus:
     case Qt::Key_Equal:
         m_pView->setSpanBars(std::max(1.0, m_pView->spanBars() / 2.0));
-        emit m_pView->zoomChanged();
         break;
     case Qt::Key_Minus:
         m_pView->setSpanBars(std::min(128.0, m_pView->spanBars() * 2.0));
-        emit m_pView->zoomChanged();
         break;
     case Qt::Key_Escape:
         close();
@@ -2191,9 +2113,6 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
 
 void WMondjEditor::closeEvent(QCloseEvent* e) {
     m_pPrevPlay->set(0.0);
-    if (m_pMetronome->isChecked()) {
-        setMetronome(false);
-    }
     m_pPrevEject->set(1.0);
     m_pPrevEject->set(0.0);
     e->accept();

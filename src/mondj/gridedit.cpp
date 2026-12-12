@@ -15,7 +15,6 @@
 #include "moc_gridedit.cpp"
 #include "track/cue.h"
 #include "track/track.h"
-#include "util/color/predefinedcolorpalettes.h"
 
 namespace mondj {
 
@@ -29,7 +28,35 @@ QHash<QString, EditSession*>& registry() {
 constexpr int kMaxHistory = 200;
 constexpr int kHotcueCount = 8;
 
+QString cueLetter(int i) {
+    return QString(QChar(static_cast<char16_t>(u'A' + std::clamp(i, 0, 25))));
+}
+
+// position au meme « numero de temps » (fractionnaire) d'une grille a l'autre
+double mapByBeat(const std::vector<double>& o, const std::vector<double>& n, double t) {
+    if (o.size() < 2 || n.size() != o.size()) {
+        return t;
+    }
+    if (t <= o.front()) {
+        return t + (n.front() - o.front());
+    }
+    if (t >= o.back()) {
+        return t + (n.back() - o.back());
+    }
+    const auto it = std::upper_bound(o.begin(), o.end(), t);
+    const size_t i = static_cast<size_t>(it - o.begin()) - 1;
+    const double u = (t - o[i]) / std::max(1e-9, o[i + 1] - o[i]);
+    return n[i] + u * (n[i + 1] - n[i]);
+}
+
 } // namespace
+
+quint32 hotcueColor(int index) {
+    // A rouge, B orange, C jaune, D vert, E cyan, F bleu, G violet, H rose (pads du DDJ)
+    static const quint32 kColors[8] = {
+            0xff3b30, 0xff8a1f, 0xffee00, 0x30d158, 0x22d3ee, 0x2a3cff, 0x9b5cff, 0xff4fb8};
+    return kColors[((index % 8) + 8) % 8];
+}
 
 EditSession::EditSession(const QString& group, QObject* pParent)
         : QObject(pParent),
@@ -72,14 +99,21 @@ double EditSession::durationSec() const {
     return t ? t->getDuration() : 0.0;
 }
 
-// ------------------------------------------------------------------ grille
-std::vector<double> EditSession::beats() const {
-    std::vector<double> out;
-    TrackPointer t = track();
-    if (!t) {
-        return out;
+SectionData EditSession::currentData() const {
+    SectionControl* c = sections();
+    return c ? c->data() : SectionData();
+}
+
+void EditSession::storeData(const SectionData& d) {
+    SectionControl* c = sections();
+    if (c && c->hasTrack()) {
+        c->applyEdit(d);
     }
-    const mixxx::BeatsPointer pBeats = t->getBeats();
+}
+
+// ------------------------------------------------------------------ grille
+std::vector<double> EditSession::beatsOf(const mixxx::BeatsPointer& pBeats) const {
+    std::vector<double> out;
     const double sr = sampleRate();
     if (!pBeats || sr <= 0.0) {
         return out;
@@ -98,9 +132,13 @@ std::vector<double> EditSession::beats() const {
     return out;
 }
 
-std::vector<double> EditSession::anchors() const {
-    SectionControl* c = sections();
-    return c ? c->data().anchors : std::vector<double>();
+std::vector<double> EditSession::beats() const {
+    TrackPointer t = track();
+    return t ? beatsOf(t->getBeats()) : std::vector<double>();
+}
+
+std::vector<double> EditSession::downbeatMarkers() const {
+    return currentData().anchors;
 }
 
 double EditSession::bpm() const {
@@ -153,6 +191,34 @@ void EditSession::rememberOriginalGrid(SectionData* d) const {
     d->gridOrigSubVersion = pBeats->getSubVersion();
 }
 
+mixxx::BeatsPointer EditSession::baseGrid(const SectionData& d) const {
+    const double sr = sampleRate();
+    if (d.gridBase.isEmpty() || sr <= 0.0) {
+        TrackPointer t = track();
+        return t ? t->getBeats() : mixxx::BeatsPointer();
+    }
+    return mixxx::Beats::fromByteArray(
+            mixxx::audio::SampleRate(static_cast<mixxx::audio::SampleRate::value_t>(sr)),
+            d.gridBaseVersion,
+            d.gridBaseSubVersion,
+            d.gridBase);
+}
+
+void EditSession::setBase(SectionData* d, const mixxx::BeatsPointer& pBase) const {
+    if (!d) {
+        return;
+    }
+    if (!pBase) {
+        d->gridBase.clear();
+        d->gridBaseVersion.clear();
+        d->gridBaseSubVersion.clear();
+        return;
+    }
+    d->gridBase = pBase->toByteArray();
+    d->gridBaseVersion = pBase->getVersion();
+    d->gridBaseSubVersion = pBase->getSubVersion();
+}
+
 mixxx::BeatsPointer EditSession::gridFromPositions(const std::vector<double>& secs) const {
     TrackPointer t = track();
     const double sr = sampleRate();
@@ -165,7 +231,7 @@ mixxx::BeatsPointer EditSession::gridFromPositions(const std::vector<double>& se
     for (double s : secs) {
         const double f = std::round(s * sr);
         if (f < 0.0 || f <= last) {
-            continue; // garde des positions strictement croissantes
+            continue; // positions strictement croissantes
         }
         frames.append(mixxx::audio::FramePos(f));
         last = f;
@@ -180,79 +246,80 @@ mixxx::BeatsPointer EditSession::gridFromPositions(const std::vector<double>& se
             pOld ? pOld->getSubVersion() : QString());
 }
 
-// Les ancres epinglent un temps de la grille a une position ; entre deux ancres, le
-// decalage est reparti regulierement ; avant la premiere et apres la derniere, il reste
-// constant.
-mixxx::BeatsPointer EditSession::rebuildWithAnchors(
-        const std::vector<double>& anchorTimes, int movedIndex, double movedFrom, bool respace) const {
-    const std::vector<double> b = beats();
-    if (b.size() < 2) {
-        return mixxx::BeatsPointer();
-    }
-    std::vector<std::pair<int, double>> pins;
-    for (size_t i = 0; i < anchorTimes.size(); ++i) {
-        // une ancre deplacee garde « son » temps (celui ou elle etait avant)
-        const double from = static_cast<int>(i) == movedIndex ? movedFrom : anchorTimes[i];
-        const int k = nearestBeat(b, from);
-        if (k >= 0) {
-            pins.emplace_back(k, anchorTimes[i]);
+EditSession::Pins EditSession::pinsOf(const SectionData& d, const std::vector<double>& base) const {
+    Pins pins;
+    for (size_t i = 0; i < d.anchors.size(); ++i) {
+        int k = i < d.anchorBeats.size() ? d.anchorBeats[i] : nearestBeat(base, d.anchors[i]);
+        if (k >= 0 && k < static_cast<int>(base.size())) {
+            pins.emplace_back(k, d.anchors[i]);
         }
     }
+    return pins;
+}
+
+std::vector<double> EditSession::pinnedGrid(const std::vector<double>& base,
+        Pins pins,
+        std::vector<double>* pDowns) const {
     std::sort(pins.begin(), pins.end());
     pins.erase(std::unique(pins.begin(), pins.end(),
                        [](const auto& x, const auto& y) { return x.first == y.first; }),
             pins.end());
-    std::vector<double> out = b;
-    if (!pins.empty()) {
-        for (size_t i = 0; i < out.size(); ++i) {
-            const int k = static_cast<int>(i);
-            double delta = 0.0;
-            if (k <= pins.front().first) {
-                delta = pins.front().second - b[static_cast<size_t>(pins.front().first)];
-            } else if (k >= pins.back().first) {
-                delta = pins.back().second - b[static_cast<size_t>(pins.back().first)];
-            } else {
-                for (size_t p = 0; p + 1 < pins.size(); ++p) {
-                    const int a = pins[p].first;
-                    const int z = pins[p + 1].first;
-                    if (k >= a && k <= z && respace) {
-                        // temps repartis regulierement entre les deux ancres
-                        const double u = z > a ? static_cast<double>(k - a) / (z - a) : 0.0;
-                        delta = pins[p].second + (pins[p + 1].second - pins[p].second) * u - b[i];
-                        break;
-                    }
-                    if (k >= a && k <= z) {
-                        const double da = pins[p].second - b[static_cast<size_t>(a)];
-                        const double dz = pins[p + 1].second - b[static_cast<size_t>(z)];
-                        const double u = z > a ? static_cast<double>(k - a) / (z - a) : 0.0;
-                        delta = da + (dz - da) * u;
-                        break;
-                    }
+    pins.erase(std::remove_if(pins.begin(), pins.end(),
+                       [&base](const auto& x) { return x.first < 0 || x.first >= static_cast<int>(base.size()); }),
+            pins.end());
+    std::vector<double> out = base;
+    if (pDowns) {
+        pDowns->clear();
+    }
+    if (pins.empty() || base.size() < 2) {
+        return out;
+    }
+    for (size_t i = 0; i < out.size(); ++i) {
+        const int k = static_cast<int>(i);
+        if (k <= pins.front().first) {
+            out[i] = base[i] + (pins.front().second - base[static_cast<size_t>(pins.front().first)]);
+        } else if (k >= pins.back().first) {
+            out[i] = base[i] + (pins.back().second - base[static_cast<size_t>(pins.back().first)]);
+        } else {
+            for (size_t p = 0; p + 1 < pins.size(); ++p) {
+                const size_t a = static_cast<size_t>(pins[p].first);
+                const size_t z = static_cast<size_t>(pins[p + 1].first);
+                if (i >= a && i <= z) {
+                    const double span = std::max(1e-9, base[z] - base[a]);
+                    out[i] = pins[p].second + (base[i] - base[a]) * (pins[p + 1].second - pins[p].second) / span;
+                    break;
                 }
             }
-            out[i] = b[i] + delta;
         }
     }
-    for (size_t i = 1; i < out.size(); ++i) {
-        if (out[i] <= out[i - 1] + 0.05) {
-            return mixxx::BeatsPointer(); // ancres croisees : refuse
+    if (pDowns) {
+        // un « 1 » tous les 4 temps a partir de chaque downbeat, jusqu'au suivant
+        for (int k = pins.front().first - 4; k >= 0; k -= 4) {
+            pDowns->push_back(out[static_cast<size_t>(k)]);
         }
+        for (size_t p = 0; p < pins.size(); ++p) {
+            const int end = p + 1 < pins.size() ? pins[p + 1].first : static_cast<int>(out.size());
+            for (int k = pins[p].first; k < end; k += 4) {
+                pDowns->push_back(out[static_cast<size_t>(k)]);
+            }
+        }
+        std::sort(pDowns->begin(), pDowns->end());
     }
-    return gridFromPositions(out);
+    return out;
 }
 
-template<typename F>
-void EditSession::followGrid(F f, bool cuesFollow, SectionData d, std::vector<double> forcedDowns) {
+void EditSession::followGrid(const std::function<double(double)>& f,
+        SectionData d,
+        const std::vector<double>& forcedDowns,
+        bool snapCuesToBeats) {
     const std::vector<double> nb = beats();
     auto snapBeat = [&](double t) {
         const int k = nearestBeat(nb, t);
         return k >= 0 ? nb[static_cast<size_t>(k)] : t;
     };
     if (d.valid) {
-        std::vector<double> downs;
-        if (!forcedDowns.empty()) {
-            downs = std::move(forcedDowns);
-        } else {
+        std::vector<double> downs = forcedDowns;
+        if (downs.empty()) {
             for (double x : d.downbeats) {
                 downs.push_back(snapBeat(f(x)));
             }
@@ -265,8 +332,7 @@ void EditSession::followGrid(F f, bool cuesFollow, SectionData d, std::vector<do
             if (downs.empty()) {
                 return t;
             }
-            const int k = nearestBeat(downs, t);
-            return downs[static_cast<size_t>(k)];
+            return downs[static_cast<size_t>(nearestBeat(downs, t))];
         };
         for (size_t i = 0; i < d.sections.size(); ++i) {
             auto& s = d.sections[i];
@@ -282,16 +348,23 @@ void EditSession::followGrid(F f, bool cuesFollow, SectionData d, std::vector<do
         d.beats = nb;
         d.downbeats = downs;
         SectionControl::normalizeData(&d);
-        applySections(d);
     }
-    if (!cuesFollow) {
-        return;
-    }
+    storeData(d);
     TrackPointer t = track();
     const double sr = sampleRate();
     if (!t || sr <= 0.0) {
         return;
     }
+    auto moved = [&](double sec) {
+        double x = f(sec);
+        if (snapCuesToBeats) {
+            const double b = snapBeat(x);
+            if (std::abs(b - x) < 0.06) {
+                x = b;
+            }
+        }
+        return x;
+    };
     for (const CuePointer& pCue : t->getCuePoints()) {
         if (!pCue) {
             continue;
@@ -304,33 +377,130 @@ void EditSession::followGrid(F f, bool cuesFollow, SectionData d, std::vector<do
         if (!pos.startPosition.isValid()) {
             continue;
         }
-        const auto start = mixxx::audio::FramePos(std::round(f(pos.startPosition.value() / sr) * sr));
-        const auto end = pos.endPosition.isValid()
-                ? mixxx::audio::FramePos(std::round(f(pos.endPosition.value() / sr) * sr))
-                : mixxx::audio::kInvalidFramePos;
-        pCue->setStartAndEndPosition(start, end);
+        const double s0 = pos.startPosition.value() / sr;
+        const double s1 = moved(s0);
+        auto end = mixxx::audio::kInvalidFramePos;
+        if (pos.endPosition.isValid()) {
+            const double e0 = pos.endPosition.value() / sr;
+            end = mixxx::audio::FramePos(std::round((snapCuesToBeats ? s1 + (e0 - s0) : f(e0)) * sr));
+        }
+        pCue->setStartAndEndPosition(mixxx::audio::FramePos(std::round(s1 * sr)), end);
     }
     const auto main = t->getMainCuePosition();
     if (main.isValid()) {
-        t->setMainCuePosition(mixxx::audio::FramePos(std::round(f(main.value() / sr) * sr)));
+        t->setMainCuePosition(mixxx::audio::FramePos(std::round(moved(main.value() / sr) * sr)));
     }
 }
 
-void EditSession::applySections(SectionData d) {
-    SectionControl* c = sections();
-    if (c && c->hasTrack() && d.valid) {
-        c->applyEdit(d);
+void EditSession::applyGrid(const std::vector<double>& oldBeats,
+        const std::vector<double>& newBeats,
+        SectionData d,
+        const std::vector<double>& forcedDowns) {
+    const auto pNew = gridFromPositions(newBeats);
+    if (!pNew) {
+        return;
     }
+    setGrid(pNew);
+    followGrid([oldBeats, newBeats](double x) { return mapByBeat(oldBeats, newBeats, x); },
+            d,
+            forcedDowns,
+            false);
 }
 
-void EditSession::slipImpl(double sec, bool cuesFollow) {
+void EditSession::rebuildFromPins(Pins pins, SectionData d) {
+    const mixxx::BeatsPointer pBase = baseGrid(d);
+    const std::vector<double> base = beatsOf(pBase);
+    if (base.size() < 4) {
+        return;
+    }
+    const std::vector<double> oldGrid = pinnedGrid(base, pinsOf(d, base), nullptr);
+    std::vector<double> downs;
+    const std::vector<double> newGrid = pinnedGrid(base, pins, &downs);
+    for (size_t i = 1; i < newGrid.size(); ++i) {
+        if (newGrid[i] <= newGrid[i - 1] + 0.05) {
+            return; // downbeats croises : refuse
+        }
+    }
+    std::sort(pins.begin(), pins.end(),
+            [](const auto& x, const auto& y) { return x.second < y.second; });
+    d.anchors.clear();
+    d.anchorBeats.clear();
+    for (const auto& p : pins) {
+        d.anchorBeats.push_back(p.first);
+        d.anchors.push_back(p.second);
+    }
+    if (pins.empty()) {
+        // plus de downbeat pose a la main : on revient a la grille de base telle quelle
+        setBase(&d, mixxx::BeatsPointer());
+        setGrid(pBase);
+        followGrid([oldGrid, base](double x) { return mapByBeat(oldGrid, base, x); }, d, {}, false);
+        emit changed();
+        return;
+    }
+    setBase(&d, pBase);
+    applyGrid(oldGrid, newGrid, d, downs);
+    emit changed();
+}
+
+void EditSession::addDownbeat(double sec) {
+    if (!valid()) {
+        return;
+    }
+    SectionData d = currentData();
+    begin(QStringLiteral("Set Downbeat"));
+    rememberOriginalGrid(&d);
+    const std::vector<double> base = beatsOf(baseGrid(d));
+    Pins pins = pinsOf(d, base);
+    const std::vector<double> cur = pinnedGrid(base, pins, nullptr);
+    // le temps de la grille le plus proche devient un « 1 », pile a cette position
+    const int k = nearestBeat(cur, sec);
+    if (k < 0) {
+        return;
+    }
+    bool replaced = false;
+    for (auto& p : pins) {
+        if (p.first == k) {
+            p.second = sec;
+            replaced = true;
+        }
+    }
+    if (!replaced) {
+        pins.emplace_back(k, sec);
+    }
+    rebuildFromPins(pins, d);
+}
+
+void EditSession::moveDownbeat(int index, double sec) {
+    SectionData d = currentData();
+    const std::vector<double> base = beatsOf(baseGrid(d));
+    Pins pins = pinsOf(d, base);
+    if (index < 0 || index >= static_cast<int>(pins.size())) {
+        return;
+    }
+    begin(QStringLiteral("Downbeat déplacé"));
+    pins[static_cast<size_t>(index)].second = sec; // garde son temps de la grille
+    rebuildFromPins(pins, d);
+}
+
+void EditSession::removeDownbeat(int index) {
+    SectionData d = currentData();
+    const std::vector<double> base = beatsOf(baseGrid(d));
+    Pins pins = pinsOf(d, base);
+    if (index < 0 || index >= static_cast<int>(pins.size())) {
+        return;
+    }
+    begin(QStringLiteral("Downbeat supprimé"));
+    pins.erase(pins.begin() + index);
+    rebuildFromPins(pins, d);
+}
+
+void EditSession::slipImpl(double sec) {
     TrackPointer t = track();
     const double sr = sampleRate();
     if (!t || !t->getBeats() || sr <= 0.0 || std::abs(sec) < 1e-6) {
         return;
     }
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
+    SectionData d = currentData();
     rememberOriginalGrid(&d);
     const auto r = t->getBeats()->tryTranslate(std::round(sec * sr));
     if (!r || !*r) {
@@ -340,22 +510,31 @@ void EditSession::slipImpl(double sec, bool cuesFollow) {
     for (double& a : d.anchors) {
         a += sec;
     }
-    followGrid([sec](double x) { return x + sec; }, cuesFollow, d);
+    if (!d.gridBase.isEmpty()) {
+        const mixxx::BeatsPointer pBase = baseGrid(d);
+        if (pBase) {
+            const auto rb = pBase->tryTranslate(std::round(sec * sr));
+            if (rb && *rb) {
+                setBase(&d, *rb);
+            }
+        }
+    }
+    followGrid([sec](double x) { return x + sec; }, d, {}, false);
     emit changed();
 }
 
-void EditSession::slip(double sec, bool cuesFollow) {
+void EditSession::slip(double sec) {
     begin(QStringLiteral("Slip %1 ms").arg(sec * 1000.0, 0, 'f', 0));
-    slipImpl(sec, cuesFollow);
+    slipImpl(sec);
 }
 
-void EditSession::jogSlip(double sec, bool cuesFollow) {
+void EditSession::jogSlip(double sec) {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (now - m_lastJogMs > 1500 || m_undo.empty()) {
         begin(QStringLiteral("Slip (SHIFT + jog)"));
     }
     m_lastJogMs = now;
-    slipImpl(sec, cuesFollow);
+    slipImpl(sec);
 }
 
 void EditSession::setBpm(double newBpm) {
@@ -365,8 +544,7 @@ void EditSession::setBpm(double newBpm) {
         return;
     }
     begin(QStringLiteral("BPM %1").arg(newBpm, 0, 'f', 2));
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
+    SectionData d = currentData();
     rememberOriginalGrid(&d);
     const std::vector<double> b = beats();
     const double first = b.empty() ? 0.0 : b.front();
@@ -380,7 +558,9 @@ void EditSession::setBpm(double newBpm) {
     }
     setGrid(pNew);
     d.anchors.clear();
-    followGrid([](double x) { return x; }, false, d);
+    d.anchorBeats.clear();
+    setBase(&d, mixxx::BeatsPointer());
+    followGrid([](double x) { return x; }, d, {}, true);
     emit changed();
 }
 
@@ -391,106 +571,96 @@ void EditSession::scaleBpm(double factor) {
     }
 }
 
-void EditSession::setDownbeat(double sec, bool cuesFollow) {
+void EditSession::analyzeFixed() {
     TrackPointer t = track();
     const double sr = sampleRate();
-    const std::vector<double> old = beats();
-    if (!t || old.empty() || sr <= 0.0) {
+    if (!t || sr <= 0.0) {
         return;
     }
-    begin(QStringLiteral("Set Downbeat"));
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
+    const SectionData a = SectionStore::instance()->loadAnalysis(t->getLocation());
+    const std::vector<double>& ab = a.beats;
+    if (ab.size() < 16) {
+        return;
+    }
+    std::vector<double> diffs;
+    for (size_t i = 1; i < ab.size(); ++i) {
+        diffs.push_back(ab[i] - ab[i - 1]);
+    }
+    std::nth_element(diffs.begin(), diffs.begin() + diffs.size() / 2, diffs.end());
+    double T = diffs[diffs.size() / 2];
+    // tempo arrondi au centieme de BPM, puis phase mediane des temps detectes
+    T = 60.0 / (std::round(60.0 / T * 100.0) / 100.0);
+    std::vector<double> off;
+    for (double x : ab) {
+        double r = std::fmod(x - ab.front(), T);
+        if (r > T / 2.0) {
+            r -= T;
+        }
+        off.push_back(r);
+    }
+    std::nth_element(off.begin(), off.begin() + off.size() / 2, off.end());
+    double first = ab.front() + off[off.size() / 2];
+    first -= std::floor(first / T) * T;
+    begin(QStringLiteral("Analyze : Fixed"));
+    SectionData d = currentData();
     rememberOriginalGrid(&d);
-    const int k = nearestBeat(old, sec);
-    const double delta = sec - old[static_cast<size_t>(k)];
-    if (std::abs(delta) > 0.0005) {
-        if (d.anchors.empty()) {
-            const auto r = t->getBeats()->tryTranslate(std::round(delta * sr));
-            if (r && *r) {
-                setGrid(*r);
-            }
-        } else {
-            std::vector<double> an = d.anchors;
-            an.push_back(sec);
-            const auto p = rebuildWithAnchors(an);
-            if (p) {
-                setGrid(p);
-                d.anchors = an;
-            }
+    const auto pNew = mixxx::Beats::fromConstTempo(
+            mixxx::audio::SampleRate(static_cast<mixxx::audio::SampleRate::value_t>(sr)),
+            mixxx::audio::FramePos(std::round(first * sr)),
+            mixxx::Bpm(60.0 / T),
+            t->getBeats() ? t->getBeats()->getSubVersion() : QString());
+    if (!pNew) {
+        return;
+    }
+    setGrid(pNew);
+    d.anchors.clear();
+    d.anchorBeats.clear();
+    setBase(&d, mixxx::BeatsPointer());
+    const std::vector<double> nb = beats();
+    std::vector<double> downs;
+    for (double x : a.downbeats) {
+        const int k = nearestBeat(nb, x);
+        if (k >= 0) {
+            downs.push_back(nb[static_cast<size_t>(k)]);
         }
     }
-    const std::vector<double> nb = beats();
-    const int kk = nearestBeat(nb, sec);
-    std::vector<double> downs;
-    for (int i = kk % 4; i >= 0 && i < static_cast<int>(nb.size()); i += 4) {
-        downs.push_back(nb[static_cast<size_t>(i)]);
-    }
-    const bool shifted = d.anchors.empty() && std::abs(delta) > 0.0005;
-    followGrid([shifted, delta](double x) { return shifted ? x + delta : x; },
-            cuesFollow && shifted,
-            d,
-            downs);
+    followGrid([](double x) { return x; }, d, downs, true);
     emit changed();
 }
 
-void EditSession::addAnchor(double sec) {
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
-    std::vector<double> an = d.anchors;
-    an.push_back(sec);
-    begin(QStringLiteral("+ Anchor"));
+void EditSession::analyzeDynamic() {
+    TrackPointer t = track();
+    if (!t) {
+        return;
+    }
+    const SectionData a = SectionStore::instance()->loadAnalysis(t->getLocation());
+    if (a.beats.size() < 16) {
+        return;
+    }
+    const auto pNew = gridFromPositions(a.beats);
+    if (!pNew) {
+        return;
+    }
+    begin(QStringLiteral("Analyze : Dynamic"));
+    SectionData d = currentData();
     rememberOriginalGrid(&d);
-    const auto p = rebuildWithAnchors(an);
-    if (!p) {
-        return;
+    setGrid(pNew);
+    d.anchors.clear();
+    d.anchorBeats.clear();
+    setBase(&d, mixxx::BeatsPointer());
+    const std::vector<double> nb = beats();
+    std::vector<double> downs;
+    for (double x : a.downbeats) {
+        const int k = nearestBeat(nb, x);
+        if (k >= 0) {
+            downs.push_back(nb[static_cast<size_t>(k)]);
+        }
     }
-    setGrid(p);
-    std::sort(an.begin(), an.end());
-    d.anchors = an;
-    followGrid([](double x) { return x; }, false, d);
+    followGrid([](double x) { return x; }, d, downs, true);
     emit changed();
 }
 
-void EditSession::moveAnchor(int index, double sec) {
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
-    if (index < 0 || index >= static_cast<int>(d.anchors.size())) {
-        return;
-    }
-    std::vector<double> an = d.anchors;
-    an[static_cast<size_t>(index)] = sec;
-    begin(QStringLiteral("Anchor déplacée"));
-    const auto p = rebuildWithAnchors(an, index, d.anchors[static_cast<size_t>(index)]);
-    if (!p) {
-        return;
-    }
-    setGrid(p);
-    d.anchors = an;
-    followGrid([](double x) { return x; }, false, d);
-    emit changed();
-}
-
-void EditSession::removeAnchor(int index) {
-    SectionControl* c = sections();
-    SectionData d = c ? c->data() : SectionData();
-    if (index < 0 || index >= static_cast<int>(d.anchors.size())) {
-        return;
-    }
-    begin(QStringLiteral("Anchor supprimée"));
-    std::vector<double> an = d.anchors;
-    an.erase(an.begin() + index);
-    // sans cette ancre, son temps reprend la place que lui donnent ses voisines
-    const auto p = an.empty() ? mixxx::BeatsPointer() : rebuildWithAnchors(an, -1, 0.0, true);
-    if (p) {
-        setGrid(p);
-    }
-    d.anchors = an;
-    followGrid([](double x) { return x; }, false, d);
-    emit changed();
-}
-
-// ------------------------------------------------------------------ hot cues
+// ------------------------------------------------------------------ hot cues et loops
 int EditSession::addHotCue(double sec, int index) {
     TrackPointer t = track();
     const double sr = sampleRate();
@@ -502,12 +672,12 @@ int EditSession::addHotCue(double sec, int index) {
             continue;
         }
         if (!t->findHotcueByIndex(i)) {
-            begin(QStringLiteral("Hot Cue %1 ajouté").arg(QChar(static_cast<char16_t>(u'A' + i))));
+            begin(QStringLiteral("Hot Cue %1 ajouté").arg(cueLetter(i)));
             t->createAndAddCue(mixxx::CueType::HotCue,
                     i,
                     mixxx::audio::FramePos(std::round(sec * sr)),
                     mixxx::audio::kInvalidFramePos,
-                    mixxx::PredefinedColorPalettes::kDefaultCueColor);
+                    mixxx::RgbColor(hotcueColor(i)));
             emit changed();
             return i;
         }
@@ -515,7 +685,7 @@ int EditSession::addHotCue(double sec, int index) {
     return -1;
 }
 
-int EditSession::addLoop(double sec, double lengthSec) {
+int EditSession::addLoop(double sec, double lengthSec, bool active) {
     TrackPointer t = track();
     const double sr = sampleRate();
     if (!t || sr <= 0.0 || lengthSec <= 0.0) {
@@ -523,17 +693,30 @@ int EditSession::addLoop(double sec, double lengthSec) {
     }
     for (int i = 0; i < kHotcueCount; ++i) {
         if (!t->findHotcueByIndex(i)) {
-            begin(QStringLiteral("Loop %1 ajoutée").arg(QChar(static_cast<char16_t>(u'A' + i))));
+            begin(QStringLiteral("%1 %2 ajoutée")
+                            .arg(active ? QStringLiteral("Active Loop") : QStringLiteral("Saved Loop"),
+                                    cueLetter(i)));
             t->createAndAddCue(mixxx::CueType::Loop,
                     i,
                     mixxx::audio::FramePos(std::round(sec * sr)),
                     mixxx::audio::FramePos(std::round((sec + lengthSec) * sr)),
-                    mixxx::RgbColor(0x33d14a));
+                    mixxx::RgbColor(hotcueColor(i)));
+            SectionData d = currentData();
+            d.activeLoops.erase(std::remove(d.activeLoops.begin(), d.activeLoops.end(), i), d.activeLoops.end());
+            if (active) {
+                d.activeLoops.push_back(i);
+            }
+            storeData(d);
             emit changed();
             return i;
         }
     }
     return -1;
+}
+
+bool EditSession::isActiveLoop(int hotcue) const {
+    const SectionData d = currentData();
+    return std::find(d.activeLoops.begin(), d.activeLoops.end(), hotcue) != d.activeLoops.end();
 }
 
 void EditSession::moveCue(int hotcue, double sec) {
@@ -543,7 +726,7 @@ void EditSession::moveCue(int hotcue, double sec) {
     if (!pCue || sr <= 0.0) {
         return;
     }
-    begin(QStringLiteral("Hot Cue %1 déplacé").arg(QChar(static_cast<char16_t>(u'A' + hotcue))));
+    begin(QStringLiteral("%1 déplacé").arg(cueLetter(hotcue)));
     const auto pos = pCue->getStartAndEndPosition();
     const auto start = mixxx::audio::FramePos(std::round(sec * sr));
     auto end = mixxx::audio::kInvalidFramePos;
@@ -560,19 +743,8 @@ void EditSession::setCueLabel(int hotcue, const QString& label) {
     if (!pCue || pCue->getLabel() == label) {
         return;
     }
-    begin(QStringLiteral("Hot Cue %1 renommé").arg(QChar(static_cast<char16_t>(u'A' + hotcue))));
+    begin(QStringLiteral("%1 renommé").arg(cueLetter(hotcue)));
     pCue->setLabel(label);
-    emit changed();
-}
-
-void EditSession::setCueColor(int hotcue, quint32 rgb) {
-    TrackPointer t = track();
-    CuePointer pCue = t ? t->findHotcueByIndex(hotcue) : CuePointer();
-    if (!pCue) {
-        return;
-    }
-    begin(QStringLiteral("Couleur du Hot Cue %1").arg(QChar(static_cast<char16_t>(u'A' + hotcue))));
-    pCue->setColor(mixxx::RgbColor(rgb & 0xffffff));
     emit changed();
 }
 
@@ -582,12 +754,18 @@ void EditSession::deleteCue(int hotcue) {
     if (!pCue) {
         return;
     }
-    begin(QStringLiteral("Hot Cue %1 supprimé").arg(QChar(static_cast<char16_t>(u'A' + hotcue))));
+    begin(QStringLiteral("%1 supprimé").arg(cueLetter(hotcue)));
     t->removeCue(pCue);
+    SectionData d = currentData();
+    const auto before = d.activeLoops.size();
+    d.activeLoops.erase(std::remove(d.activeLoops.begin(), d.activeLoops.end(), hotcue), d.activeLoops.end());
+    if (d.activeLoops.size() != before) {
+        storeData(d);
+    }
     emit changed();
 }
 
-void EditSession::setCueType(int hotcue, bool loop, double lengthSec) {
+void EditSession::setCueKind(int hotcue, int kind, double loopLengthSec) {
     TrackPointer t = track();
     const double sr = sampleRate();
     CuePointer pCue = t ? t->findHotcueByIndex(hotcue) : CuePointer();
@@ -595,25 +773,34 @@ void EditSession::setCueType(int hotcue, bool loop, double lengthSec) {
         return;
     }
     const bool isLoop = pCue->getType() == mixxx::CueType::Loop;
-    if (isLoop == loop) {
+    const bool wasActive = isActiveLoop(hotcue);
+    const int now = !isLoop ? KindHotCue : (wasActive ? KindActiveLoop : KindSavedLoop);
+    if (now == kind) {
         return;
     }
-    begin(QStringLiteral("%1 → %2")
-                    .arg(QChar(static_cast<char16_t>(u'A' + hotcue)))
-                    .arg(loop ? QStringLiteral("Loop") : QStringLiteral("Hot Cue")));
-    const auto start = pCue->getPosition();
-    const auto color = pCue->getColor();
-    const QString label = pCue->getLabel();
-    t->removeCue(pCue);
-    CuePointer pNew = t->createAndAddCue(loop ? mixxx::CueType::Loop : mixxx::CueType::HotCue,
-            hotcue,
-            start,
-            loop ? mixxx::audio::FramePos(std::round(start.value() + lengthSec * sr))
-                 : mixxx::audio::kInvalidFramePos,
-            color);
-    if (pNew && !label.isEmpty()) {
-        pNew->setLabel(label);
+    static const char* kNames[] = {"Hot Cue", "Saved Loop", "Active Loop"};
+    begin(QStringLiteral("%1 → %2").arg(cueLetter(hotcue), QString::fromLatin1(kNames[std::clamp(kind, 0, 2)])));
+    const bool wantLoop = kind != KindHotCue;
+    if (wantLoop != isLoop) {
+        const auto start = pCue->getPosition();
+        const QString label = pCue->getLabel();
+        t->removeCue(pCue);
+        CuePointer pNew = t->createAndAddCue(wantLoop ? mixxx::CueType::Loop : mixxx::CueType::HotCue,
+                hotcue,
+                start,
+                wantLoop ? mixxx::audio::FramePos(std::round(start.value() + loopLengthSec * sr))
+                         : mixxx::audio::kInvalidFramePos,
+                mixxx::RgbColor(hotcueColor(hotcue)));
+        if (pNew && !label.isEmpty()) {
+            pNew->setLabel(label);
+        }
     }
+    SectionData d = currentData();
+    d.activeLoops.erase(std::remove(d.activeLoops.begin(), d.activeLoops.end(), hotcue), d.activeLoops.end());
+    if (kind == KindActiveLoop) {
+        d.activeLoops.push_back(hotcue);
+    }
+    storeData(d);
     emit changed();
 }
 
@@ -643,7 +830,7 @@ void EditSession::moveSectionStart(int index, double sec) {
     begin(QStringLiteral("Début de %1 déplacé").arg(QString::fromStdString(s.label)));
     s.startSec = sec;
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -659,7 +846,7 @@ void EditSession::setSectionType(int index, const QString& label) {
     begin(QStringLiteral("Section → %1").arg(label));
     d.sections[static_cast<size_t>(index)].label = label.toStdString();
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -685,7 +872,7 @@ void EditSession::addSection(double sec, const QString& label) {
     d.sections[static_cast<size_t>(idx)] = first;
     d.sections.insert(d.sections.begin() + idx + 1, second);
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -707,7 +894,7 @@ void EditSession::deleteSection(int index) {
     }
     d.sections.erase(d.sections.begin() + index);
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -728,7 +915,7 @@ void EditSession::addPhrase(double sec) {
     begin(QStringLiteral("Phrase ajoutée"));
     s.phrases.push_back(sec);
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -749,7 +936,7 @@ void EditSession::movePhrase(int section, int phrase, double sec) {
     begin(QStringLiteral("Phrase déplacée"));
     s.phrases[static_cast<size_t>(phrase)] = sec;
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -769,7 +956,7 @@ void EditSession::deletePhrase(int section, int phrase) {
     begin(QStringLiteral("Phrase supprimée"));
     s.phrases.erase(s.phrases.begin() + phrase);
     SectionControl::normalizeData(&d);
-    applySections(d);
+    storeData(d);
     emit changed();
 }
 
@@ -799,15 +986,11 @@ EditSession::Snapshot EditSession::capture(const QString& what) const {
         c.start = pos.startPosition.isValid() ? pos.startPosition.value() / sr : -1.0;
         c.end = pos.endPosition.isValid() ? pos.endPosition.value() / sr : -1.0;
         c.label = pCue->getLabel();
-        c.color = static_cast<quint32>(pCue->getColor());
         s.cues.push_back(c);
     }
     const auto main = t->getMainCuePosition();
     s.mainCue = main.isValid() ? main.value() / sr : -1.0;
-    SectionControl* c = sections();
-    if (c) {
-        s.data = c->data();
-    }
+    s.data = currentData();
     return s;
 }
 
@@ -831,7 +1014,7 @@ void EditSession::restore(const Snapshot& s) {
                 mixxx::audio::FramePos(std::round(c.start * sr)),
                 c.end >= 0.0 ? mixxx::audio::FramePos(std::round(c.end * sr))
                              : mixxx::audio::kInvalidFramePos,
-                mixxx::RgbColor(c.color & 0xffffff));
+                mixxx::RgbColor(hotcueColor(c.hotcue)));
         if (pCue && !c.label.isEmpty()) {
             pCue->setLabel(c.label);
         }
@@ -839,9 +1022,7 @@ void EditSession::restore(const Snapshot& s) {
     if (s.mainCue >= 0.0) {
         t->setMainCuePosition(mixxx::audio::FramePos(std::round(s.mainCue * sr)));
     }
-    if (s.data.valid) {
-        applySections(s.data);
-    }
+    storeData(s.data);
 }
 
 void EditSession::begin(const QString& what) {
@@ -852,20 +1033,26 @@ void EditSession::begin(const QString& what) {
     m_redo.clear();
 }
 
-QStringList EditSession::history() const {
-    QStringList out;
+bool EditSession::canUndo() const {
     TrackPointer t = track();
-    const QString loc = t ? t->getLocation() : QString();
-    for (auto it = m_undo.rbegin(); it != m_undo.rend(); ++it) {
-        if (it->location == loc) {
-            out << it->what;
-        }
-    }
-    return out;
+    return t && !m_undo.empty() && m_undo.back().location == t->getLocation();
+}
+
+bool EditSession::canRedo() const {
+    TrackPointer t = track();
+    return t && !m_redo.empty() && m_redo.back().location == t->getLocation();
+}
+
+QString EditSession::nextUndo() const {
+    return canUndo() ? m_undo.back().what : QString();
+}
+
+QString EditSession::nextRedo() const {
+    return canRedo() ? m_redo.back().what : QString();
 }
 
 void EditSession::undo() {
-    if (m_undo.empty()) {
+    if (!canUndo()) {
         return;
     }
     Snapshot top = m_undo.back();
@@ -876,7 +1063,7 @@ void EditSession::undo() {
 }
 
 void EditSession::redo() {
-    if (m_redo.empty()) {
+    if (!canRedo()) {
         return;
     }
     Snapshot top = m_redo.back();
@@ -893,7 +1080,7 @@ void EditSession::resetToAnalysis() {
         return;
     }
     begin(QStringLiteral("Reset to analysis"));
-    const SectionData d = c->data();
+    const SectionData d = currentData();
     const double sr = sampleRate();
     if (!d.gridOrig.isEmpty() && sr > 0.0) {
         const auto pOrig = mixxx::Beats::fromByteArray(
@@ -906,6 +1093,12 @@ void EditSession::resetToAnalysis() {
         }
     }
     c->resetToAnalysis();
+    // les loops actives restent actives
+    if (!d.activeLoops.empty()) {
+        SectionData r = SectionStore::instance()->load(t->getLocation());
+        r.activeLoops = d.activeLoops;
+        SectionStore::instance()->save(t->getLocation(), r);
+    }
     emit changed();
 }
 

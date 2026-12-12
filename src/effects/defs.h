@@ -37,8 +37,7 @@ inline qhash_seed_t qHash(
     return qHash(static_cast<uint>(stage), seed);
 };
 
-// DDJ-1000BOX : 5e unite reservee au metronome de l'editeur (pre-ecoute)
-constexpr int kNumStandardEffectUnits = 5;
+constexpr int kNumStandardEffectUnits = 4;
 constexpr int kNumEffectsPerUnit = 4;
 
 const QString kNoEffectString = QStringLiteral("---");

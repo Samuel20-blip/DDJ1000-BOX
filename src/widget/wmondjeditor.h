@@ -38,6 +38,7 @@ struct MondjMarker {
     QString name;
     QString type;
     QColor color;
+    bool active = false; // Active Loop (s'enclenche toute seule)
 };
 
 struct MondjSelection {
@@ -69,9 +70,8 @@ class MondjEditorView : public QWidget {
     Snap snap() const {
         return m_snap;
     }
-    void setCuesFollow(bool on) {
-        m_cuesFollow = on;
-    }
+    // pendant la lecture, la vue suit la tete (sauf juste apres un defilement a la main)
+    void followPlayhead(bool playing);
     void setSpanBars(double bars);
     double spanBars() const;
     void centerOn(double sec);
@@ -113,7 +113,7 @@ class MondjEditorView : public QWidget {
     std::vector<MondjMarker> m_markers;
     MondjSelection m_sel;
     Snap m_snap = Snap::Bar;
-    bool m_cuesFollow = true;
+    qint64 m_lastUserMoveMs = 0;
     double m_t0 = 0.0;   // debut de la fenetre visible (s)
     double m_span = 30.0; // largeur de la fenetre visible (s)
     bool m_viewInit = false;
@@ -156,7 +156,6 @@ class WMondjEditor : public QWidget {
     void nudge(double beatsOrMs, bool isMs);
     void moveSelectedTo(double sec);
     void addAtPlayhead(int what, const QString& label = QString());
-    void setMetronome(bool on);
     double playheadSec() const;
     void seek(double sec);
     void stepMarker(int dir);
@@ -177,9 +176,6 @@ class WMondjEditor : public QWidget {
     QLabel* m_pSaved = nullptr;
     QButtonGroup* m_pSnapGroup = nullptr;
     QDoubleSpinBox* m_pBpm = nullptr;
-    QCheckBox* m_pFollow = nullptr;
-    QPushButton* m_pMetronome = nullptr;
-    QSlider* m_pZoom = nullptr;
     QLabel* m_pZoomLabel = nullptr;
     QLabel* m_pPosition = nullptr;
     QLabel* m_pPositionInfo = nullptr;
@@ -196,14 +192,12 @@ class WMondjEditor : public QWidget {
     QLabel* m_pSelWhere = nullptr;
     QComboBox* m_pType = nullptr;
     QLineEdit* m_pName = nullptr;
-    std::vector<QPushButton*> m_swatches;
     std::vector<QPushButton*> m_nudges;
     QPushButton* m_pSnapBeat = nullptr;
     QPushButton* m_pGoTo = nullptr;
     QPushButton* m_pDelete = nullptr;
     QPushButton* m_pUndo = nullptr;
     QPushButton* m_pRedo = nullptr;
-    QLabel* m_pHistory = nullptr;
     std::vector<qint64> m_taps;
     QTimer* m_pTapTimer = nullptr;
     double m_pendingSeek = -1.0;

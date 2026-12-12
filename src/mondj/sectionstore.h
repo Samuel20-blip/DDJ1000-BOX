@@ -21,8 +21,16 @@ struct SectionData {
     std::vector<double> downbeats;
     std::vector<Section> sections;
     std::vector<int> order; // ordre de lecture (flip) ; vide = ordre naturel
-    // editeur : ancres de tempo (s) posees a la main (grille variable)
+    // editeur : downbeats poses a la main (s). Chacun est un « 1 » ; entre deux, la grille
+    // compte un nombre entier de temps (tempo ajuste par bout)
     std::vector<double> anchors;
+    std::vector<int> anchorBeats; // numero du temps de la grille de base epingle par chaque downbeat
+    // grille de base (sans les downbeats poses a la main), d'ou la grille est recalculee
+    QString gridBaseVersion;
+    QString gridBaseSubVersion;
+    QByteArray gridBase;
+    // hot cues de type loop qui s'enclenchent seules quand la lecture y arrive (Active Loop)
+    std::vector<int> activeLoops;
     // grille de Mixxx d'avant la premiere correction (pour « Reset to analysis »)
     QString gridOrigVersion;
     QString gridOrigSubVersion;
@@ -52,6 +60,8 @@ class SectionStore : public QObject {
     void reset(const QString& location);
     // oublie tout (analyse et corrections) : la structure sera analysee de nouveau
     void forget(const QString& location);
+    // resultat brut de l'analyse automatique (temps detectes), sans les corrections
+    SectionData loadAnalysis(const QString& location);
 
   signals:
     void changed(const QString& location);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 #include <memory>
@@ -88,6 +89,7 @@ class SectionControl : public QObject {
     void slotTrackChanged(const QString& group, TrackPointer pNew, TrackPointer pOld);
     void slotStoreChanged(const QString& location);
     void slotTick();
+    void slotEnforceCueColors();
 
   private:
     void reload();
@@ -116,6 +118,15 @@ class SectionControl : public QObject {
     std::unique_ptr<ControlObject> m_pGridSlip;
     // les hot cues suivent la grille quand on la fait glisser (garde d'une session a l'autre)
     std::unique_ptr<ControlObject> m_pCuesFollow;
+    // Active Loops : la boucle est armee juste avant son debut (le moteur la ferme pile)
+    std::unique_ptr<ControlProxy> m_pLoopStart;
+    std::unique_ptr<ControlProxy> m_pLoopEnd;
+    std::unique_ptr<ControlProxy> m_pLoopEnabled;
+    std::unique_ptr<ControlProxy> m_pReloop;
+    QSet<int> m_armedLoops;
+    TrackPointer m_pTrack;
+    void checkActiveLoops();
+    void watchTrack(const TrackPointer& pTrack);
     QTimer m_timer;
     struct ColorSpan {
         double start;

@@ -13,6 +13,7 @@
 #include "mixer/playerinfo.h"
 #include "moc_sectioncontrol.cpp"
 #include "track/beats.h"
+#include "track/cue.h"
 #include "track/track.h"
 
 namespace mondj {
@@ -60,9 +61,13 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
     m_pGridSlip = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_grid_slip")));
     connect(m_pGridSlip.get(), &ControlObject::valueChanged, this, [this](double ms) {
         if (ms != 0.0 && hasTrack()) {
-            EditSession::forGroup(m_group)->jogSlip(ms / 1000.0, m_pCuesFollow->get() > 0.0);
+            EditSession::forGroup(m_group)->jogSlip(ms / 1000.0);
         }
     });
+    m_pLoopStart = std::make_unique<ControlProxy>(group, QStringLiteral("loop_start_position"), this);
+    m_pLoopEnd = std::make_unique<ControlProxy>(group, QStringLiteral("loop_end_position"), this);
+    m_pLoopEnabled = std::make_unique<ControlProxy>(group, QStringLiteral("loop_enabled"), this);
+    m_pReloop = std::make_unique<ControlProxy>(group, QStringLiteral("reloop_toggle"), this);
     connect(&PlayerInfo::instance(), &PlayerInfo::trackChanged, this, &SectionControl::slotTrackChanged);
     connect(SectionStore::instance(), &SectionStore::changed, this, &SectionControl::slotStoreChanged);
     connect(&m_timer, &QTimer::timeout, this, &SectionControl::slotTick);
@@ -70,6 +75,7 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
     registry().insert(group, this);
     TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(group);
     m_location = pTrack ? pTrack->getLocation() : QString();
+    watchTrack(pTrack);
     reload();
 }
 
@@ -102,7 +108,86 @@ void SectionControl::slotTrackChanged(const QString& group, TrackPointer pNew, T
     }
     m_location = pNew ? pNew->getLocation() : QString();
     clearJump();
+    m_armedLoops.clear();
+    watchTrack(pNew);
     reload();
+}
+
+void SectionControl::watchTrack(const TrackPointer& pTrack) {
+    if (m_pTrack) {
+        disconnect(m_pTrack.get(), nullptr, this, nullptr);
+    }
+    m_pTrack = pTrack;
+    if (m_pTrack) {
+        connect(m_pTrack.get(), &Track::cuesUpdated, this, &SectionControl::slotEnforceCueColors, Qt::QueuedConnection);
+        slotEnforceCueColors();
+    }
+}
+
+// A..H ont toujours la couleur de leur pad (aussi dans le logiciel et sur les jogs)
+void SectionControl::slotEnforceCueColors() {
+    if (!m_pTrack) {
+        return;
+    }
+    for (const CuePointer& pCue : m_pTrack->getCuePoints()) {
+        if (!pCue) {
+            continue;
+        }
+        const auto type = pCue->getType();
+        const int h = pCue->getHotCue();
+        if ((type != mixxx::CueType::HotCue && type != mixxx::CueType::Loop) || h < 0) {
+            continue;
+        }
+        const auto want = mixxx::RgbColor(hotcueColor(h));
+        if (pCue->getColor() != want) {
+            pCue->setColor(want);
+        }
+    }
+}
+
+void SectionControl::checkActiveLoops() {
+    if (!m_pTrack || m_data.activeLoops.empty() || m_pPlay->get() <= 0.0) {
+        return;
+    }
+    const double sr = m_pSampleRate->get();
+    if (sr <= 0.0) {
+        return;
+    }
+    const double pos = positionSec();
+    for (int h : m_data.activeLoops) {
+        CuePointer pCue = m_pTrack->findHotcueByIndex(h);
+        if (!pCue || pCue->getType() != mixxx::CueType::Loop) {
+            continue;
+        }
+        const auto p = pCue->getStartAndEndPosition();
+        if (!p.startPosition.isValid() || !p.endPosition.isValid()) {
+            continue;
+        }
+        const double s = p.startPosition.value() / sr;
+        const double e = p.endPosition.value() / sr;
+        if (pos < s - 1.5 || pos > e + 0.2) {
+            m_armedLoops.remove(h); // re-armee si on repasse avant son debut
+            continue;
+        }
+        if (m_armedLoops.contains(h) || m_pLoopEnabled->get() > 0.0) {
+            continue;
+        }
+        if (pos >= s - 1.0 && pos < s - 0.005) {
+            // la boucle est devant : reloop_toggle l'active sans sauter, le moteur la ferme pile
+            const double start = p.startPosition.toEngineSamplePos();
+            const double end = p.endPosition.toEngineSamplePos();
+            if (m_pLoopStart->get() > end) {
+                m_pLoopStart->set(start);
+                m_pLoopEnd->set(end);
+            } else {
+                m_pLoopEnd->set(end);
+                m_pLoopStart->set(start);
+            }
+            m_pReloop->set(1.0);
+            m_pReloop->set(0.0);
+            m_armedLoops.insert(h);
+        }
+    }
 }
 
 void SectionControl::slotStoreChanged(const QString& location) {
@@ -216,6 +301,7 @@ void SectionControl::jumpToSection(int index) {
 }
 
 void SectionControl::slotTick() {
+    checkActiveLoops();
     if (m_data.valid) {
         const int cur = m_data.sectionAt(positionSec());
         const std::vector<int> pads = m_data.smartPads();
