@@ -1,5 +1,7 @@
 #include "library/browse/browsethread.h"
 
+#include <QElapsedTimer>
+
 #include <QDirIterator>
 #include <QStringList>
 #include <QtDebug>
@@ -11,7 +13,7 @@
 #include "util/trace.h"
 
 namespace {
-constexpr int kRowBatchSize = 10;
+constexpr int kRowBatchSize = 400;
 } // namespace
 
 QWeakPointer<BrowseThread> BrowseThread::m_weakInstanceRef;
@@ -142,6 +144,8 @@ void BrowseThread::populateModel() {
     row_data.reserve(NUM_COLUMNS);
 
     int row = 0;
+    QElapsedTimer envoi;
+    envoi.start();
     // Iterate over the files
     while (!m_bStopThread && fileIt.hasNext()) {
         // If a user quickly jumps through the folders
@@ -311,17 +315,17 @@ void BrowseThread::populateModel() {
         rows.append(row_data);
         row_data.clear();
         ++row;
-        // If 10 tracks have been analyzed, send it to GUI
-        // Will limit GUI freezing
-        if (row % kRowBatchSize == 0) {
+        // DDJ-1000BOX : envoi a l'ecran toutes les 300 ms (ou 400 pistes), sans pause
+        // entre les fichiers : un dossier de quelques centaines de chansons apparait d'un coup
+        // (avant : paquets de 10 et 20 ms d'attente par fichier)
+        if (rows.size() >= kRowBatchSize || envoi.elapsed() >= 300) {
+            envoi.restart();
             // this is a blocking operation
             emit rowsAppended(rows, thisModelObserver);
             qDebug() << "Append" << rows.count() << "tracks from "
                      << thisPath.info().locationPath();
             rows.clear();
         }
-        // Sleep additionally for 20ms which prevents us from GUI freezes
-        msleep(20);
     }
     emit rowsAppended(rows, thisModelObserver);
     qDebug() << "Append last" << rows.count() << "tracks from" << thisPath.info().locationPath();

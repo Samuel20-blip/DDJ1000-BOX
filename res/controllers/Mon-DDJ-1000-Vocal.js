@@ -1439,6 +1439,50 @@
         }
     };
 
+    // ---- TEST TEMPORAIRE : METRONOME sur le deck A (clic sur chaque ligne de la grille) -----
+    // Unite d'effets 4, emplacement 3 (le TREMOLO des Pad FX est remplace pendant le test).
+    var TEST_METRONOME = true;
+    var initMetronome = P.init;
+    P.init = function() {
+        initMetronome.apply(P, arguments);
+        if (!TEST_METRONOME) { return; }
+        engine.beginTimer(3000, function() {
+            var unite = "[EffectRack1_EffectUnit4]";
+            var slot = "[EffectRack1_EffectUnit4_Effect3]";
+            metroAvant = {
+                e1: engine.getValue("[EffectRack1_EffectUnit4_Effect1]", "enabled"),
+                e2: engine.getValue("[EffectRack1_EffectUnit4_Effect2]", "enabled"),
+                e3: engine.getValue(slot, "enabled"),
+                unite: engine.getValue(unite, "enabled"),
+                route: engine.getValue(unite, "group_[Channel1]_enable"),
+                mix: engine.getValue(unite, "mix")
+            };
+            // seul le metronome joue : Phaser et Bitcrusher eteints pendant le test
+            engine.setValue("[EffectRack1_EffectUnit4_Effect1]", "enabled", 0);
+            engine.setValue("[EffectRack1_EffectUnit4_Effect2]", "enabled", 0);
+            engine.setValue(slot, "loaded_effect", 4);          // 4 = Metronome (liste visible)
+            engine.setValue(slot, "enabled", 1);
+            engine.setValue(unite, "group_[Channel1]_enable", 1);
+            engine.setValue(unite, "mix", 1);
+            engine.setValue(unite, "enabled", 1);
+            journal("TEST metronome : charge sur le deck A (unite 4)");
+        }, true);
+    };
+    var metroAvant = null;
+    var shutdownMetronome = P.shutdown;
+    P.shutdown = function() {
+        if (metroAvant) {                                       // tout remettre comme avant
+            var unite = "[EffectRack1_EffectUnit4]";
+            engine.setValue(unite, "enabled", metroAvant.unite);
+            engine.setValue(unite, "group_[Channel1]_enable", metroAvant.route);
+            engine.setValue(unite, "mix", metroAvant.mix);
+            engine.setValue("[EffectRack1_EffectUnit4_Effect1]", "enabled", metroAvant.e1);
+            engine.setValue("[EffectRack1_EffectUnit4_Effect2]", "enabled", metroAvant.e2);
+            engine.setValue("[EffectRack1_EffectUnit4_Effect3]", "enabled", metroAvant.e3);
+        }
+        return shutdownMetronome.apply(P, arguments);
+    };
+
     // ---- TEST (diagnostic) : quel code le DDJ envoie pour chaque geste de jog ----------
     // Une ligne dans le journal au debut de chaque geste (pas a chaque message).
     var DIAG_JOG = false;   // mettre a true pour un nouveau test
