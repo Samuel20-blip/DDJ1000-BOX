@@ -79,9 +79,6 @@
 #ifdef __VINYLCONTROL__
 #include "vinylcontrol/vinylcontrolmanager.h"
 #endif
-#ifdef Q_OS_WIN
-#include <qt_windows.h>
-#endif
 
 namespace {
 #ifdef __LINUX__
@@ -1467,15 +1464,6 @@ bool MixxxMainWindow::eventFilter(QObject* obj, QEvent* event) {
                     event->type() == QEvent::WindowStateChange)) {
         for (const int delai : {60, 250, 700}) {
             QTimer::singleShot(delai, this, [this]() {
-#ifdef Q_OS_WIN
-                // Windows : on force le systeme a redessiner toute la fenetre et toutes ses
-                // fenetres enfants (les waveforms OpenGL en sont). Sans ca, en revenant d'une
-                // autre fenetre, tout restait noir sauf une waveform.
-                RedrawWindow(reinterpret_cast<HWND>(winId()),
-                        nullptr,
-                        nullptr,
-                        RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME);
-#endif
                 const auto widgets = findChildren<QWidget*>();
                 for (QWidget* pWidget : widgets) {
                     if (!pWidget->isVisible()) {

@@ -573,10 +573,11 @@ static void mondjDrawPad(QPainter& p, const QRect& r, const QString& name, const
     p.setBrush(highlighted ? QColor("#2c2d33") : QColor("#1d1e23"));
     p.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5);
     QFont f = p.font();
-    f.setPixelSize(13);
+    f.setPixelSize(9);   // comme les autres pads (texte fin)
+    f.setWeight(QFont::DemiBold);
     p.setFont(f);
-    const int textH = 16;
-    const int triH = 10;
+    const int textH = 12;
+    const int triH = 8;
     const int gap = 3;
     const int y0 = std::max(2, (r.height() - (textH + gap + triH)) / 2);
     const QRect tr(r.left() + 9, r.top() + y0, r.width() - 14, textH);
@@ -585,7 +586,7 @@ static void mondjDrawPad(QPainter& p, const QRect& r, const QString& name, const
     QPainterPath tri;
     const QPointF o(r.left() + 10, r.top() + y0 + textH + gap);
     tri.moveTo(o);
-    tri.lineTo(o + QPointF(9, triH / 2.0));
+    tri.lineTo(o + QPointF(7, triH / 2.0));
     tri.lineTo(o + QPointF(0, triH));
     tri.closeSubpath();
     p.setPen(QPen(triCol, 1.5));
