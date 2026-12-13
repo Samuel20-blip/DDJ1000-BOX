@@ -798,8 +798,12 @@ bool SectionControl::alignToMixxxGrid() {
         return false;
     }
     // les downbeats poses a la main (editeur) font foi : on ne change pas leur « 1 »
-    // (et une structure corrigee a la main n'est pas deplacee d'un temps)
-    const bool userDowns = !m_data.anchors.empty() || m_data.edited;
+    // (et une structure corrigee a la main n'est pas deplacee d'un temps). Le drapeau
+    // « edited » ne suffit pas : ouvrir l'editeur le met deja (copie de la grille).
+    bool userDowns = !m_data.anchors.empty();
+    for (const auto& sec : m_data.sections) {
+        userDowns = userDowns || sec.separate;
+    }
     // la forme d'onde sert a voter le « 1 » ; pas prete -> on reessaiera (slotTick)
     const std::vector<double> energy = userDowns ? std::vector<double>() : beatEnergies(m_pTrack, grid, dur);
     if (!userDowns && energy.empty()) {

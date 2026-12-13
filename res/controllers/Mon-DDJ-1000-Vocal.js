@@ -223,7 +223,8 @@
         return 120;
     }
     // ---- Effet MonDJ (roulette mesuree sur Virtual DJ) ----
-    // Parametres : 1 mode, 2 BEAT (temps), 3 LEVEL/DEPTH, 4 BPM (source sans grille), 5 ON.
+    // Parametres : 1 mode, 2 BEAT (temps), 3 LEVEL/DEPTH, 4 BPM (source sans grille) ;
+    // bouton 1 = ON.
     // L'effet tourne en permanence quand il est choisi : eteint, sa memoire continue
     // d'enregistrer (a 100 %, l'echo gele aussitot le dernier temps, comme Virtual DJ).
     var niveauBfx = 0.5;                       // position du knob LEVEL/DEPTH
@@ -234,7 +235,7 @@
     function indexMondj() { return engine.getValue("[Mondj]", "beatfx_effect"); }
     function mondjOn(on) {
         if (!estMondj()) { return; }
-        engine.setValue(SLOT_BFX, "parameter5", on ? 1 : 0);
+        engine.setValue(SLOT_BFX, "button_parameter1", on ? 1 : 0);   // ON (parametre bouton)
         engine.setValue(SLOT_BFX, "enabled", 1);
         if (P.rbConnecte) {
             engine.setValue(P.beatFxUnit, "mix_mode", 0);      // sec/humide : l'effet gere le sec
