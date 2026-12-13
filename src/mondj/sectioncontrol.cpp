@@ -11,6 +11,9 @@
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "control/controlpushbutton.h"
+#include <QFile>
+#include <QSet>
+#include "util/cmdlineargs.h"
 #include "mondj/enginedjgrid.h"
 #include "mondj/gridedit.h"
 #include "mixer/playerinfo.h"
@@ -123,6 +126,72 @@ void SectionControl::slotTrackChanged(const QString& group, TrackPointer pNew, T
     reload();
     if (pNew) {
         applyEngineDjGrid(pNew);
+        calerHotCuesUneFois(pNew);
+    }
+}
+
+// Une seule fois par piste : chaque hot cue a moins de 60 ms d'un temps de la grille est pose
+// exactement sur ce temps (cues de Mixed In Key decales de ~28 ms par le recalage des MP3).
+// Les hot cues poses volontairement entre deux temps (plus de 60 ms) ne bougent pas.
+void SectionControl::calerHotCuesUneFois(const TrackPointer& pTrack) {
+    if (!pTrack) {
+        return;
+    }
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    if (!pBeats) {
+        return; // refait quand la grille arrivera (slotBeatsUpdated)
+    }
+    QString dossier = CmdlineArgs::Instance().getSettingsPath();
+    if (!dossier.endsWith('/')) {
+        dossier += '/';
+    }
+    static QSet<QString> s_faits;
+    static bool s_charge = false;
+    const QString fichier = dossier + QStringLiteral("mondj-hotcues-sur-grille.txt");
+    if (!s_charge) {
+        s_charge = true;
+        QFile f(fichier);
+        if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            while (!f.atEnd()) {
+                s_faits.insert(QString::fromUtf8(f.readLine()).trimmed());
+            }
+        }
+    }
+    const QString location = pTrack->getLocation();
+    if (location.isEmpty() || s_faits.contains(location)) {
+        return;
+    }
+    const double sr = pTrack->getSampleRate();
+    if (sr <= 0.0) {
+        return;
+    }
+    const double tolerance = 0.060 * sr;
+    int cales = 0;
+    for (const CuePointer& pCue : pTrack->getCuePoints()) {
+        if (!pCue || pCue->getType() != mixxx::CueType::HotCue) {
+            continue;
+        }
+        const auto pos = pCue->getPosition();
+        if (!pos.isValid()) {
+            continue;
+        }
+        const auto proche = pBeats->findClosestBeat(pos);
+        if (!proche.isValid()) {
+            continue;
+        }
+        const double ecart = proche.value() - pos.value();
+        if (std::abs(ecart) > 0.5 && std::abs(ecart) <= tolerance) {
+            pCue->setStartPosition(proche);
+            ++cales;
+        }
+    }
+    s_faits.insert(location);
+    QFile f(fichier);
+    if (f.open(QIODevice::Append | QIODevice::Text)) {
+        f.write(location.toUtf8() + '\n');
+    }
+    if (cales > 0) {
+        qInfo() << "MonDJ : hot cues poses sur la grille" << location << cales;
     }
 }
 
@@ -771,6 +840,9 @@ void SectionControl::setOrder(const std::vector<int>& order) {
 // systematiquement a cote), puis chaque mesure sur le temps de la grille le plus proche.
 // Les mesures irregulieres (temps ajoutes avant un drop) sont gardees.
 void SectionControl::slotBeatsUpdated() {
+    if (m_pTrack) {
+        calerHotCuesUneFois(m_pTrack);
+    }
     // l'analyse de Mixxx vient de finir : on prend la grille d'Engine DJ si elle existe
     if (m_pTrack && applyEngineDjGrid(m_pTrack)) {
         return; // beatsUpdated arrivera de nouveau avec la grille d'Engine DJ
@@ -1024,7 +1096,8 @@ bool SectionControl::alignToMixxxGrid() {
         d.sections[i - 1].endSec = s;
     }
     if (!d.sections.empty()) {
-        d.sections.front().startSec = std::min(d.sections.front().startSec, downs.front());
+        // l'Intro commence au premier temps de la grille (pas au tout debut du fichier)
+        d.sections.front().startSec = downs.front();
     }
     std::vector<Section> kept;
     for (auto& sec : d.sections) {

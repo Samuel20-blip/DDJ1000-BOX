@@ -98,7 +98,7 @@ class SectionControl : public QObject {
     bool alignToMixxxGrid();
     bool m_aligning = false;
     int m_alignRetry = 0;
-    static constexpr int kAlignVersion = 3;
+    static constexpr int kAlignVersion = 4; // 4 : grille juste (lecture MP3) + Intro au 1er temps
     void rebuildColors();
     double secToFrames(double sec) const;
     void armJump(double fromSec, double toSec);
@@ -135,6 +135,7 @@ class SectionControl : public QObject {
     void watchTrack(const TrackPointer& pTrack);
     // DDJ-1000BOX : remplace la grille de l'analyse de Mixxx par celle d'Engine DJ
     bool applyEngineDjGrid(const TrackPointer& pTrack);
+    void calerHotCuesUneFois(const TrackPointer& pTrack);
     QTimer m_timer;
     struct ColorSpan {
         double start;
