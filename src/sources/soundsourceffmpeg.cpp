@@ -526,11 +526,7 @@ QStringList SoundSourceProviderFFmpeg::getSupportedFileTypes() const {
 
 SoundSourceProviderPriority SoundSourceProviderFFmpeg::getPriorityHint(
         const QString& supportedFileType) const {
-    // DDJ-1000BOX : les MP3 passent par FFmpeg, qui retire le silence de l'encodeur comme
-    // Virtual DJ et Engine DJ (l'ancien lecteur MAD gardait ~25 ms de trop au debut)
-    if (supportedFileType == QStringLiteral("mp3")) {
-        return SoundSourceProviderPriority::Higher;
-    }
+    Q_UNUSED(supportedFileType)
     // TODO: Increase priority to Default or even Higher for all
     // supported and tested file types?
     // Currently it is only used as a fallback after all other

@@ -1,4 +1,6 @@
 #include "sources/soundsourcemp3.h"
+
+#include <algorithm>
 #include "sources/mp3decoding.h"
 
 #include "util/logger.h"
@@ -243,6 +245,7 @@ SoundSource::OpenResult SoundSourceMp3::tryOpen(
     DEBUG_ASSERT(m_seekFrameList.empty());
     m_avgSeekFrameCount = 0;
     m_curFrameIndex = 0;
+    m_debutSaute = 0;
     int headerPerSampleRate[kSampleRateCount];
     for (int i = 0; i < kSampleRateCount; ++i) {
         headerPerSampleRate[i] = 0;
@@ -335,12 +338,50 @@ SoundSource::OpenResult SoundSourceMp3::tryOpen(
                     QString::fromLatin1(reinterpret_cast<const char*>(
                                                 &m_madStream.this_frame[mp3InfoFrameOffset]),
                             kInfoTagStrLen);
-            kLogger.debug()
-                    << "Skipping MP3 Info Frame:"
-                    << mp3InfoTag;
-
             mp3InfoTagSkipped = true;
-            continue;
+            // DDJ-1000BOX : avant, cette 1re trame etait toujours jetee, meme quand c'etait de
+            // la musique (pas d'en-tete Info/Xing) : 26 ms de son perdus et tout etait lu trop
+            // tot. Et avec un en-tete LAME, le silence de l'encodeur etait garde (trop tard).
+            const unsigned char* pTrame = m_madStream.this_frame;
+            const SINT longueurTrame = static_cast<SINT>(m_madStream.next_frame - m_madStream.this_frame);
+            const bool vbri = longueurTrame > 40 &&
+                    QByteArray(reinterpret_cast<const char*>(pTrame + 36), 4) == "VBRI";
+            if (mp3InfoTag == QStringLiteral("Info") || mp3InfoTag == QStringLiteral("Xing")) {
+                // en-tete Xing/Info : champs optionnels selon les drapeaux, puis l'etiquette LAME
+                SINT pos = mp3InfoFrameOffset + 4;
+                if (pos + 4 <= longueurTrame) {
+                    const quint32 drapeaux = (quint32(pTrame[pos]) << 24) | (quint32(pTrame[pos + 1]) << 16) |
+                            (quint32(pTrame[pos + 2]) << 8) | quint32(pTrame[pos + 3]);
+                    pos += 4;
+                    if (drapeaux & 0x1) {
+                        pos += 4;
+                    }
+                    if (drapeaux & 0x2) {
+                        pos += 4;
+                    }
+                    if (drapeaux & 0x4) {
+                        pos += 100;
+                    }
+                    if (drapeaux & 0x8) {
+                        pos += 4;
+                    }
+                    if (pos + 24 <= longueurTrame) {
+                        const QByteArray version(reinterpret_cast<const char*>(pTrame + pos), 4);
+                        if (version == "LAME" || version == "Lavf" || version == "Lavc" || version == "GOGO") {
+                            const SINT retardEncodeur = (SINT(pTrame[pos + 21]) << 4) | (SINT(pTrame[pos + 22]) >> 4);
+                            m_debutSaute = retardEncodeur + 529; // + retard du decodeur, comme FFmpeg
+                        }
+                    }
+                }
+                kLogger.debug() << "Skipping MP3 Info Frame:" << mp3InfoTag
+                                << "| debut saute :" << m_debutSaute;
+                continue;
+            }
+            if (vbri) {
+                kLogger.debug() << "Skipping MP3 VBRI Frame";
+                continue;
+            }
+            kLogger.debug() << "First MP3 frame is audio (no Info/Xing tag): kept";
         }
 
         const audio::ChannelCount madChannelCount(MAD_NCHANNELS(&madHeader));
@@ -455,7 +496,9 @@ SoundSource::OpenResult SoundSourceMp3::tryOpen(
         return OpenResult::Failed;
     }
     initSampleRateOnce(getSampleRateByIndex(mostCommonSampleRateIndex));
-    initFrameIndexRangeOnce(IndexRange::forward(0, m_curFrameIndex));
+    m_finInterne = m_curFrameIndex;
+    m_debutSaute = std::clamp<SINT>(m_debutSaute, 0, std::max<SINT>(0, m_curFrameIndex - 1));
+    initFrameIndexRangeOnce(IndexRange::forward(0, m_curFrameIndex - m_debutSaute));
 
     // Calculate average bitrate values
     DEBUG_ASSERT(m_seekFrameList.size() > 0); // see above
@@ -469,7 +512,7 @@ SoundSource::OpenResult SoundSourceMp3::tryOpen(
 
     // Terminate m_seekFrameList
     addSeekFrame(m_curFrameIndex, nullptr);
-    DEBUG_ASSERT(m_seekFrameList.back().frameIndex == frameIndexMax());
+    DEBUG_ASSERT(m_seekFrameList.back().frameIndex == m_finInterne);
 
     // Restart decoding at the beginning of the audio stream
     restartDecoding(m_seekFrameList.front());
@@ -558,7 +601,7 @@ SINT SoundSourceMp3::findSeekFrameIndex(
     DEBUG_ASSERT(0 < m_avgSeekFrameCount);
     DEBUG_ASSERT(!m_seekFrameList.empty());
     DEBUG_ASSERT(frameIndexMin() == m_seekFrameList.front().frameIndex);
-    DEBUG_ASSERT(frameIndexMax() == m_seekFrameList.back().frameIndex);
+    DEBUG_ASSERT(m_finInterne == m_seekFrameList.back().frameIndex);
 
     SINT lowerBound =
             0;
@@ -598,6 +641,20 @@ SINT SoundSourceMp3::findSeekFrameIndex(
 
 ReadableSampleFrames SoundSourceMp3::readSampleFramesClamped(
         const WritableSampleFrames& writableSampleFrames) {
+    if (m_debutSaute == 0) {
+        return lireInterne(writableSampleFrames);
+    }
+    const auto plage = writableSampleFrames.frameIndexRange();
+    const auto lu = lireInterne(WritableSampleFrames(
+            IndexRange::forward(plage.start() + m_debutSaute, plage.length()),
+            writableSampleFrames.writableSlice()));
+    return ReadableSampleFrames(
+            IndexRange::forward(lu.frameIndexRange().start() - m_debutSaute, lu.frameLength()),
+            lu.readableSlice());
+}
+
+ReadableSampleFrames SoundSourceMp3::lireInterne(
+        const WritableSampleFrames& writableSampleFrames) {
     const SINT firstFrameIndex = writableSampleFrames.frameIndexRange().start();
 
     if ((m_curFrameIndex != firstFrameIndex)) {
@@ -608,7 +665,7 @@ ReadableSampleFrames SoundSourceMp3::readSampleFramesClamped(
         // some consistency checks
         DEBUG_ASSERT((curSeekFrameIndex >= seekFrameIndex) || (m_curFrameIndex < firstFrameIndex));
         DEBUG_ASSERT((curSeekFrameIndex <= seekFrameIndex) || (m_curFrameIndex > firstFrameIndex));
-        if ((frameIndexMax() <= m_curFrameIndex) ||                                    // out of range
+        if ((m_finInterne <= m_curFrameIndex) ||                                    // out of range
                 (firstFrameIndex < m_curFrameIndex) ||                                 // seek backward
                 (seekFrameIndex > (curSeekFrameIndex + kMp3SeekFramePrefetchCount))) { // jump forward
 
@@ -631,7 +688,7 @@ ReadableSampleFrames SoundSourceMp3::readSampleFramesClamped(
         DEBUG_ASSERT(m_curFrameIndex <= firstFrameIndex);
         const auto precedingFrames =
                 IndexRange::between(m_curFrameIndex, firstFrameIndex);
-        if (!precedingFrames.empty() && (precedingFrames != readSampleFramesClamped(WritableSampleFrames(precedingFrames)).frameIndexRange())) {
+        if (!precedingFrames.empty() && (precedingFrames != lireInterne(WritableSampleFrames(precedingFrames)).frameIndexRange())) {
             kLogger.warning()
                     << "Failed to skip preceding frames"
                     << precedingFrames;
@@ -673,9 +730,9 @@ ReadableSampleFrames SoundSourceMp3::readSampleFramesClamped(
                     if (copyLeftoverFrame()) {
                         continue;
                     }
-                    if (m_curFrameIndex < frameIndexMax()) {
+                    if (m_curFrameIndex < m_finInterne) {
                         kLogger.warning() << "Failed to decode the end of the MP3 stream"
-                                          << m_curFrameIndex << "<" << frameIndexMax();
+                                          << m_curFrameIndex << "<" << m_finInterne;
                     }
                     break;
                 }

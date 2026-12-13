@@ -6,9 +6,9 @@
 
 #include "preferences/usersettings.h"
 
-// DDJ-1000BOX : les MP3 sont maintenant lus par FFmpeg (comme Virtual DJ et Engine DJ),
-// qui retire le silence technique de l'encodeur. L'ancien lecteur (MAD) le gardait : tout
-// etait lu ~25 ms plus tard. Les donnees creees avec l'ancien lecteur (grilles calculees par
+// DDJ-1000BOX : les MP3 sont maintenant lus comme Virtual DJ et Engine DJ (gapless),
+// sans le silence de l encodeur et sans jeter la 1re trame de musique. L ancien lecteur
+// decalait tout de ~25 ms. Les donnees creees avec l ancien lecteur (grilles calculees par
 // Mixxx ou corrigees a la main, hot cues, CUE, sections, waveforms) sont recalees UNE fois
 // au demarrage, du decalage mesure fichier par fichier entre les deux lecteurs.
 namespace mondj {

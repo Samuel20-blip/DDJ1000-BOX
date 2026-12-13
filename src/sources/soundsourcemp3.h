@@ -60,6 +60,12 @@ class SoundSourceMp3 final : public SoundSource {
 
     SINT m_curFrameIndex;
 
+    // DDJ-1000BOX : lecture identique a Virtual DJ / Engine DJ / FFmpeg (gapless).
+    // Debut saute (silence de l'encodeur LAME + retard du decodeur) et fin interne.
+    SINT m_debutSaute = 0;
+    SINT m_finInterne = 0;
+    ReadableSampleFrames lireInterne(const WritableSampleFrames& writableSampleFrames);
+
     // NOTE(uklotzde): Each invocation of initDecoding() must be
     // followed by an invocation of finishDecoding().
     void initDecoding();

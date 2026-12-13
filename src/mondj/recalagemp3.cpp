@@ -12,7 +12,6 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QTextStream>
-#include <QUrl>
 #include <QVariant>
 #include <algorithm>
 #include <cmath>
@@ -20,131 +19,81 @@
 
 #include "library/dao/analysisdao.h"
 #include "mondj/sectionstore.h"
-#include "sources/audiosource.h"
-#ifdef __MAD__
-#include "sources/soundsourcemp3.h"
-#endif
-#ifdef __FFMPEG__
-#include "sources/soundsourceffmpeg.h"
-#endif
 #include "track/beats.h"
 #include "track/trackid.h"
 #include "util/cmdlineargs.h"
-#include "util/samplebuffer.h"
 
 namespace mondj {
 
-namespace {
-
-constexpr int kDecalageMax = 3000;   // images (~68 ms a 44,1 kHz)
-constexpr int kFenetre = 4096;       // images comparees autour du son le plus fort
-constexpr double kSecondesLues = 4.0;
-
-// Lit le debut du fichier en mono. base = indice de la premiere image lue.
-bool lireDebut(const mixxx::SoundSourcePointer& pSource,
-        std::vector<float>* pMono,
-        SINT* pBase,
-        double* pSampleRate) {
-    if (!pSource) {
-        return false;
-    }
-    if (pSource->open(mixxx::AudioSource::OpenMode::Strict, mixxx::AudioSource::OpenParams()) !=
-            mixxx::AudioSource::OpenResult::Succeeded) {
-        return false;
-    }
-    const auto& info = pSource->getSignalInfo();
-    const int canaux = info.getChannelCount();
-    const double sr = info.getSampleRate();
-    const auto tout = pSource->frameIndexRange();
-    const SINT voulu = std::min<SINT>(tout.length(), static_cast<SINT>(sr * kSecondesLues));
-    if (canaux < 1 || sr <= 0.0 || voulu < kFenetre * 2) {
-        pSource->close();
-        return false;
-    }
-    const auto plage = mixxx::IndexRange::forward(tout.start(), voulu);
-    mixxx::SampleBuffer tampon(voulu * canaux);
-    const auto lu = pSource->readSampleFrames(
-            mixxx::WritableSampleFrames(plage, mixxx::SampleBuffer::WritableSlice(tampon)));
-    const SINT n = lu.frameLength();
-    pMono->assign(static_cast<size_t>(n), 0.0f);
-    const CSAMPLE* p = lu.readableData();
-    for (SINT i = 0; i < n; ++i) {
-        float s = 0.0f;
-        for (int c = 0; c < canaux; ++c) {
-            s += p[i * canaux + c];
-        }
-        (*pMono)[static_cast<size_t>(i)] = s / static_cast<float>(canaux);
-    }
-    *pBase = lu.frameIndexRange().start();
-    *pSampleRate = sr;
-    pSource->close();
-    return n >= kFenetre * 2;
-}
-
-} // namespace
-
 std::optional<int> mesurerDecalageMp3(const QString& location) {
-#if defined(__MAD__) && defined(__FFMPEG__)
-    const QUrl url = QUrl::fromLocalFile(location);
-    std::vector<float> mad, ff;
-    SINT baseMad = 0, baseFf = 0;
-    double srMad = 0.0, srFf = 0.0;
-    mixxx::SoundSourceProviderMp3 provMad;
-    mixxx::SoundSourceProviderFFmpeg provFf;
-    if (!lireDebut(provMad.newSoundSource(url), &mad, &baseMad, &srMad) ||
-            !lireDebut(provFf.newSoundSource(url), &ff, &baseFf, &srFf) || srMad != srFf) {
+    // Meme lecture de la 1re trame que SoundSourceMp3 (ancien et nouveau comportement).
+    QFile f(location);
+    if (!f.open(QIODevice::ReadOnly)) {
         return std::nullopt;
     }
-    // le passage le plus fort (un kick en general) dans l'ancien lecteur
-    SINT centre = kDecalageMax + kFenetre / 2;
-    float maxi = 0.0f;
-    for (SINT i = kDecalageMax + kFenetre / 2;
-            i < static_cast<SINT>(mad.size()) - kDecalageMax - kFenetre / 2;
-            ++i) {
-        const float a = std::fabs(mad[static_cast<size_t>(i)]);
-        if (a > maxi) {
-            maxi = a;
-            centre = i;
+    // en-tete ID3v2 (pochette parfois tres lourde) : on saute directement apres
+    qint64 debutAudio = 0;
+    {
+        const QByteArray h = f.read(10);
+        if (h.size() == 10 && h.startsWith("ID3")) {
+            const auto v = [&h](int k) { return static_cast<unsigned char>(h[k]); };
+            debutAudio = 10 + ((qint64(v(6) & 0x7F) << 21) | (qint64(v(7) & 0x7F) << 14) |
+                                      (qint64(v(8) & 0x7F) << 7) | qint64(v(9) & 0x7F)) +
+                    ((v(5) & 0x10) ? 10 : 0);
         }
     }
-    if (maxi < 0.01f) {
-        return std::nullopt; // silence
-    }
-    const SINT debut = centre - kFenetre / 2; // indice dans mad
-    double energieA = 0.0;
-    for (SINT i = 0; i < kFenetre; ++i) {
-        const double a = mad[static_cast<size_t>(debut + i)];
-        energieA += a * a;
-    }
-    double meilleur = -1.0;
-    int meilleurDecalage = 0;
-    for (int d = -kDecalageMax; d <= kDecalageMax; ++d) {
-        // image absolue (baseMad + debut + i) chez MAD = image absolue - d chez FFmpeg
-        const SINT j0 = baseMad + debut - d - baseFf;
-        if (j0 < 0 || j0 + kFenetre > static_cast<SINT>(ff.size())) {
+    f.seek(debutAudio);
+    const QByteArray b = f.read(256 * 1024);
+    const auto u = [&b](qsizetype i) { return static_cast<unsigned char>(b[i]); };
+    qsizetype i = 0;
+    for (; i + 4 < b.size(); ++i) {
+        if (u(i) != 0xFF || (u(i + 1) & 0xE0) != 0xE0) {
             continue;
         }
-        double s = 0.0, energieB = 0.0;
-        for (SINT i = 0; i < kFenetre; ++i) {
-            const double a = mad[static_cast<size_t>(debut + i)];
-            const double b = ff[static_cast<size_t>(j0 + i)];
-            s += a * b;
-            energieB += b * b;
+        const int version = (u(i + 1) >> 3) & 3; // 3 = MPEG1, 2 = MPEG2, 0 = MPEG2.5
+        const int couche = (u(i + 1) >> 1) & 3;  // 1 = Layer III
+        const int debit = (u(i + 2) >> 4) & 0xF;
+        const int frequence = (u(i + 2) >> 2) & 3;
+        if (version == 1 || couche != 1 || debit == 0 || debit == 15 || frequence == 3) {
+            continue;
         }
-        const double r = s / std::sqrt(std::max(1e-12, energieA * energieB));
-        if (r > meilleur) {
-            meilleur = r;
-            meilleurDecalage = d;
+        const bool lsf = version != 3;
+        const int mode = (u(i + 3) >> 6) & 3;
+        const int imagesParTrame = lsf ? 576 : 1152;
+        const qsizetype offset = lsf ? (mode == 3 ? 9 : 17) : (mode == 3 ? 17 : 32);
+        if (i + 4 + offset + 4 > b.size()) {
+            return std::nullopt;
         }
+        const QByteArray tag = b.mid(i + 4 + offset, 4);
+        if (tag == "Info" || tag == "Xing") {
+            qsizetype pos = i + 4 + offset + 4;
+            if (pos + 4 > b.size()) {
+                return 0;
+            }
+            const quint32 drapeaux = (quint32(u(pos)) << 24) | (quint32(u(pos + 1)) << 16) |
+                    (quint32(u(pos + 2)) << 8) | quint32(u(pos + 3));
+            pos += 4;
+            pos += (drapeaux & 0x1) ? 4 : 0;
+            pos += (drapeaux & 0x2) ? 4 : 0;
+            pos += (drapeaux & 0x4) ? 100 : 0;
+            pos += (drapeaux & 0x8) ? 4 : 0;
+            if (pos + 24 <= b.size()) {
+                const QByteArray v = b.mid(pos, 4);
+                if (v == "LAME" || v == "Lavf" || v == "Lavc" || v == "GOGO") {
+                    const int retard = (int(u(pos + 21)) << 4) | (int(u(pos + 22)) >> 4);
+                    // avant : silence de l'encodeur garde ; maintenant saute -> tout avance
+                    return retard + 529;
+                }
+            }
+            return 0;
+        }
+        if (b.mid(i + 36, 4) == "VBRI") {
+            return 0;
+        }
+        // 1re trame = de la musique : avant elle etait jetee (tout etait lu trop tot)
+        return -imagesParTrame;
     }
-    if (meilleur < 0.8) {
-        return std::nullopt;
-    }
-    return meilleurDecalage;
-#else
-    Q_UNUSED(location);
     return std::nullopt;
-#endif
 }
 
 namespace {
@@ -196,12 +145,11 @@ void decalerTemps(std::vector<double>* pListe, double dt) {
 void recalerMp3UneFois(UserSettingsPointer pConfig,
         QSqlDatabase db,
         const std::function<void(int, int)>& progres) {
-#if defined(__MAD__) && defined(__FFMPEG__)
     QString dossier = CmdlineArgs::Instance().getSettingsPath();
     if (!dossier.endsWith('/')) {
         dossier += '/';
     }
-    const QString temoin = dossier + QStringLiteral("mondj-recalage-mp3.txt");
+    const QString temoin = dossier + QStringLiteral("mondj-recalage-mp3-v2.txt");
     if (QFile::exists(temoin)) {
         return;
     }
@@ -212,6 +160,7 @@ void recalerMp3UneFois(UserSettingsPointer pConfig,
         QByteArray beats;
         QString version;
         QString subVersion;
+        bool subVersionNulle; // NULL = grille modifiee dans DDJ-1000BOX (jamais une importation)
     };
     std::vector<Piste> pistes;
     {
@@ -232,12 +181,13 @@ void recalerMp3UneFois(UserSettingsPointer pConfig,
                     q.value(2).toDouble(),
                     q.value(3).toByteArray(),
                     q.value(4).toString(),
-                    q.value(5).toString()});
+                    q.value(5).toString(),
+                    q.value(5).isNull()});
         }
     }
     qInfo() << "MonDJ : recalage des MP3 (une seule fois) :" << pistes.size() << "pistes";
     // pistes deja recalees si un demarrage precedent a ete interrompu (jamais deux fois)
-    const QString enCours = dossier + QStringLiteral("mondj-recalage-mp3.encours");
+    const QString enCours = dossier + QStringLiteral("mondj-recalage-mp3-v2.encours");
     QSet<int> dejaFaites;
     {
         QFile f(enCours);
@@ -285,7 +235,7 @@ void recalerMp3UneFois(UserSettingsPointer pConfig,
         SectionStore* pStore = SectionStore::instance();
         SectionData d = pStore->has(p.location) ? pStore->load(p.location) : SectionData();
         const bool grilleMain = d.valid && !d.gridOrig.isEmpty();
-        const bool decalerLaGrille = !p.beats.isEmpty() && (!grilleDeReference(p.subVersion) || grilleMain);
+        const bool decalerLaGrille = !p.beats.isEmpty() && (p.subVersionNulle || !grilleDeReference(p.subVersion) || grilleMain);
 
         db.transaction();
         if (decalerLaGrille) {
@@ -358,7 +308,7 @@ void recalerMp3UneFois(UserSettingsPointer pConfig,
     QFile f(temoin);
     if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
         QTextStream out(&f);
-        out << "Recalage des MP3 (lecteur MAD -> FFmpeg) fait le "
+        out << "Recalage des MP3 (lecture comme Virtual DJ / Engine) fait le "
             << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n";
         out << "pistes : " << pistes.size() << " ; recalees : " << recalees
             << " ; grilles deplacees : " << grilles << " ; non mesurees : " << illisibles << "\n";
@@ -370,11 +320,6 @@ void recalerMp3UneFois(UserSettingsPointer pConfig,
     }
     QFile::remove(enCours);
     qInfo() << "MonDJ : recalage des MP3 termine :" << recalees << "pistes," << grilles << "grilles";
-#else
-    Q_UNUSED(pConfig);
-    Q_UNUSED(db);
-    Q_UNUSED(progres);
-#endif
 }
 
 } // namespace mondj
