@@ -98,7 +98,7 @@ class SectionControl : public QObject {
     bool alignToMixxxGrid();
     bool m_aligning = false;
     int m_alignRetry = 0;
-    static constexpr int kAlignVersion = 2;
+    static constexpr int kAlignVersion = 3;
     void rebuildColors();
     double secToFrames(double sec) const;
     void armJump(double fromSec, double toSec);

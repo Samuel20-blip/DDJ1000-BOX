@@ -16,7 +16,7 @@ struct SectionData {
     bool valid = false;
     bool edited = false;
     // version du recalage sur la grille de Mixxx deja applique (0 = jamais ;
-    // 2 = « 1 » choisi sur toute la chanson, fausses mesures irregulieres retirees)
+    // 2-3 = « 1 » choisi sur toute la chanson, fausses mesures irregulieres retirees)
     int aligned = 0;
     int version = 0; // version de l'analyse qui a produit ces sections
     double durationSec = 0.0;
