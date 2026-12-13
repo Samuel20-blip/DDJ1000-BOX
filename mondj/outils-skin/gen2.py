@@ -6,8 +6,22 @@ import os
 S = "skins:MonDJ/"
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "res", "skins", "MonDJ")
 CENTRE = 372                               # largeur du centre (infos, mixeur, crossfader)
-COUL = {1: "#8b6cf6", 2: "#22c3b5"}       # violet deck A, turquoise deck B (anneaux, accents)
+COUL = {1: "#8b6cf6", 2: "#22c3b5", 3: "#8b6cf6", 4: "#22c3b5"}  # violet a gauche (1, 3), turquoise a droite (2, 4)
 VAGUE = {1: ("#c8e8a317", "#c88b6cf6"), 2: ("#c83b82f6", "#c822c3b5")}  # translucide (alpha c8)
+VAGUE[3], VAGUE[4] = VAGUE[1], VAGUE[2]
+
+
+def gauche(d):
+    return d in (1, 3)
+
+
+# cote du DDJ affiche : 0 = deck 1 (ou 2), 1 = deck 3 (ou 4) ; suit les boutons DECK du DDJ
+COTE = {1: "[Skin],mondj_cote_g", 2: "[Skin],mondj_cote_d"}
+
+
+def selon_cote(cote, f):
+    """Pile qui montre f(1)/f(3) a gauche, f(2)/f(4) a droite, selon le deck choisi sur le DDJ."""
+    return stack(COTE[cote], [(None, f(cote)), (None, f(cote + 2))], f"Cote{cote}", "me,me")
 
 
 def esc(t):
@@ -102,11 +116,18 @@ def topbar():
         return (f"<PushButton><ObjectName>ZoomBtn</ObjectName><Size>30f,24f</Size><TooltipId>{tip}</TooltipId><NumberStates>1</NumberStates>"
                 f"<State><Number>0</Number><Text>{t}</Text></State>"
                 f"<Connection><ConfigKey>[Channel1],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
-                f"<Connection><ConfigKey>[Channel2],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+                f"<Connection><ConfigKey>[Channel2],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
+                f"<Connection><ConfigKey>[Channel3],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
+                f"<Connection><ConfigKey>[Channel4],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     zoom = H(label("ZOOM", "ZoomLbl", "44f,24f") + zb("\u2212", "waveform_zoom_up", "waveform_zoom_up")
              + zb("+", "waveform_zoom_down", "waveform_zoom_down") + zb("\u21ba", "waveform_zoom_set_default", "waveform_zoom_set_default"),
              obj="ZoomBox", size="220f,0me")
-    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "100f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
+    vue = (f"<PushButton><ObjectName>ViewBtn</ObjectName><Size>80f,22f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>2</NumberStates>"
+           "<State><Number>0</Number><Text>2 DECKS</Text></State><State><Number>1</Number><Text>4 DECKS</Text></State>"
+           "<Connection><ConfigKey>[Skin],mondj_4decks</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+    vue = V(SPV + vue + SPV, policy="min,me")
+    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "10f,0me") + vue + label("", "Gap", "10f,0me") + SP
+             + label("DDJ-1000BOX", "AppTitle", "170f,0me")
              + label("PRO", "AppPro", "64f,0me") + SP
              + H(SP + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,20f</Size></MondjLimit>" + SPV, policy="min,me")
                  + label("", "Gap", "12f,0me") + cpu, size="320f,0me") + label("", "Gap", "14f,0me"),
@@ -114,9 +135,9 @@ def topbar():
 
 
 # ------------------------------------------------------------------ grandes waveforms
-def waveform(d):
+def waveform(d, haut="48me", bande="13f"):
     a, b = VAGUE[d]
-    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,48me</Size><Channel>{d}</Channel>"
+    return (f"<Visual><ObjectName>Wave{d}</ObjectName><Size>0me,{haut}</Size><Channel>{d}</Channel>"
             "<BgColor>#0b0b0e</BgColor><SignalColor>#ffffff</SignalColor>"
             "<SignalHighColor>#ffffff</SignalHighColor><SignalMidColor>#ffffff</SignalMidColor><SignalLowColor>#ffffff</SignalLowColor>"
             "<SignalRGBHighColor>#ffffff</SignalRGBHighColor><SignalRGBMidColor>#ffffff</SignalRGBMidColor><SignalRGBLowColor>#ffffff</SignalRGBLowColor>"
@@ -127,11 +148,14 @@ def waveform(d):
             "<MarkRange><StartControl>loop_start_position</StartControl><EndControl>loop_end_position</EndControl>"
             "<EnabledControl>loop_enabled</EnabledControl><Color>#33d14a</Color><Opacity>0.35</Opacity>"
             "<DisabledColor>#ffffff</DisabledColor><DisabledOpacity>0.15</DisabledOpacity></MarkRange></Visual>"
-            f"<SectionScroll><ObjectName>SectionScroll</ObjectName><Size>0me,13f</Size><Channel>{d}</Channel></SectionScroll>")
+            f"<SectionScroll><ObjectName>SectionScroll</ObjectName><Size>0me,{bande}</Size><Channel>{d}</Channel></SectionScroll>")
 
 
 def waveforms():
-    return V(waveform(1) + waveform(2), obj="Waveforms", size="0me,122me", extra=CACHER_VIEW)
+    deux = V(selon_cote(1, waveform) + selon_cote(2, waveform), obj="Waves2", policy="me,me")
+    quatre = V("".join(waveform(d, "18me", "9f") for d in (3, 1, 2, 4)), obj="Waves4", policy="me,me")
+    pile = stack("[Skin],mondj_4decks", [(None, deux), (None, quatre)], "WaveStack", "me,me")
+    return V(pile, obj="Waveforms", size="0me,122me", extra=CACHER_VIEW)
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -170,7 +194,8 @@ def deck_info(d):
             + H(button("‹", f"{ch},pitch_down", "KeyArrow", "16f,16f") + label("KEY", "KeyTag", "32f,16f")
                 + button("›", f"{ch},pitch_up", "KeyArrow", "16f,16f"), policy="min,min"),
             obj="KeyBox", policy="min,min")
-    art = (f"<CoverArt><ObjectName>Art</ObjectName><Size>42f,42f</Size><Channel>{d}</Channel></CoverArt>")
+    art = (label(str(d), f"DeckNum{d}", "16f,42f")
+           + f"<CoverArt><ObjectName>Art</ObjectName><Size>42f,42f</Size><Channel>{d}</Channel></CoverArt>")
     ligne = H(art + titre + temps + cle, obj="InfoLine", policy="me,min")
     # bande des sections (remplie par l'analyse des phrases)
     sections = f"<SectionStrip><ObjectName>Sections</ObjectName><Size>0me,15f</Size><Channel>{d}</Channel></SectionStrip>"
@@ -320,14 +345,14 @@ def platine(d):
     quant = toggle("QUANTIZE", f"{ch},quantize", "SyncText", "66f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
     gap = label("", "Gap", "4f,10f")
-    bas = H(gap + quant + SP + sync + gap, policy="me,min") if d == 1 else \
+    bas = H(gap + quant + SP + sync + gap, policy="me,min") if gauche(d) else \
         H(gap + sync + SP + quant + gap, policy="me,min")
     return V(label("", "Gap", "0me,6f") + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
 
 
 def deck(d):
     corps = tempo(d) + pads(d) + platine(d)
-    if d == 2:
+    if not gauche(d):
         corps = platine(d) + pads(d) + tempo(d)
     return H(corps, obj=f"Deck{d}", policy="me,me")
 
@@ -343,14 +368,14 @@ def canal(d):
     fader = V(H(SP + slider(f"{ch},volume", size="30f,0e") + SP, policy="me,e") + toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f"),
               obj="FaderCol", size="50f,0me")
     meter = V(SPV + vu(f"{ch},vu_meter", "10f,0e"), obj="VuCol", size="14f,0me")
-    corps = meter + fader + colonne if d == 1 else colonne + fader + meter
+    corps = meter + fader + colonne if gauche(d) else colonne + fader + meter
     return H(corps, obj="Channel", policy="min,me")
 
 
 def mixer():
     master = V(label("MASTER", "KnobLbl", "30f,12f") + H(vu("[Main],vu_meter_left", "6f,0me") + vu("[Main],vu_meter_right", "6f,0me"),
                obj="MasterVu", policy="min,me"), obj="MasterBox", size="30f,0me")
-    return H(SP + canal(1) + master + canal(2) + SP, obj="Mixer", size=f"{CENTRE}f,0me")
+    return H(SP + selon_cote(1, canal) + master + selon_cote(2, canal) + SP, obj="Mixer", size=f"{CENTRE}f,0me")
 
 
 # ------------------------------------------------------------------ transport
@@ -376,7 +401,7 @@ def transport(d):
                + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
     ecart = label("", "Gap", "14f,10f")
     loin = label("", "Gap", "40f,10f")
-    if d == 1:
+    if gauche(d):
         return H(play + ecart + cue + loin + boucle + SP, obj="Transport", policy="me,min")
     return H(SP + boucle + loin + cue + ecart + play, obj="Transport", policy="me,min")
 
@@ -398,7 +423,8 @@ def skin():
     attrs = "".join(f'<attribute config_key="[Skin],{k}">0</attribute>' for k in
                     ["ddj_pads_1", "ddj_pads_2", "ddj_pads_3", "ddj_pads_4", "ddj_fx_on", "ddj_colorfx",
                      "ddj_jump_1", "ddj_jump_2", "ddj_jump_3", "ddj_jump_4"]
-                    + [f"ddj_pad_{d}_{i}" for d in (1, 2) for i in range(1, 9)])
+                    + [f"ddj_pad_{d}_{i}" for d in (1, 2, 3, 4) for i in range(1, 9)]
+                    + ["mondj_cote_g", "mondj_cote_d"])
     attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
               '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
@@ -409,13 +435,16 @@ def skin():
               '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_1">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_2">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_pad_mode_3">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_pad_mode_4">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_4decks">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
-    infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", size="0me,96f")
+    infos = H(selon_cote(1, deck_info) + centre() + selon_cote(2, deck_info), obj="InfoRow", size="0me,96f")
     # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
     # (et les waveforms) pour agrandir la bibliotheque ; seules les infos des morceaux restent
-    decks = H(deck(1) + mixer() + deck(2), obj="DeckRow", size="0me,192f", extra=CACHER_VIEW)
-    trans = H(transport(1) + xfader() + transport(2), obj="TransportRow", size="0me,46f", extra=CACHER_VIEW)
+    decks = H(selon_cote(1, deck) + mixer() + selon_cote(2, deck), obj="DeckRow", size="0me,192f", extra=CACHER_VIEW)
+    trans = H(selon_cote(1, transport) + xfader() + selon_cote(2, transport), obj="TransportRow", size="0me,46f", extra=CACHER_VIEW)
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>
@@ -494,7 +523,13 @@ QMenu::item:selected { background-color: #2f6bff; }
 #CpuLbl { font-size: 10px; font-weight: bold; color: #8b8e97; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
-#Info1, #Info2 { padding: 6px 10px 4px 10px; }
+#Info1, #Info2, #Info3, #Info4 { padding: 6px 10px 4px 10px; }
+WLabel#DeckNum1, WLabel#DeckNum2, WLabel#DeckNum3, WLabel#DeckNum4 { font-size: 11px; font-weight: 700; qproperty-alignment: AlignCenter; }
+WLabel#DeckNum1, WLabel#DeckNum3 { color: #8b6cf6; }
+WLabel#DeckNum2, WLabel#DeckNum4 { color: #22c3b5; }
+WPushButton#ViewBtn, WPushButton#ViewBtn[displayValue="0"], WPushButton#ViewBtn[displayValue="1"] {
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; }
+WPushButton#ViewBtn:hover { background-color: #33353c; }
 #Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
 #Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }
@@ -517,7 +552,7 @@ QMenu::item:selected { background-color: #2f6bff; }
 #FxSmall { font-size: 9px; color: #a4a7b0; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
-#Deck1, #Deck2 { background-color: #141417; }
+#Deck1, #Deck2, #Deck3, #Deck4 { background-color: #141417; }
 #TempoBox { padding-top: 8px; }
 #Sync { font-size: 13px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
 #Sync[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }

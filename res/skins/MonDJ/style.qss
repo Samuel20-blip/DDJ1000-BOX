@@ -25,7 +25,13 @@ QMenu::item:selected { background-color: #2f6bff; }
 #CpuLbl { font-size: 10px; font-weight: bold; color: #8b8e97; }
 #Waveforms { background-color: #0b0b0e; border-bottom: 1px solid #26272c; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
-#Info1, #Info2 { padding: 6px 10px 4px 10px; }
+#Info1, #Info2, #Info3, #Info4 { padding: 6px 10px 4px 10px; }
+WLabel#DeckNum1, WLabel#DeckNum2, WLabel#DeckNum3, WLabel#DeckNum4 { font-size: 11px; font-weight: 700; qproperty-alignment: AlignCenter; }
+WLabel#DeckNum1, WLabel#DeckNum3 { color: #8b6cf6; }
+WLabel#DeckNum2, WLabel#DeckNum4 { color: #22c3b5; }
+WPushButton#ViewBtn, WPushButton#ViewBtn[displayValue="0"], WPushButton#ViewBtn[displayValue="1"] {
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; }
+WPushButton#ViewBtn:hover { background-color: #33353c; }
 #Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
 #Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }
@@ -48,7 +54,7 @@ QMenu::item:selected { background-color: #2f6bff; }
 #FxSmall { font-size: 9px; color: #a4a7b0; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
-#Deck1, #Deck2 { background-color: #141417; }
+#Deck1, #Deck2, #Deck3, #Deck4 { background-color: #141417; }
 #TempoBox { padding-top: 8px; }
 #Sync { font-size: 13px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }
 #Sync[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }

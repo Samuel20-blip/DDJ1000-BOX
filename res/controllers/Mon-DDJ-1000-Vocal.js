@@ -1350,7 +1350,7 @@
     var stemsAvant = {};       // etat des mutes avant un appui en TRIGGER (stems)
     function modeToggle(deck) { return engine.getValue("[Skin]", "mondj_pad_mode_" + deck) > 0; }
     function eclairer(deck, pad, on) {
-        if (deck <= 2) { engine.setValue("[Skin]", "ddj_pad_" + deck + "_" + (pad + 1), on ? 1 : 0); }
+        if (deck <= 4) { engine.setValue("[Skin]", "ddj_pad_" + deck + "_" + (pad + 1), on ? 1 : 0); }
     }
     function eteindreVerrous(deck, garderMode) {
         var v = verrous[deck] || {};
@@ -1392,7 +1392,7 @@
     };
     // les cases illuminees suivent la page de pads affichee (effets restes allumes en TOGGLE)
     function eclairerPage(deck) {
-        if (deck > 2 || !P.deck[deck]) { return; }
+        if (deck > 4 || !P.deck[deck]) { return; }
         var v = (verrous[deck] || {})[P.deck[deck].mode] || {};
         for (var k = 0; k < 8; k++) { eclairer(deck, k, v[k] !== undefined); }
     }
@@ -1406,7 +1406,7 @@
     var initPads = P.init;
     P.init = function() {
         initPads.apply(P, arguments);
-        [1, 2].forEach(function(deck) {
+        [1, 2, 3, 4].forEach(function(deck) {
             engine.makeConnection("[Skin]", "mondj_pad_mode_" + deck, function(val) {
                 if (!val) {
                     eteindreVerrous(deck, -1);
@@ -1439,9 +1439,20 @@
         }
     };
 
+    // ---- DECK 1/3, 2/4 du DDJ : la skin montre le deck choisi de chaque cote ---------------
+    // [Skin],mondj_cote_g = 0 (deck 1) ou 1 (deck 3) ; [Skin],mondj_cote_d = 0 (deck 2) ou 1 (deck 4)
+    var deckSelectDeBase = P.deckSelect;
+    P.deckSelect = function(channel, control, value, status) {
+        if (value) {
+            var deck = (status & 0x0F) + 1;
+            engine.setValue("[Skin]", deck % 2 ? "mondj_cote_g" : "mondj_cote_d", deck > 2 ? 1 : 0);
+        }
+        return deckSelectDeBase.apply(P, arguments);
+    };
+
     // ---- TEST TEMPORAIRE : METRONOME sur le deck A (clic sur chaque ligne de la grille) -----
     // Unite d'effets 4, emplacement 3 (le TREMOLO des Pad FX est remplace pendant le test).
-    var TEST_METRONOME = true;
+    var TEST_METRONOME = false;   // test termine (grille confirmee a l oreille)
     var initMetronome = P.init;
     P.init = function() {
         initMetronome.apply(P, arguments);
