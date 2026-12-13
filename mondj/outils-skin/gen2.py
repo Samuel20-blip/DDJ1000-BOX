@@ -556,7 +556,7 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
 #PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
 /* texte des pads plus fin pour l'anneau d'illumination */
-#PadRing WLabel, #PadRing WPushButton { font-size: 11px; font-weight: 600; }
+#PadRing WLabel, #PadRing WPushButton { font-size: 9px; font-weight: 600; }
 #PadCell[highlight="1"] #PadRing { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
 /* PAD MODE : toujours gris, comme EDITER */
 WPushButton#PadModeBtn, WPushButton#PadModeBtn[displayValue="0"], WPushButton#PadModeBtn[displayValue="1"] {
@@ -565,10 +565,10 @@ WPushButton#PadModeBtn:hover { background-color: #33353c; }
 /* ECHO et ECHO OUT (reglables) : comme les autres pads, quel que soit le reglage */
 WPushButton#PadReg1, WPushButton#PadReg1[displayValue="0"], WPushButton#PadReg1[displayValue="1"],
 WPushButton#PadReg1[displayValue="2"], WPushButton#PadReg1[displayValue="3"] {
-  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 11px; font-weight: 600; }
+  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[displayValue="1"],
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
-  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 11px; font-weight: 600; }
+  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
