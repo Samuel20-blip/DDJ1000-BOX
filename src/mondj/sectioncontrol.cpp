@@ -11,6 +11,7 @@
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "control/controlpushbutton.h"
+#include "mondj/enginedjgrid.h"
 #include "mondj/gridedit.h"
 #include "mixer/playerinfo.h"
 #include "moc_sectioncontrol.cpp"
@@ -120,6 +121,54 @@ void SectionControl::slotTrackChanged(const QString& group, TrackPointer pNew, T
     m_armedLoops.clear();
     watchTrack(pNew);
     reload();
+    if (pNew) {
+        applyEngineDjGrid(pNew);
+    }
+}
+
+// Grille d'Engine DJ (le DJ analyse toute sa musique dans Engine d'abord) : elle remplace
+// SEULEMENT une grille calculee par l'analyse de Mixxx (souvent un demi-temps a cote).
+// Jamais une grille importee (Virtual DJ), verrouillee ou corrigee a la main.
+bool SectionControl::applyEngineDjGrid(const TrackPointer& pTrack) {
+    if (!pTrack || pTrack->isBpmLocked()) {
+        return false;
+    }
+    const mixxx::BeatsPointer pBeats = pTrack->getBeats();
+    if (pBeats) {
+        const QString sub = pBeats->getSubVersion();
+        if (!sub.contains(QStringLiteral("vamp_plugin_id")) &&
+                !sub.contains(QStringLiteral("soundtouch"), Qt::CaseInsensitive)) {
+            return false; // importee, corrigee a la main ou deja Engine DJ
+        }
+    }
+    const QString location = pTrack->getLocation();
+    const SectionData d = SectionStore::instance()->load(location);
+    if (!d.gridOrig.isEmpty()) {
+        return false; // grille deja corrigee dans l'editeur
+    }
+    const auto g = mondj::engineDjGridFor(location);
+    if (!g) {
+        return false;
+    }
+    const double sr = pTrack->getSampleRate();
+    if (sr <= 0.0) {
+        return false;
+    }
+    const auto pNew = mixxx::Beats::fromConstTempo(
+            mixxx::audio::SampleRate(static_cast<mixxx::audio::SampleRate::value_t>(sr)),
+            mixxx::audio::FramePos(std::round(g->firstBeatSec * sr)),
+            mixxx::Bpm(g->bpm),
+            QStringLiteral("mondj=enginedj"));
+    if (!pNew) {
+        return false;
+    }
+    qInfo() << "MonDJ : grille Engine DJ" << location << "BPM" << g->bpm
+            << "premier temps" << g->firstBeatSec << "s (BPM avant :" << pTrack->getBpm() << ")";
+    pTrack->trySetBeats(pNew);
+    if (m_data.valid && m_pTrack == pTrack) {
+        m_data.aligned = 0; // les mesures seront recalees sur la nouvelle grille
+    }
+    return true;
 }
 
 void SectionControl::watchTrack(const TrackPointer& pTrack) {
@@ -716,6 +765,10 @@ void SectionControl::setOrder(const std::vector<int>& order) {
 // systematiquement a cote), puis chaque mesure sur le temps de la grille le plus proche.
 // Les mesures irregulieres (temps ajoutes avant un drop) sont gardees.
 void SectionControl::slotBeatsUpdated() {
+    // l'analyse de Mixxx vient de finir : on prend la grille d'Engine DJ si elle existe
+    if (m_pTrack && applyEngineDjGrid(m_pTrack)) {
+        return; // beatsUpdated arrivera de nouveau avec la grille d'Engine DJ
+    }
     if (m_data.valid && m_data.aligned < kAlignVersion) {
         if (alignToMixxxGrid()) {
             rebuildColors();

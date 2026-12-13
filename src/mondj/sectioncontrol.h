@@ -133,6 +133,8 @@ class SectionControl : public QObject {
     TrackPointer m_pTrack;
     void checkActiveLoops();
     void watchTrack(const TrackPointer& pTrack);
+    // DDJ-1000BOX : remplace la grille de l'analyse de Mixxx par celle d'Engine DJ
+    bool applyEngineDjGrid(const TrackPointer& pTrack);
     QTimer m_timer;
     struct ColorSpan {
         double start;

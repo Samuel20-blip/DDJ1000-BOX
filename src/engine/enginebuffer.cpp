@@ -281,6 +281,19 @@ EngineBuffer::EngineBuffer(const QString& group,
     // DDJ-1000BOX : decks seulement (memoire) : chanson avec stems sans coupure
     if (m_group.startsWith(QStringLiteral("[Channel"))) {
         m_pScaleRB->prepareStemSpare();
+        // Les deux moteurs (stereo et stems) sont construits ici, dans le fil principal,
+        // tant que le deck est vide : le tout premier chargement ne coupe plus le son.
+        auto prechauffer = [this](double rate) {
+            if (isTrackLoaded()) {
+                return;
+            }
+            const auto sampleRate = mixxx::audio::SampleRate::fromDouble(rate);
+            if (sampleRate.isValid()) {
+                m_pScaleRB->setSignal(sampleRate, mixxx::audio::ChannelCount::stereo());
+            }
+        };
+        prechauffer(m_pSampleRate->get());
+        m_pSampleRate->connectValueChanged(this, prechauffer);
     }
 #endif
     slotKeylockEngineChanged(m_pKeylockEngine->get());

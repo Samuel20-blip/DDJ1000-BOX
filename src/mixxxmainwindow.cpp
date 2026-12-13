@@ -71,6 +71,9 @@
 #include "waveform/visualsmanager.h"
 #include "waveform/waveformwidgetfactory.h"
 #include "widget/wglwidget.h"
+#ifdef MIXXX_USE_QOPENGL
+#include <QOpenGLWindow>
+#endif
 #include "widget/wmainmenubar.h"
 
 #ifdef __VINYLCONTROL__
@@ -1454,16 +1457,29 @@ void MixxxMainWindow::tryParseAndSetDefaultStyleSheet() {
 bool MixxxMainWindow::eventFilter(QObject* obj, QEvent* event) {
     // DDJ-1000BOX : en revenant sur la fenetre (Alt+Tab, clic dans la barre des taches),
     // tout redessiner ; sinon une partie pouvait rester noire.
+    // Plusieurs passes (60, 250, 700 ms) : Windows rend parfois la fenetre en retard, et
+    // les waveforms OpenGL (fenetres a part) doivent etre redessinees elles aussi.
     if (obj == this &&
-            (event->type() == QEvent::WindowActivate || event->type() == QEvent::Show)) {
-        QTimer::singleShot(60, this, [this]() {
-            const auto widgets = findChildren<QWidget*>();
-            for (QWidget* pWidget : widgets) {
-                if (pWidget->isVisible()) {
+            (event->type() == QEvent::WindowActivate || event->type() == QEvent::Show ||
+                    event->type() == QEvent::WindowStateChange)) {
+        for (const int delai : {60, 250, 700}) {
+            QTimer::singleShot(delai, this, [this]() {
+                const auto widgets = findChildren<QWidget*>();
+                for (QWidget* pWidget : widgets) {
+                    if (!pWidget->isVisible()) {
+                        continue;
+                    }
                     pWidget->update();
+#ifdef MIXXX_USE_QOPENGL
+                    if (auto* pGl = dynamic_cast<WGLWidget*>(pWidget)) {
+                        if (pGl->getOpenGLWindow()) {
+                            pGl->getOpenGLWindow()->requestUpdate();
+                        }
+                    }
+#endif
                 }
-            }
-        });
+            });
+        }
     }
     // Always show tooltips if Ctrl is held down
     if (event->type() == QEvent::ToolTip &&

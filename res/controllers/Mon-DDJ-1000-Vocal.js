@@ -1239,34 +1239,86 @@
     // Le dessus (scratch) ne change pas.
     P.config.bendPerRevolution = 500;
 
-    // Bord de la jog, sensibilite reguliere : apres un scratch, le DDJ attendait 150 ms de
-    // silence du plateau avant de redonner la correction ; si on tournait le bord tout de
-    // suite, chaque message relancait l'attente et le bord ne repondait plus. On limite
-    // maintenant cette attente a 400 ms au total.
+    // Bord de la jog juste apres un scratch : quand on lache le dessus, le plateau « roule »
+    // encore (scratch libre) puis Mixxx revient doucement a la vitesse normale ; pendant ce
+    // temps, le bord etait ignore (ou pris pour du scratch). Maintenant, des que la main
+    // agit sur le bord (sens contraire, ou le plateau accelere au lieu de ralentir), on
+    // termine le scratch tout de suite et le bord corrige le tempo comme d'habitude.
     var jogRingDeBase = P.jogRing;
+    var sansTicks = 0;
     P.jogRing = function(channel, control, value, status, group) {
-        var etat = P.deck[P.deckFromGroup(group)];
+        var deck = P.deckFromGroup(group);
+        var etat = P.deck[deck];
+        var maintenant = Date.now();
+        var ticks = P.jogDelta(value);
+        if (!etat.touched && !etat.loopAdjust && engine.isScratching(deck)) {
+            var main = false;
+            if (etat.freeSpin) {
+                var somme = 0;
+                (etat.spinTicks || []).forEach(function(t) { somme += t[1]; });
+                var vitesse = P.spinSpeed(etat, maintenant);
+                if (etat.roulMin === undefined || etat.roulDepuis !== etat.freeSpinDepuis) {
+                    etat.roulMin = vitesse;
+                    etat.roulDepuis = etat.freeSpinDepuis;
+                }
+                if (somme !== 0 && ticks !== 0 && (somme > 0) !== (ticks > 0)) {
+                    main = true;                              // sens contraire du plateau
+                } else if (vitesse > etat.roulMin * 1.3 + 0.05) {
+                    main = true;                              // il accelere : c'est la main
+                }
+                etat.roulMin = Math.min(etat.roulMin, vitesse);
+            } else {
+                main = true;                                  // retour doux en cours
+            }
+            if (main) {
+                etat.freeSpin = false;
+                etat.settling = false;
+                engine.scratchDisable(deck, false);           // fin du scratch, sans rampe
+                sansTicks++;
+                if (sansTicks % 20 === 1) {
+                    console.log("[MonDJ] bord de la jog : fin du scratch pour corriger (deck " + deck + ")");
+                }
+            }
+        }
         if (etat.settling && !etat.freeSpin && !etat.loopAdjust) {
-            var maintenant = Date.now();
             if (!etat.attenteDepuis) { etat.attenteDepuis = maintenant; }
             if (maintenant - etat.attenteDepuis > 400) { etat.settling = false; }
         }
         if (!etat.settling) { etat.attenteDepuis = 0; }
         return jogRingDeBase.apply(P, arguments);
     };
+    // on note le moment ou le plateau commence a rouler seul (pour la vitesse minimale)
+    var jogTouchDeBase = P.jogTouch;
+    P.jogTouch = function(channel, control, value, status, group) {
+        var r = jogTouchDeBase.apply(P, arguments);
+        var etat = P.deck[P.deckFromGroup(group)];
+        if (!value && etat.freeSpin) { etat.freeSpinDepuis = Date.now(); etat.roulMin = undefined; }
+        return r;
+    };
 
     // SHIFT + bord de la jog : fait glisser toute la grille (Slip) ; les hot cues et les
     // sections suivent si la case « Hot cues suivent » est cochee dans l'editeur.
-    // Un tour de bord = 400 ms. SHIFT + dessus de la jog garde la recherche dans la piste.
-    var SLIP_MS_PAR_TOUR = 400;     // un tour = 400 ms (100 ms etait presque invisible)
-    var slipAccu = {};
+    // Vitesse progressive : en tournant lentement, 1/8 de temps par tour (reglage fin) ;
+    // en tournant vite, jusqu'a 2 temps par tour (un demi-temps = un quart de tour rapide).
+    // SHIFT + dessus de la jog garde la recherche dans la piste.
+    var SLIP_FENETRE_MS = 60;
+    var slipTicks = {};
+    var slipReste = {};
     var slipTimer = {};
     var envoyerSlip = function(deck) {
         slipTimer[deck] = 0;
-        var ms = Math.round(slipAccu[deck] * 2) / 2;     // pas de 0,5 ms
-        if (ms === 0) { return; }
-        slipAccu[deck] -= ms;
-        engine.setValue(groupe(deck), "mondj_grid_slip", ms);
+        var ticks = slipTicks[deck] || 0;
+        slipTicks[deck] = 0;
+        var tours = ticks / P.config.jogTicksPerRevolution;
+        var vitesse = Math.abs(tours) / (SLIP_FENETRE_MS / 1000);          // tours par seconde
+        var f = Math.max(0, Math.min(1, (vitesse - 0.15) / 1.2));
+        var tempsParTour = 0.125 + (2 - 0.125) * f * f;
+        var bpm = engine.getValue(groupe(deck), "file_bpm") || 120;
+        var ms = (slipReste[deck] || 0) + tours * tempsParTour * 60000 / bpm;
+        var envoye = Math.round(ms * 2) / 2;                                // pas de 0,5 ms
+        slipReste[deck] = ms - envoye;
+        if (envoye === 0) { return; }
+        engine.setValue(groupe(deck), "mondj_grid_slip", envoye);
         engine.setValue(groupe(deck), "mondj_grid_slip", 0);
     };
     var jogShiftRingDeBase = P.jogShiftRing;
@@ -1275,11 +1327,9 @@
         if (P.deck[deck].gridMode) {                    // modes GRID ADJUST/SLIDE du DDJ
             return jogShiftRingDeBase.apply(P, arguments);
         }
-        var ticks = P.jogDelta(value);
-        slipAccu[deck] = (slipAccu[deck] || 0) + ticks * SLIP_MS_PAR_TOUR / P.config.jogTicksPerRevolution;
+        slipTicks[deck] = (slipTicks[deck] || 0) + P.jogDelta(value);
         if (!slipTimer[deck]) {
-            console.log("[MonDJ] SHIFT + bord de la jog, deck " + deck + " : " + ticks + " ticks");
-            slipTimer[deck] = engine.beginTimer(60, function() { envoyerSlip(deck); }, true);
+            slipTimer[deck] = engine.beginTimer(SLIP_FENETRE_MS, function() { envoyerSlip(deck); }, true);
         }
     };
 })();
