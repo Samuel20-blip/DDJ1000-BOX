@@ -106,7 +106,7 @@ def topbar():
     zoom = H(label("ZOOM", "ZoomLbl", "44f,24f") + zb("\u2212", "waveform_zoom_up", "waveform_zoom_up")
              + zb("+", "waveform_zoom_down", "waveform_zoom_down") + zb("\u21ba", "waveform_zoom_set_default", "waveform_zoom_set_default"),
              obj="ZoomBox", size="220f,0me")
-    return H(label("", "Gap", "14f,0me") + zoom + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
+    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "100f,0me") + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
              + label("PRO", "AppPro", "64f,0me") + SP
              + H(SP + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,20f</Size></MondjLimit>" + SPV, policy="min,me")
                  + label("", "Gap", "12f,0me") + cpu, size="320f,0me") + label("", "Gap", "14f,0me"),
@@ -225,8 +225,14 @@ MODES = [("HOT CUE", "hotcue"), ("PAD FX1", "padfx1"), ("BEAT JUMP", "beatjump")
 def pads(d):
     ch = f"[Channel{d}]"
 
+    def case(i, cell):
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
+                f"<Children>{cell}</Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
+                f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
+
     def grid(cells):
         # pads compacts (52 px de haut) avec de l'espace autour et entre eux
+        cells = [case(i, c) for i, c in enumerate(cells)]
         return V(SPV + H("".join(cells[:4]), obj="PadRow", size="0me,52f")
                  + label("", "Gap", "0me,6f")
                  + H("".join(cells[4:]), obj="PadRow", size="0me,52f") + SPV,
@@ -279,7 +285,13 @@ def pads(d):
     qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>92f,20f</Size><NumberStates>4</NumberStates>"
             + "".join(f"<State><Number>{i}</Number><Text>SAUT : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
             + f"<Connection><ConfigKey>{ch},mondj_section_q</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
-    quant = stack(f"[Skin],ddj_pads_{d}", [(None, label("", "Gap", "1f,20f")) for _ in MODES] + [(None, qbtn)], "QuantStack", "min,min")
+    mode_btn = (f"<PushButton><ObjectName>PadModeBtn</ObjectName><Size>78f,20f</Size><NumberStates>2</NumberStates>"
+                "<State><Number>0</Number><Text>TRIGGER</Text></State><State><Number>1</Number><Text>TOGGLE</Text></State>"
+                f"<Connection><ConfigKey>[Skin],mondj_pad_mode_{d}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+    avec_mode = {"padfx1", "padfx2", "stems"}
+    quant = stack(f"[Skin],ddj_pads_{d}",
+                  [(None, mode_btn if k in avec_mode else label("", "Gap", "1f,20f")) for _, k in MODES] + [(None, qbtn)],
+                  "QuantStack", "min,min")
     titre = H(nom + quant + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
     return V(titre + pile, obj="PadBox", size="300f,0me")
 
@@ -327,7 +339,7 @@ def canal(d):
              + knob_lbl("LOW", f"{eq},parameter1")
              + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
     colonne = V(knobs, obj="KnobCol", size="54f,0me")
-    fader = V(toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f") + H(SP + slider(f"{ch},volume", size="30f,0e") + SP, policy="me,e"),
+    fader = V(H(SP + slider(f"{ch},volume", size="30f,0e") + SP, policy="me,e") + toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f"),
               obj="FaderCol", size="50f,0me")
     meter = V(SPV + vu(f"{ch},vu_meter", "10f,0e"), obj="VuCol", size="14f,0me")
     corps = meter + fader + colonne if d == 1 else colonne + fader + meter
@@ -382,7 +394,8 @@ def library():
 def skin():
     attrs = "".join(f'<attribute config_key="[Skin],{k}">0</attribute>' for k in
                     ["ddj_pads_1", "ddj_pads_2", "ddj_pads_3", "ddj_pads_4", "ddj_fx_on", "ddj_colorfx",
-                     "ddj_jump_1", "ddj_jump_2", "ddj_jump_3", "ddj_jump_4"])
+                     "ddj_jump_1", "ddj_jump_2", "ddj_jump_3", "ddj_jump_4"]
+                    + [f"ddj_pad_{d}_{i}" for d in (1, 2) for i in range(1, 9)])
     attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
               '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
@@ -391,6 +404,8 @@ def skin():
               '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echo">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_pad_mode_1">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_pad_mode_2">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     infos = H(deck_info(1) + centre() + deck_info(2), obj="InfoRow", size="0me,96f")
@@ -535,6 +550,10 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
+#PadCell { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
+#PadCell[highlight="1"] { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
+#PadModeBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #a4a7b0; margin-right: 6px; }
+#PadModeBtn[displayValue="1"] { color: #0d0d10; background-color: #e8a317; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }

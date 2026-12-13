@@ -1340,6 +1340,105 @@
         }
     };
 
+    // ---- PADS : retour visuel dans le logiciel + PAD MODE (TRIGGER / TOGGLE) -------------
+    // [Skin],ddj_pad_<deck>_<n> = 1 tant que le pad du DDJ est tenu (ou allume en TOGGLE) :
+    // la case du pad s'illumine dans la skin, quel que soit le mode des pads.
+    // [Skin],mondj_pad_mode_<deck> : 0 = TRIGGER (actif tant qu'on tient le pad),
+    // 1 = TOGGLE (un appui allume, un 2e appui eteint) pour PAD FX 1, PAD FX 2 et STEMS.
+    var padDeBase = P.pad;
+    var verrous = {};          // verrous[deck][mode][pad] = page, en TOGGLE
+    var stemsAvant = {};       // etat des mutes avant un appui en TRIGGER (stems)
+    function modeToggle(deck) { return engine.getValue("[Skin]", "mondj_pad_mode_" + deck) > 0; }
+    function eclairer(deck, pad, on) {
+        if (deck <= 2) { engine.setValue("[Skin]", "ddj_pad_" + deck + "_" + (pad + 1), on ? 1 : 0); }
+    }
+    function eteindreVerrous(deck, garderMode) {
+        var v = verrous[deck] || {};
+        Object.keys(v).forEach(function(m) {
+            m = Number(m);
+            if (m === garderMode) { return; }
+            Object.keys(v[m]).forEach(function(pad) {
+                var page = v[m][pad];
+                P.padActions[m](deck, page, Number(pad), 0, false);
+                if (P.deck[deck].pressed[m]) { P.deck[deck].pressed[m][pad] = false; }
+            });
+            v[m] = {};
+        });
+    }
+    P.pad = function(channel, control, value, status) {
+        var deck = (((status & 0x0F) - (P.midiStatus.pads & 0x0F)) >> 1) + 1;
+        var mode = control >> 4;
+        var page = control & 0x08 ? 2 : 1;
+        var pad = control & 0x07;
+        var effet = mode === P.mode.padFx1 || mode === P.mode.padFx2;
+        if (modeToggle(deck) && effet) {
+            verrous[deck] = verrous[deck] || {};
+            var v = verrous[deck][mode] = verrous[deck][mode] || {};
+            if (!value) { return; }                       // en TOGGLE, lacher ne fait rien
+            if (v[pad] !== undefined) {
+                delete v[pad];
+                padDeBase.call(P, channel, control, 0, status);
+                eclairer(deck, pad, false);
+            } else {
+                v[pad] = page;
+                padDeBase.call(P, channel, control, 127, status);
+                eclairer(deck, pad, true);
+            }
+            return;
+        }
+        var r = padDeBase.apply(P, arguments);
+        eclairer(deck, pad, value > 0);
+        return r;
+    };
+    // les cases illuminees suivent la page de pads affichee (effets restes allumes en TOGGLE)
+    function eclairerPage(deck) {
+        if (deck > 2 || !P.deck[deck]) { return; }
+        var v = (verrous[deck] || {})[P.deck[deck].mode] || {};
+        for (var k = 0; k < 8; k++) { eclairer(deck, k, v[k] !== undefined); }
+    }
+    var modeLedsPads = P.updateModeLeds;
+    P.updateModeLeds = function(deck) {
+        var r = modeLedsPads.apply(P, arguments);
+        eclairerPage(deck);
+        return r;
+    };
+    // passer de TOGGLE a TRIGGER eteint les effets restes allumes
+    var initPads = P.init;
+    P.init = function() {
+        initPads.apply(P, arguments);
+        [1, 2].forEach(function(deck) {
+            engine.makeConnection("[Skin]", "mondj_pad_mode_" + deck, function(val) {
+                if (!val) {
+                    eteindreVerrous(deck, -1);
+                    eclairerPage(deck);
+                    P.renderMode(deck, P.deck[deck].mode);
+                }
+            });
+        });
+    };
+    // STEMS en TRIGGER : le pad agit tant qu'on le tient, puis on remet les stems comme avant
+    var stemsDeBase = P.padActions[P.mode.sampler];
+    P.padActions[P.mode.sampler] = function(deck, page, pad, value, shifted) {
+        if (modeToggle(deck)) {
+            return stemsDeBase(deck, page, pad, value, shifted);
+        }
+        if (value) {
+            if (!stemsAvant[deck]) {
+                stemsAvant[deck] = [];
+                for (var s = 1; s <= 4; s++) { stemsAvant[deck].push(engine.getValue(stemGroupe(deck, s), "mute")); }
+            }
+            stemsAvant[deck].tenus = (stemsAvant[deck].tenus || 0) + 1;
+            return stemsDeBase(deck, page, pad, value, shifted);
+        }
+        if (stemsAvant[deck]) {
+            stemsAvant[deck].tenus -= 1;
+            if (stemsAvant[deck].tenus <= 0) {
+                for (var k = 1; k <= 4; k++) { engine.setValue(stemGroupe(deck, k), "mute", stemsAvant[deck][k - 1]); }
+                stemsAvant[deck] = null;
+            }
+        }
+    };
+
     // ---- TEST (diagnostic) : quel code le DDJ envoie pour chaque geste de jog ----------
     // Une ligne dans le journal au debut de chaque geste (pas a chaque message).
     var DIAG_JOG = false;   // mettre a true pour un nouveau test
