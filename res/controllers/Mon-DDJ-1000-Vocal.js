@@ -1462,48 +1462,27 @@
         return deckSelectDeBase.apply(P, arguments);
     };
 
-    // ---- TEST TEMPORAIRE : METRONOME sur le deck A (clic sur chaque ligne de la grille) -----
-    // Unite d'effets 4, emplacement 3 (le TREMOLO des Pad FX est remplace pendant le test).
-    var TEST_METRONOME = false;   // test termine (grille confirmee a l oreille)
-    var initMetronome = P.init;
+    // ---- Demarrage : unites d'effets 2, 3 et 4 debranchees de tous les decks --------
+    // Elles ne servent que pendant qu'on tient un pad (Pad FX, ECHO OUT) : holdUnit et
+    // ECHO OUT les branchent puis remettent le routage note. Un routage reste colle
+    // (ex. ancien test sur le deck 1) serait sinon sauvegarde et remis a chaque fois.
+    var initRoutage = P.init;
     P.init = function() {
-        initMetronome.apply(P, arguments);
-        if (!TEST_METRONOME) { return; }
-        engine.beginTimer(3000, function() {
-            var unite = "[EffectRack1_EffectUnit4]";
-            var slot = "[EffectRack1_EffectUnit4_Effect3]";
-            metroAvant = {
-                e1: engine.getValue("[EffectRack1_EffectUnit4_Effect1]", "enabled"),
-                e2: engine.getValue("[EffectRack1_EffectUnit4_Effect2]", "enabled"),
-                e3: engine.getValue(slot, "enabled"),
-                unite: engine.getValue(unite, "enabled"),
-                route: engine.getValue(unite, "group_[Channel1]_enable"),
-                mix: engine.getValue(unite, "mix")
-            };
-            // seul le metronome joue : Phaser et Bitcrusher eteints pendant le test
-            engine.setValue("[EffectRack1_EffectUnit4_Effect1]", "enabled", 0);
-            engine.setValue("[EffectRack1_EffectUnit4_Effect2]", "enabled", 0);
-            engine.setValue(slot, "loaded_effect", 4);          // 4 = Metronome (liste visible)
-            engine.setValue(slot, "enabled", 1);
-            engine.setValue(unite, "group_[Channel1]_enable", 1);
-            engine.setValue(unite, "mix", 1);
-            engine.setValue(unite, "enabled", 1);
-            journal("TEST metronome : charge sur le deck A (unite 4)");
-        }, true);
-    };
-    var metroAvant = null;
-    var shutdownMetronome = P.shutdown;
-    P.shutdown = function() {
-        if (metroAvant) {                                       // tout remettre comme avant
-            var unite = "[EffectRack1_EffectUnit4]";
-            engine.setValue(unite, "enabled", metroAvant.unite);
-            engine.setValue(unite, "group_[Channel1]_enable", metroAvant.route);
-            engine.setValue(unite, "mix", metroAvant.mix);
-            engine.setValue("[EffectRack1_EffectUnit4_Effect1]", "enabled", metroAvant.e1);
-            engine.setValue("[EffectRack1_EffectUnit4_Effect2]", "enabled", metroAvant.e2);
-            engine.setValue("[EffectRack1_EffectUnit4_Effect3]", "enabled", metroAvant.e3);
-        }
-        return shutdownMetronome.apply(P, arguments);
+        initRoutage.apply(P, arguments);
+        [2, 3, 4].forEach(function(u) {
+            var unite = "[EffectRack1_EffectUnit" + u + "]";
+            var debranches = [];
+            P.routingGroups().forEach(function(grp) {
+                var cle = "group_" + grp + "_enable";
+                if (engine.getValue(unite, cle) > 0) {
+                    engine.setValue(unite, cle, 0);
+                    debranches.push(grp);
+                }
+            });
+            if (debranches.length) {
+                journal("unite d'effets " + u + " debranchee de : " + debranches.join(", "));
+            }
+        });
     };
 
     // ---- TEST (diagnostic) : quel code le DDJ envoie pour chaque geste de jog ----------
