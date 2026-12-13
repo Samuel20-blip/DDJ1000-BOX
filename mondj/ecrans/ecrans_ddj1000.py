@@ -204,8 +204,16 @@ class Deck:
             t0, p0 = vieux[-1]
             mesure = (pos - p0) / (now - t0)
             ancien = getattr(self, "vit", 0.0)
-            # lissage, sauf changement franc (scratch, frein, depart) ou la mesure passe tout de suite
-            self.vit = mesure if abs(mesure - ancien) > 300 else ancien + 0.35 * (mesure - ancien)
+            attendu = 1000.0 * self.speed()
+            if self.playing and abs(mesure - attendu) < 150:
+                # lecture normale : la vitesse est exactement celle du tempo envoye par Mixxx
+                # (pas de retard quand on bouge le pitch fader -> plus de saccade)
+                self.vit = attendu
+            else:
+                # lissage, sauf changement franc (scratch, frein, depart) ou la mesure passe tout de suite
+                self.vit = mesure if abs(mesure - ancien) > 300 else ancien + 0.35 * (mesure - ancien)
+        elif self.playing:
+            self.vit = 1000.0 * self.speed()
         elif not hasattr(self, "vit"):
             self.vit = 0.0
         # ce que l'aiguille montrait a l'instant : l'ecart est resorbe en douceur (100 ms)

@@ -268,6 +268,11 @@
             P.beatFx.levelMoved = true;
             pitchFx.niveau = Math.abs(niveau - 0.5) < 0.02 ? 0.5 : niveau;
             appliquerPitch();
+            var page = pagePitch();
+            if (page !== pitchFx.page) {        // l'ecran ne change qu'au pas de 5 %
+                pitchFx.page = page;
+                afficherBeat();
+            }
             return;
         }
         if (P.beatFx.position !== null && estMondj()) {
@@ -619,9 +624,12 @@
         // zero = -1 octave
         engine.setValue(SLOT_BFX, "parameter1", Math.max(-1, Math.min(1, (pitchFx.niveau - 0.5) * 2)));
     }
+    // PITCH comme Virtual DJ : l'ecran montre le pourcentage (-100 ... +100), centre = 0
+    function pourcentPitch() { return Math.round((pitchFx.niveau - 0.5) * 200); }
+    function pagePitch() { return Math.round((pitchFx.niveau - 0.5) * 40); }   // pas de 5 %
     function afficherBeat() {
         engine.setValue("[Skin]", "ddj_fx_beat",
-            positionNom() === "PITCH" ? NB_BEATS_SKIN + pitchFx.ton : P.beatFx.beatIndex);
+            positionNom() === "PITCH" ? NB_BEATS_SKIN + 20 + pagePitch() : P.beatFx.beatIndex);
         ecranDdj();
     }
 
@@ -649,8 +657,8 @@
     function ecranDdj() {
         if (!P.rbConnecte || !rb.ecranPret) { return; }
         var nom = positionNom() || "";
-        var t = TONS[pitchFx.ton];
-        var beat = nom === "PITCH" ? (t > 0 ? "+" + t : String(t)) : texteBeat(P.beatValue());
+        var pc = Math.round(pagePitch() * 5);
+        var beat = nom === "PITCH" ? (pc > 0 ? "+" + pc : String(pc)) + "%" : texteBeat(P.beatValue());
         envoyer([0x00, 0x0A, 0x00, 0x28, 0x00, 0x26].concat(ranger7([0x00].concat(ascii(nom)), 38)));
         var b = ascii(beat);
         envoyer([0x00, 0x0B].concat(ranger7(b, Math.max(6, Math.ceil(b.length * 8 / 7) + 2))));
@@ -666,11 +674,7 @@
             }
             var fx = P.beatFx;
             if (positionNom() === "PITCH") {
-                pitchFx.ton = P.clamp(pitchFx.ton + direction, 0, TONS.length - 1);
-                appliquerPitch();
-                afficherBeat();
-                journal("PITCH : " + TONS[pitchFx.ton] + " demi-tons");
-                return;
+                return;                            // une seule plage (comme Virtual DJ)
             }
             fx.beatIndex = P.clamp(fx.beatIndex + direction, 0, P.config.beatValues.length - 1);
             var temps = P.beatValue();
@@ -1235,10 +1239,26 @@
     // Le dessus (scratch) ne change pas.
     P.config.bendPerRevolution = 500;
 
+    // Bord de la jog, sensibilite reguliere : apres un scratch, le DDJ attendait 150 ms de
+    // silence du plateau avant de redonner la correction ; si on tournait le bord tout de
+    // suite, chaque message relancait l'attente et le bord ne repondait plus. On limite
+    // maintenant cette attente a 400 ms au total.
+    var jogRingDeBase = P.jogRing;
+    P.jogRing = function(channel, control, value, status, group) {
+        var etat = P.deck[P.deckFromGroup(group)];
+        if (etat.settling && !etat.freeSpin && !etat.loopAdjust) {
+            var maintenant = Date.now();
+            if (!etat.attenteDepuis) { etat.attenteDepuis = maintenant; }
+            if (maintenant - etat.attenteDepuis > 400) { etat.settling = false; }
+        }
+        if (!etat.settling) { etat.attenteDepuis = 0; }
+        return jogRingDeBase.apply(P, arguments);
+    };
+
     // SHIFT + bord de la jog : fait glisser toute la grille (Slip) ; les hot cues et les
     // sections suivent si la case « Hot cues suivent » est cochee dans l'editeur.
-    // Un tour de bord = 100 ms. SHIFT + dessus de la jog garde la recherche dans la piste.
-    var SLIP_MS_PAR_TOUR = 100;
+    // Un tour de bord = 400 ms. SHIFT + dessus de la jog garde la recherche dans la piste.
+    var SLIP_MS_PAR_TOUR = 400;     // un tour = 400 ms (100 ms etait presque invisible)
     var slipAccu = {};
     var slipTimer = {};
     var envoyerSlip = function(deck) {
@@ -1258,6 +1278,7 @@
         var ticks = P.jogDelta(value);
         slipAccu[deck] = (slipAccu[deck] || 0) + ticks * SLIP_MS_PAR_TOUR / P.config.jogTicksPerRevolution;
         if (!slipTimer[deck]) {
+            console.log("[MonDJ] SHIFT + bord de la jog, deck " + deck + " : " + ticks + " ticks");
             slipTimer[deck] = engine.beginTimer(60, function() { envoyerSlip(deck); }, true);
         }
     };

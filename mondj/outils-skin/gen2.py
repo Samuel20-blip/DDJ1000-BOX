@@ -182,7 +182,8 @@ FX_NAMES = ["LOW CUT ECHO", "ECHO", "MT DELAY", "SPIRAL", "REVERB", "TRANS", "EN
             "PHASER", "PITCH", "SLIP ROLL", "ROLL", "MOBIUS SAW", "MOBIUS TRI"]
 FX_CH = ["CH1", "CH2", "CH3", "CH4", "MASTER", "MIC", "SAMPLER"]
 BEATS = ["1/16", "1/8", "1/4", "1/2", "3/4", "1", "2", "4", "8", "16", "32"]
-BEATS += [("+" if t > 0 else "") + str(t) for t in list(range(-12, 13))]
+# PITCH : pourcentage comme Virtual DJ (-100 % ... 0 ... +100 %, pas de 5)
+BEATS += [("+" if t > 0 else "") + str(t) + " %" for t in range(-100, 101, 5)]
 COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 
 
@@ -197,7 +198,7 @@ def centre():
                     obj="FxCard", policy="me,me"),
                 obj="Phrases", policy="me,me")
     nom = stack("[Skin],ddj_fx_pos", [(None, label(n, "FxName", "0me,18f")) for n in FX_NAMES], "FxStack", "me,min")
-    beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "40f,18f")) for n in BEATS], "FxStack", "min,min")
+    beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "56f,18f")) for n in BEATS], "FxStack", "min,min")
     canal = stack("[Skin],ddj_fx_ch", [(None, label("CH : " + n, "FxSmall", "0me,12f")) for n in FX_CH], "FxStack", "me,min")
     on = stack("[Skin],ddj_fx_on", [(None, label("OFF", "FxOff", "30f,13f")), (None, label("ON", "FxOn", "30f,13f"))], "FxStack", "min,min")
     beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,

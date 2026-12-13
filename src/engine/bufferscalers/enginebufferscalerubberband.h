@@ -44,6 +44,11 @@ class EngineBufferScaleRubberBand final : public EngineBufferScale {
     // Flush buffer.
     void clear() override;
 
+    // DDJ-1000BOX : prepare d'avance (thread principal) une 2e instance pour l'autre
+    // nombre de canaux (stems 8 <-> stereo 2). Charger une chanson avec stems ne fait
+    // alors qu'un echange, sans rien allouer dans le fil audio (plus de coupure).
+    void prepareStemSpare();
+
   private:
     // Reset RubberBand library with new audio signal
     void onSignalChanged() override;
@@ -67,6 +72,21 @@ class EngineBufferScaleRubberBand final : public EngineBufferScale {
     ReadAheadManager* m_pReadAheadManager;
 
     RubberBandWrapper m_rubberBand;
+
+    // DDJ-1000BOX : instance de rechange deja construite (voir prepareSpare())
+    RubberBand::RubberBandStretcher::Options currentOptions() const;
+    void prepareSpare(mixxx::audio::ChannelCount channelCount);
+    void ensureBuffers(int channelCount);
+    RubberBandWrapper m_rubberBandSpare;
+    bool m_spareValid = false;
+    int m_spareChannels = 0;
+    double m_spareRate = 0;
+    int m_spareOpts = 0;
+    bool m_activeValid = false;
+    int m_activeChannels = 0;
+    double m_activeRate = 0;
+    int m_activeOpts = 0;
+    bool m_prepareStems = false;
 
     /// The audio buffers samples used to send audio to Rubber Band and to
     /// receive processed audio from Rubber Band. This is needed because Mixxx

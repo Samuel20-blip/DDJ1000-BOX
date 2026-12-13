@@ -95,37 +95,7 @@ void EngineBufferScaleRubberBand::setScaleParameters(double base_rate,
     m_dPitchRatio = *pPitchRatio;
 }
 
-void EngineBufferScaleRubberBand::onSignalChanged() {
-    // TODO: Resetting the sample rate will cause internal
-    // memory allocations that may block the real-time thread.
-    // When is this function actually invoked??
-    if (!getOutputSignal().isValid()) {
-        return;
-    }
-
-    // We only upscale the memory allocation to reduce the likelihood of
-    // impacting the real-time thread. This way, on first load of a STEM (8
-    // channels), we reallocate the right size and keep it allocated till the
-    // scaler is destroyed.
-    uint8_t channelCount = getOutputSignal().getChannelCount();
-    if (m_buffers.size() < channelCount) {
-        m_buffers.resize(channelCount);
-    }
-
-    if (m_bufferPtrs.size() < channelCount) {
-        m_bufferPtrs.resize(channelCount);
-    }
-
-    m_rubberBand.clear();
-
-    for (int chIdx = 0; chIdx < channelCount; chIdx++) {
-        if (m_buffers[chIdx].size() == MAX_BUFFER_LEN) {
-            continue;
-        }
-        m_buffers[chIdx] = mixxx::SampleBuffer(MAX_BUFFER_LEN);
-        m_bufferPtrs[chIdx] = m_buffers[chIdx].data();
-    }
-
+RubberBandStretcher::Options EngineBufferScaleRubberBand::currentOptions() const {
     RubberBandStretcher::Options rubberbandOptions =
             RubberBandStretcher::OptionProcessRealTime;
 #if RUBBERBANDV3
@@ -140,16 +110,96 @@ void EngineBufferScaleRubberBand::onSignalChanged() {
         }
     }
 #endif
+    return rubberbandOptions;
+}
 
+void EngineBufferScaleRubberBand::ensureBuffers(int channelCount) {
+    if (static_cast<int>(m_buffers.size()) < channelCount) {
+        m_buffers.resize(channelCount);
+    }
+    if (static_cast<int>(m_bufferPtrs.size()) < channelCount) {
+        m_bufferPtrs.resize(channelCount);
+    }
+    for (int chIdx = 0; chIdx < channelCount; chIdx++) {
+        if (m_buffers[chIdx].size() == MAX_BUFFER_LEN) {
+            continue;
+        }
+        m_buffers[chIdx] = mixxx::SampleBuffer(MAX_BUFFER_LEN);
+        m_bufferPtrs[chIdx] = m_buffers[chIdx].data();
+    }
+}
+
+void EngineBufferScaleRubberBand::prepareSpare(mixxx::audio::ChannelCount channelCount) {
+    if (!getOutputSignal().isValid()) {
+        return;
+    }
+    ensureBuffers(channelCount);
+    m_rubberBandSpare.clear();
+    m_rubberBandSpare.setup(getOutputSignal().getSampleRate(), channelCount, currentOptions());
+    m_rubberBandSpare.setTimeRatio(2.0);
+    m_rubberBandSpare.setTimeRatio(1.0);
+    m_spareValid = true;
+    m_spareChannels = channelCount;
+    m_spareRate = getOutputSignal().getSampleRate().toDouble();
+    m_spareOpts = static_cast<int>(currentOptions());
+}
+
+void EngineBufferScaleRubberBand::prepareStemSpare() {
+    m_prepareStems = true;
+    prepareSpare(m_activeChannels == static_cast<int>(mixxx::audio::ChannelCount::stem())
+                    ? mixxx::audio::ChannelCount::stereo()
+                    : mixxx::audio::ChannelCount::stem());
+}
+
+void EngineBufferScaleRubberBand::onSignalChanged() {
+    if (!getOutputSignal().isValid()) {
+        return;
+    }
+    const int channelCount = getOutputSignal().getChannelCount();
+    const double rate = getOutputSignal().getSampleRate().toDouble();
+    const int opts = static_cast<int>(currentOptions());
+
+    // DDJ-1000BOX : l'instance de rechange est deja prete pour ce signal ->
+    // simple echange, aucune allocation dans le fil audio.
+    if (m_spareValid && m_spareChannels == channelCount && m_spareRate == rate &&
+            m_spareOpts == opts) {
+        std::swap(m_rubberBand, m_rubberBandSpare);
+        std::swap(m_activeChannels, m_spareChannels);
+        std::swap(m_activeRate, m_spareRate);
+        std::swap(m_activeOpts, m_spareOpts);
+        const bool wasActiveValid = m_activeValid;
+        m_activeValid = true;
+        m_spareValid = wasActiveValid;
+        reset(); // etat neuf pour la nouvelle chanson (aucune allocation)
+        return;
+    }
+    if (m_activeValid && m_activeChannels == channelCount && m_activeRate == rate &&
+            m_activeOpts == opts) {
+        reset();
+        return; // rien n'a change
+    }
+
+    // We only upscale the memory allocation to reduce the likelihood of
+    // impacting the real-time thread.
+    ensureBuffers(channelCount);
+    m_rubberBand.clear();
     m_rubberBand.setup(
             getOutputSignal().getSampleRate(),
             getOutputSignal().getChannelCount(),
-            rubberbandOptions);
+            currentOptions());
     // Setting the time ratio to a very high value will cause RubberBand
     // to preallocate buffers large enough to (almost certainly)
     // avoid memory reallocations during playback.
     m_rubberBand.setTimeRatio(2.0);
     m_rubberBand.setTimeRatio(1.0);
+    m_activeValid = true;
+    m_activeChannels = channelCount;
+    m_activeRate = rate;
+    m_activeOpts = opts;
+    // la rechange ne correspond plus (frequence ou options changees) : on la refait
+    if (m_prepareStems && (!m_spareValid || m_spareRate != rate || m_spareOpts != opts)) {
+        prepareStemSpare();
+    }
 }
 
 void EngineBufferScaleRubberBand::clear() {

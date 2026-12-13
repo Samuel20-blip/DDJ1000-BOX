@@ -63,9 +63,15 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
             ConfigKey(group, QStringLiteral("mondj_cues_follow")), true, false, true, 1.0);
     m_pGridSlip = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_grid_slip")));
     connect(m_pGridSlip.get(), &ControlObject::valueChanged, this, [this](double ms) {
-        if (ms != 0.0 && hasTrack()) {
-            EditSession::forGroup(m_group)->jogSlip(ms / 1000.0);
+        if (ms == 0.0) {
+            return;
         }
+        if (!hasTrack() && !PlayerInfo::instance().getTrackInfo(m_group)) {
+            qInfo() << "[MonDJ]" << m_group << "slip de la grille ignore : aucune piste";
+            return;
+        }
+        qInfo() << "[MonDJ]" << m_group << "slip de la grille (SHIFT + jog)" << ms << "ms";
+        EditSession::forGroup(m_group)->jogSlip(ms / 1000.0);
     });
     m_pLoopStart = std::make_unique<ControlProxy>(group, QStringLiteral("loop_start_position"), this);
     m_pLoopEnd = std::make_unique<ControlProxy>(group, QStringLiteral("loop_end_position"), this);

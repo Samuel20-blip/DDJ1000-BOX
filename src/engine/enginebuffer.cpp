@@ -278,6 +278,10 @@ EngineBuffer::EngineBuffer(const QString& group,
     m_pScaleST = new EngineBufferScaleST(m_pReadAheadManager);
 #ifdef __RUBBERBAND__
     m_pScaleRB = new EngineBufferScaleRubberBand(m_pReadAheadManager);
+    // DDJ-1000BOX : decks seulement (memoire) : chanson avec stems sans coupure
+    if (m_group.startsWith(QStringLiteral("[Channel"))) {
+        m_pScaleRB->prepareStemSpare();
+    }
 #endif
     slotKeylockEngineChanged(m_pKeylockEngine->get());
     m_pScaleVinyl = m_pScaleLinear;
