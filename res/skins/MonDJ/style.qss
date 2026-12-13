@@ -83,6 +83,8 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
+WPushButton#Cue[displayValue="0"] { background-color: #26272c; color: #e9eaee; }
+WPushButton#Cue[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }

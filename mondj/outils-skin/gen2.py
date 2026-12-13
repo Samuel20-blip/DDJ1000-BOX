@@ -283,7 +283,7 @@ def pads(d):
     nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>78f,20f</Size><Channel>{d}</Channel></MondjEditMenu>"
     # page SECTIONS : attente du saut avec QUANTIZE (1/4/16/32 temps) ; aussi PARAMETER < > du DDJ
-    qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>78f,20f</Size><NumberStates>4</NumberStates>"
+    qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>78f,20f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>4</NumberStates>"
             + "".join(f"<State><Number>{i}</Number><Text>JUMP : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
             + f"<Connection><ConfigKey>{ch},mondj_section_q</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     mode_btn = (f"<PushButton><ObjectName>PadModeBtn</ObjectName><Size>78f,20f</Size><NumberStates>2</NumberStates>"
@@ -357,7 +357,9 @@ def mixer():
 def transport(d):
     ch = f"[Channel{d}]"
     play = toggle("▶", f"{ch},play", "Play", "64f,28f")
-    cue = button("CUE", f"{ch},cue_default", "Cue", "64f,28f")
+    # 2 etats : jaune tant que CUE est tenu (souris ou DDJ) ; la souris reste un bouton momentane
+    cue = button("CUE", f"{ch},cue_default", "Cue", "64f,28f", states=2).replace(
+        "<NumberStates>", "<LeftClickIsPushButton>true</LeftClickIsPushButton><NumberStates>", 1)
     pas = label("", "Gap", "5f,10f")
     taille = (f"<Number><ObjectName>LoopSize</ObjectName><Size>34f,26f</Size><NumberOfDigits>0</NumberOfDigits>"
               f"<Connection><ConfigKey>{ch},beatloop_size</ConfigKey></Connection></Number>")
@@ -550,6 +552,8 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
+WPushButton#Cue[displayValue="0"] { background-color: #26272c; color: #e9eaee; }
+WPushButton#Cue[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
