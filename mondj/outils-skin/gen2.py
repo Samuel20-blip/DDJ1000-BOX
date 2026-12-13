@@ -430,7 +430,7 @@ def skin():
     </attributes>
   </manifest>
   <ObjectName>Mixxx</ObjectName>
-  <Style src="{S}style.qss"/>
+  <Style src="skin:style.qss"/>
   <MinimumSize>1280,720</MinimumSize>
   <SizePolicy>me,me</SizePolicy>
   <Layout>vertical</Layout>

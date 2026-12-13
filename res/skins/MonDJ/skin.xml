@@ -14,7 +14,7 @@
     </attributes>
   </manifest>
   <ObjectName>Mixxx</ObjectName>
-  <Style src="skins:MonDJ/style.qss"/>
+  <Style src="skin:style.qss"/>
   <MinimumSize>1280,720</MinimumSize>
   <SizePolicy>me,me</SizePolicy>
   <Layout>vertical</Layout>
