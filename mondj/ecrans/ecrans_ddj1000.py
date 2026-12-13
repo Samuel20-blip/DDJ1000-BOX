@@ -283,6 +283,7 @@ class Ecrans:
         self.dev = None
         self.last_state = 0
         self.renvois = []        # instants ou tout est renvoye aux ecrans (demarrage de Mixxx)
+        self.rouvrir_hid = False
         self.covers = {}
         self.waves = {}
         self.ondes = {}          # derniere waveform envoyee par deck (sans les hot cues)
@@ -362,8 +363,11 @@ class Ecrans:
             log.info("etat des decks recu de Mixxx")
             # Mixxx (re)demarre : on renvoie tout aux ecrans 0,5 s, 3 s et 8 s plus tard,
             # au cas ou les ecrans du DDJ n'etaient pas encore prets a ce moment-la.
+            # Le lanceur connecte le DDJ (mode rekordbox) APRES l'ouverture de nos ecrans :
+            # on rouvre alors la connexion HID des ecrans (sinon ils restaient parfois noirs).
             t = time.time()
             self.renvois = [t + 0.5, t + 3, t + 8]
+            self.rouvrir_hid = True
         self.last_state = time.time()
 
     def chercher_piste(self, deck):
@@ -529,6 +533,14 @@ class Ecrans:
                     entree = nouveau
             if self.renvois and time.time() >= self.renvois[0]:
                 self.renvois.pop(0)
+                if self.rouvrir_hid and self.dev is not None:
+                    self.rouvrir_hid = False
+                    try:
+                        self.dev.close()
+                    except Exception:
+                        pass
+                    self.dev = None
+                    log.info("connexion HID des ecrans rouverte (DDJ connecte)")
                 with self.lock:
                     for d in self.decks.values():
                         d.track = "force"

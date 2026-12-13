@@ -283,8 +283,8 @@ def pads(d):
     nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>78f,20f</Size><Channel>{d}</Channel></MondjEditMenu>"
     # page SECTIONS : attente du saut avec QUANTIZE (1/4/16/32 temps) ; aussi PARAMETER < > du DDJ
-    qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>92f,20f</Size><NumberStates>4</NumberStates>"
-            + "".join(f"<State><Number>{i}</Number><Text>SAUT : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
+    qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>78f,20f</Size><NumberStates>4</NumberStates>"
+            + "".join(f"<State><Number>{i}</Number><Text>JUMP : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
             + f"<Connection><ConfigKey>{ch},mondj_section_q</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     mode_btn = (f"<PushButton><ObjectName>PadModeBtn</ObjectName><Size>78f,20f</Size><NumberStates>2</NumberStates>"
                 "<State><Number>0</Number><Text>TRIGGER</Text></State><State><Number>1</Number><Text>TOGGLE</Text></State>"
@@ -570,7 +570,11 @@ WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
-#QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
+/* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
+WPushButton#QuantBtn, WPushButton#QuantBtn[displayValue="0"], WPushButton#QuantBtn[displayValue="1"],
+WPushButton#QuantBtn[displayValue="2"], WPushButton#QuantBtn[displayValue="3"] {
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; padding: 0px; }
+WPushButton#QuantBtn:hover { background-color: #33353c; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }
 #LoopSizeBox[highlight="1"] #LoopSize { color: #33d14a; }

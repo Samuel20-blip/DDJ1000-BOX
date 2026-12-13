@@ -103,7 +103,11 @@ WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
-#QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
+/* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
+WPushButton#QuantBtn, WPushButton#QuantBtn[displayValue="0"], WPushButton#QuantBtn[displayValue="1"],
+WPushButton#QuantBtn[displayValue="2"], WPushButton#QuantBtn[displayValue="3"] {
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; padding: 0px; }
+WPushButton#QuantBtn:hover { background-color: #33353c; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }
 #LoopSizeBox[highlight="1"] #LoopSize { color: #33d14a; }
