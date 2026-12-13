@@ -19,9 +19,20 @@ def gauche(d):
 COTE = {1: "[Skin],mondj_cote_g", 2: "[Skin],mondj_cote_d"}
 
 
-def selon_cote(cote, f):
-    """Pile qui montre f(1)/f(3) a gauche, f(2)/f(4) a droite, selon le deck choisi sur le DDJ."""
-    return stack(COTE[cote], [(None, f(cote)), (None, f(cote + 2))], f"Cote{cote}", "me,me")
+def visible_si(key, actif):
+    """Connexion qui montre le groupe quand key > 0 (actif=True) ou quand key == 0 (actif=False)."""
+    t = "" if actif else "<Transform><Not/></Transform>"
+    return f"<Connection><ConfigKey>{key}</ConfigKey>{t}<BindProperty>visible</BindProperty></Connection>"
+
+
+def selon_cote(cote, f, policy="me,me"):
+    """Montre f(1)/f(3) a gauche, f(2)/f(4) a droite, selon le deck choisi sur le DDJ.
+    Pas de WidgetStack : deux groupes dont la visibilite suit [Skin],mondj_cote_g/d (plus fiable).
+    policy "i,me" : la largeur ne depend pas du contenu (deck 1 et 3 gardent la meme largeur)."""
+    k = COTE[cote]
+    a = V(f(cote), policy="me,me", extra=visible_si(k, False))
+    b = V(f(cote + 2), policy="me,me", extra=visible_si(k, True))
+    return H(a + b, obj=f"Cote{cote}", policy=policy)
 
 
 def esc(t):
@@ -152,10 +163,12 @@ def waveform(d, haut="48me", bande="13f"):
 
 
 def waveforms():
-    deux = V(selon_cote(1, waveform) + selon_cote(2, waveform), obj="Waves2", policy="me,me")
-    quatre = V("".join(waveform(d, "18me", "9f") for d in (3, 1, 2, 4)), obj="Waves4", policy="me,me")
-    pile = stack("[Skin],mondj_4decks", [(None, deux), (None, quatre)], "WaveStack", "me,me")
-    return V(pile, obj="Waveforms", size="0me,122me", extra=CACHER_VIEW)
+    deux = V(selon_cote(1, waveform) + selon_cote(2, waveform), obj="Waves2", policy="me,me",
+             extra=visible_si("[Skin],mondj_4decks", False))
+    # 4 bandes de meme hauteur (Ignored vertical : la hauteur ne depend pas du contenu)
+    quatre = V("".join(waveform(d, "31f", "9f") for d in (3, 1, 2, 4)), obj="Waves4", policy="me,me",
+               extra=visible_si("[Skin],mondj_4decks", True))
+    return V(deux + quatre, obj="Waveforms", size="0me,122me", extra=CACHER_VIEW)
 
 
 # ------------------------------------------------------------------ infos + vue d'ensemble
@@ -453,11 +466,11 @@ def skin():
               '<attribute persist="true" config_key="[Skin],mondj_4decks">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
-    infos = H(selon_cote(1, deck_info) + centre() + selon_cote(2, deck_info), obj="InfoRow", size="0me,96f")
+    infos = H(selon_cote(1, deck_info, "i,me") + centre() + selon_cote(2, deck_info, "i,me"), obj="InfoRow", size="0me,96f")
     # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
     # (et les waveforms) pour agrandir la bibliotheque ; seules les infos des morceaux restent
-    decks = H(selon_cote(1, deck) + mixer() + selon_cote(2, deck), obj="DeckRow", size="0me,192f", extra=CACHER_VIEW)
-    trans = H(selon_cote(1, transport) + xfader() + selon_cote(2, transport), obj="TransportRow", size="0me,46f", extra=CACHER_VIEW)
+    decks = H(selon_cote(1, deck, "i,me") + mixer() + selon_cote(2, deck, "i,me"), obj="DeckRow", size="0me,192f", extra=CACHER_VIEW)
+    trans = H(selon_cote(1, transport, "i,me") + xfader() + selon_cote(2, transport, "i,me"), obj="TransportRow", size="0me,46f", extra=CACHER_VIEW)
     return f"""<!DOCTYPE skin>
 <skin>
   <manifest>
