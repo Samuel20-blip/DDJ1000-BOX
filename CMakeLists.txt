@@ -1247,6 +1247,7 @@ add_library(
   src/mondj/sectionanalysis.cpp
   src/mondj/sectionstore.cpp
   src/mondj/enginedjgrid.cpp
+  src/mondj/recalagemp3.cpp
   src/mondj/sectioncontrol.cpp
   src/mondj/gridedit.cpp
   src/mondj/masterlimiter.cpp

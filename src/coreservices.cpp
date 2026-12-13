@@ -1,5 +1,7 @@
 #include "coreservices.h"
 
+#include "mondj/recalagemp3.h"
+
 #include "mondj/services.h"
 
 #include <QApplication>
@@ -527,6 +529,14 @@ void CoreServices::initialize(QApplication* pApp) {
     if (!initializeDatabase()) {
         exit(-1);
     }
+
+    // DDJ-1000BOX : MP3 lus par FFmpeg desormais ; recalage unique des anciennes donnees
+    mondj::recalerMp3UneFois(pConfig,
+            mixxx::DbConnectionPooled(m_pDbConnectionPool),
+            [this](int fait, int total) {
+                emit initializationProgressUpdate(15,
+                        tr("recalage des MP3 (une seule fois) %1 / %2").arg(fait).arg(total));
+            });
 
     m_pControlIndicatorTimer = std::make_shared<mixxx::ControlIndicatorTimer>(this);
 
