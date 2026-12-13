@@ -293,7 +293,7 @@ def pads(d):
     quant = stack(f"[Skin],ddj_pads_{d}",
                   [(None, mode_btn if k in avec_mode else label("", "Gap", "1f,20f")) for _, k in MODES] + [(None, qbtn)],
                   "QuantStack", "min,min")
-    titre = H(nom + quant + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
+    titre = H(nom + quant + label("", "Gap", "6f,20f") + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
     return V(titre + pile, obj="PadBox", size="300f,0me")
 
 
@@ -555,18 +555,20 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
 #PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
+/* texte des pads plus fin pour l'anneau d'illumination */
+#PadRing WLabel, #PadRing WPushButton { font-size: 11px; font-weight: 600; }
 #PadCell[highlight="1"] #PadRing { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
 /* PAD MODE : toujours gris, comme EDITER */
 WPushButton#PadModeBtn, WPushButton#PadModeBtn[displayValue="0"], WPushButton#PadModeBtn[displayValue="1"] {
-  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; margin-right: 6px; }
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; margin: 0px; padding: 0px; qproperty-alignment: AlignCenter; text-align: center; }
 WPushButton#PadModeBtn:hover { background-color: #33353c; }
 /* ECHO et ECHO OUT (reglables) : comme les autres pads, quel que soit le reglage */
 WPushButton#PadReg1, WPushButton#PadReg1[displayValue="0"], WPushButton#PadReg1[displayValue="1"],
 WPushButton#PadReg1[displayValue="2"], WPushButton#PadReg1[displayValue="3"] {
-  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-weight: bold; }
+  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 11px; font-weight: 600; }
 WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[displayValue="1"],
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
-  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-weight: bold; }
+  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 11px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
