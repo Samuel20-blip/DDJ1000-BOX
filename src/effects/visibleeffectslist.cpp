@@ -75,8 +75,14 @@ void VisibleEffectsList::readEffectsXml(
     for (const EffectManifestPointer& pManifest : std::as_const(manifests)) {
         if (!visibleEffects.contains(pManifest) &&
                 !hiddenEffects.contains(pManifest)) {
-            // prepend so un-hidden effects are discoverable
-            visibleEffects.prepend(pManifest);
+            if (pManifest->id() == QStringLiteral("org.mixxx.effects.mondjbeatfx")) {
+                // DDJ-1000BOX : a la fin, pour ne pas decaler les numeros d'effets
+                // qu'utilise le mapping du DDJ
+                visibleEffects.append(pManifest);
+            } else {
+                // prepend so un-hidden effects are discoverable
+                visibleEffects.prepend(pManifest);
+            }
         }
     }
     setList(visibleEffects);

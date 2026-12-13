@@ -2,6 +2,12 @@
 
 #include "widget/wmondjeditor.h"
 
+#include <QCheckBox>
+#include <QLabel>
+#include <QSlider>
+#include <QTimer>
+#include <QVBoxLayout>
+#include <QWidgetAction>
 #include <QFontMetricsF>
 #include <QIcon>
 #include <QMenu>
@@ -326,6 +332,104 @@ void WMondjEditButton::enterEvent(QEnterEvent*) {
 void WMondjEditButton::leaveEvent(QEvent*) {
     m_hover = false;
     update();
+}
+
+// ------------------------------------------------------------------ bouton LIMIT
+WMondjLimitButton::WMondjLimitButton(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 100),
+          m_pEnabled(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_enabled"), this)),
+          m_pCeiling(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_ceiling"), this)),
+          m_pAmount(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_amount"), this)),
+          m_pActive(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_active"), this)),
+          m_pReduction(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_reduction"), this)) {
+    setToolTip(tr("Compresseur-limiteur du master : clic pour régler le plafond et la compression"));
+    setCursor(Qt::PointingHandCursor);
+}
+
+void WMondjLimitButton::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+    const bool on = m_pEnabled->get() > 0.5;
+    const bool active = on && m_pActive->get() > 0.5;
+    p.setPen(QPen(active ? QColor("#ff8a1f") : QColor("#3a3b42"), 1));
+    p.setBrush(active ? QColor(255, 138, 31, 70) : QColor("#1f2024"));
+    p.drawRoundedRect(r, 4, 4);
+    QFont f = font();
+    f.setPixelSize(10);
+    f.setBold(true);
+    p.setFont(f);
+    p.setPen(active ? QColor("#ffb36b") : (on ? QColor("#c9ccd3") : QColor("#6b6e77")));
+    const double c = m_pCeiling->get();
+    const QString val = !on ? QStringLiteral("OFF")
+                            : (c > 0.01 ? QStringLiteral("+%1").arg(c, 0, 'f', c == std::floor(c) ? 0 : 1)
+                                        : QStringLiteral("0"));
+    p.drawText(r, Qt::AlignCenter, QStringLiteral("LIMIT %1").arg(val));
+}
+
+void WMondjLimitButton::mousePressEvent(QMouseEvent* e) {
+    if (e->button() != Qt::LeftButton && e->button() != Qt::RightButton) {
+        return;
+    }
+    QMenu menu(this);
+    auto* pBox = new QWidget(&menu);
+    pBox->setMinimumWidth(260);
+    auto* v = new QVBoxLayout(pBox);
+    v->setContentsMargins(12, 10, 12, 10);
+    v->setSpacing(6);
+    auto* pTitle = new QLabel(tr("Compresseur-limiteur du master"), pBox);
+    pTitle->setStyleSheet(QStringLiteral("font-weight: bold; color: #e9eaee;"));
+    v->addWidget(pTitle);
+    auto* pOn = new QCheckBox(tr("Actif (rien ne peut clipper)"), pBox);
+    pOn->setChecked(m_pEnabled->get() > 0.5);
+    v->addWidget(pOn);
+    auto* pCeilLbl = new QLabel(pBox);
+    v->addWidget(pCeilLbl);
+    auto* pCeil = new QSlider(Qt::Horizontal, pBox);
+    pCeil->setRange(0, 12); // pas de 0,5
+    pCeil->setValue(static_cast<int>(std::lround(m_pCeiling->get() * 2.0)));
+    v->addWidget(pCeil);
+    auto* pAmtLbl = new QLabel(pBox);
+    v->addWidget(pAmtLbl);
+    auto* pAmt = new QSlider(Qt::Horizontal, pBox);
+    pAmt->setRange(0, 100);
+    pAmt->setValue(static_cast<int>(std::lround(m_pAmount->get() * 100.0)));
+    v->addWidget(pAmt);
+    auto* pRed = new QLabel(pBox);
+    pRed->setStyleSheet(QStringLiteral("color: #8b8e97;"));
+    v->addWidget(pRed);
+    auto refreshLabels = [this, pCeil, pCeilLbl, pAmt, pAmtLbl, pRed]() {
+        const double c = pCeil->value() / 2.0;
+        pCeilLbl->setText(tr("Plafond : %1 sur le vu-mètre").arg(
+                c > 0.01 ? QStringLiteral("+%1").arg(c, 0, 'f', 1) : QStringLiteral("0")));
+        const int a = pAmt->value();
+        pAmtLbl->setText(tr("Compression : %1").arg(a == 0 ? tr("aucune (limiteur seul)")
+                                                       : (a < 40 ? tr("douce (%1 %)").arg(a)
+                                                                 : (a < 75 ? tr("moyenne (%1 %)").arg(a)
+                                                                           : tr("forte (%1 %)").arg(a)))));
+        pRed->setText(tr("Réduction en ce moment : %1 dB").arg(m_pReduction->get(), 0, 'f', 1));
+    };
+    refreshLabels();
+    connect(pOn, &QCheckBox::toggled, this, [this](bool on) {
+        m_pEnabled->set(on ? 1.0 : 0.0);
+        update();
+    });
+    connect(pCeil, &QSlider::valueChanged, this, [this, refreshLabels](int v) {
+        m_pCeiling->set(v / 2.0);
+        refreshLabels();
+        update();
+    });
+    connect(pAmt, &QSlider::valueChanged, this, [this, refreshLabels](int v) {
+        m_pAmount->set(v / 100.0);
+        refreshLabels();
+    });
+    QTimer live;
+    connect(&live, &QTimer::timeout, pBox, refreshLabels);
+    live.start(200);
+    auto* pAction = new QWidgetAction(&menu);
+    pAction->setDefaultWidget(pBox);
+    menu.addAction(pAction);
+    menu.exec(mapToGlobal(QPoint(width() - 260, height() + 2)));
 }
 
 // ------------------------------------------------------------------ compteur central

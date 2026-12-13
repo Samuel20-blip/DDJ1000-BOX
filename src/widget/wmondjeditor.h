@@ -1,14 +1,17 @@
 #pragma once
 
 #include <QColor>
+#include <QPixmap>
 #include <QPointer>
 #include <QString>
 #include <QWidget>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <vector>
 
+#include "mondj/sectionstore.h"
 #include "track/track_decl.h"
 
 class ControlProxy;
@@ -21,6 +24,8 @@ class QLineEdit;
 class QTreeWidget;
 class QTimer;
 class QPushButton;
+class QPainter;
+class QResizeEvent;
 class QSlider;
 
 namespace mondj {
@@ -103,6 +108,9 @@ class MondjEditorView : public QWidget {
 
   protected:
     void paintEvent(QPaintEvent*) override;
+    void resizeEvent(QResizeEvent*) override {
+        ++m_staticRev;
+    }
     void mousePressEvent(QMouseEvent* e) override;
     void mouseMoveEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;
@@ -128,6 +136,8 @@ class MondjEditorView : public QWidget {
     double lineNear(const QPoint& p) const; // -1 si aucune
     QString rangeLength(double a, double b) const;
     void autoScrollTick();
+    void paintStatic(QPainter& p);
+    void paintDynamic(QPainter& p);
 
     QString m_group;
     mondj::EditSession* m_pSession;
@@ -148,6 +158,9 @@ class MondjEditorView : public QWidget {
     std::vector<double> m_accuracy; // ecart moyen par mesure (ms, signe)
     double m_accuracyMs = 0.0;
     int m_accuracyKey = 0;
+    QPixmap m_cache;
+    std::array<double, 11> m_cacheKey{};
+    int m_staticRev = 0;
     double m_rangeA = -1.0;
     double m_rangeB = -1.0;
     double m_hoverLine = -1.0;
@@ -168,6 +181,7 @@ class WMondjEditor : public QWidget {
   protected:
     void keyPressEvent(QKeyEvent* e) override;
     void closeEvent(QCloseEvent* e) override;
+    bool eventFilter(QObject* pObj, QEvent* e) override;
 
   private slots:
     void refresh();
@@ -195,6 +209,13 @@ class WMondjEditor : public QWidget {
     std::vector<MondjMarker> m_markers;
     MondjSelection m_sel;
     QString m_filter = QStringLiteral("all");
+    // ce que le tick affiche, recalcule seulement quand les donnees changent
+    std::vector<double> m_tickBeats;
+    std::vector<double> m_tickDowns;
+    mondj::SectionData m_tickData;
+    double m_lastTickT = -1.0;
+    bool m_tickDirty = true;
+    int m_accuracyClass = -1;
     TrackPointer m_pTrack;
     bool m_updating = false;
 

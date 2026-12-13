@@ -1248,6 +1248,7 @@ add_library(
   src/mondj/sectionstore.cpp
   src/mondj/sectioncontrol.cpp
   src/mondj/gridedit.cpp
+  src/mondj/masterlimiter.cpp
   src/analyzer/analyzerthread.cpp
   src/analyzer/analyzertrack.cpp
   src/analyzer/analyzerwaveform.cpp
@@ -1340,6 +1341,7 @@ add_library(
   src/effects/backends/builtin/builtinbackend.cpp
   src/effects/backends/builtin/distortioneffect.cpp
   src/effects/backends/builtin/echoeffect.cpp
+  src/effects/backends/builtin/mondjbeatfxeffect.cpp
   src/effects/backends/builtin/filtereffect.cpp
   src/effects/backends/builtin/flangereffect.cpp
   src/effects/backends/builtin/glitcheffect.cpp

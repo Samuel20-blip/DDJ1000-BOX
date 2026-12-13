@@ -29,6 +29,7 @@
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "control/controlobject.h"
@@ -330,11 +331,13 @@ void MondjEditorView::autoScrollTick() {
 
 void MondjEditorView::setMarkers(const std::vector<MondjMarker>& markers) {
     m_markers = markers;
+    ++m_staticRev;
     update();
 }
 
 void MondjEditorView::setSelection(const MondjSelection& sel) {
     m_sel = sel;
+    ++m_staticRev;
     update();
 }
 
@@ -521,10 +524,83 @@ void MondjEditorView::computeAccuracy(const std::vector<double>& beats) {
     m_accuracyMs = cnt > 0 ? sum / cnt : 0.0;
 }
 
+// Tout ce qui ne bouge pas pendant la lecture est dessine une fois dans une image ;
+// a chaque image on ne redessine que la tete de lecture (sinon l'editeur accapare le
+// logiciel et les waveforms principales saccadent).
 void MondjEditorView::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.fillRect(rect(), QColor("#0b0b0e"));
     ensureView();
+    const qreal dpr = devicePixelRatioF();
+    TrackPointer tr0 = m_pSession->track();
+    const ConstWaveformPointer pW0 = tr0 ? tr0->getWaveform() : ConstWaveformPointer();
+    const bool live = m_drag == Drag::Marker || m_drag == Drag::SectionStart ||
+            m_drag == Drag::Slip || m_drag == Drag::Range;
+    const std::array<double, 11> key = {m_t0, m_span, static_cast<double>(width()),
+            static_cast<double>(height()), dpr, static_cast<double>(m_staticRev),
+            pW0 ? static_cast<double>(pW0->getCompletion()) : -1.0,
+            pW0 ? static_cast<double>(pW0->getDataSize()) : -1.0, m_rangeA, m_rangeB,
+            tr0 ? tr0->getDuration() : 0.0};
+    if (live || m_cache.isNull() || key != m_cacheKey) {
+        const QSize px(std::max(1, static_cast<int>(std::ceil(width() * dpr))),
+                std::max(1, static_cast<int>(std::ceil(height() * dpr))));
+        if (m_cache.size() != px) {
+            m_cache = QPixmap(px);
+        }
+        m_cache.setDevicePixelRatio(dpr);
+        QPainter cp(&m_cache);
+        paintStatic(cp);
+        m_cacheKey = key;
+    }
+    QPainter p(this);
+    p.drawPixmap(0, 0, m_cache);
+    paintDynamic(p);
+}
+
+void MondjEditorView::paintDynamic(QPainter& p) {
+    const Rects r = rects();
+    const double dur = durationSec();
+    if (!m_pSession->track() || dur <= 0.0) {
+        return;
+    }
+    const double head = playheadSec();
+    const QRect w = r.wave;
+    {
+        const QRect o = r.overview.adjusted(10, 5, -10, -5);
+        p.fillRect(QRectF(o.left() + head / dur * o.width() - 1, o.top() - 3, 2, o.height() + 6), Qt::white);
+    }
+    if (m_hoverLine >= 0.0 && m_drag == Drag::None) {
+        const double hxl = xAtSec(m_hoverLine);
+        p.fillRect(QRectF(hxl - 1.5, w.top(), 3, w.height()), QColor("#4c8dff"));
+    }
+    if (!m_flash.isEmpty() && QDateTime::currentMSecsSinceEpoch() < m_flashUntil) {
+        QFont mf = font();
+        mf.setPixelSize(13);
+        mf.setBold(true);
+        p.setFont(mf);
+        const QFontMetrics fm(mf);
+        QRectF box(0, 0, fm.horizontalAdvance(m_flash) + 28, 32);
+        box.moveCenter(QPointF(w.center().x(), w.bottom() - 30));
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(QColor("#e8a317"));
+        p.setBrush(QColor(29, 30, 35, 235));
+        p.drawRoundedRect(box, 6, 6);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(QColor("#f2c14e"));
+        p.drawText(box, Qt::AlignCenter, m_flash);
+    }
+    const double hx = xAtSec(head);
+    p.fillRect(QRectF(hx - 1, w.top(), 2, w.height()), Qt::white);
+    QPainterPath tri;
+    tri.moveTo(hx - 7, w.top());
+    tri.lineTo(hx + 7, w.top());
+    tri.lineTo(hx, w.top() + 9);
+    tri.closeSubpath();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.fillPath(tri, Qt::white);
+    p.setRenderHint(QPainter::Antialiasing, false);
+}
+
+void MondjEditorView::paintStatic(QPainter& p) {
+    p.fillRect(rect(), QColor("#0b0b0e"));
     const Rects r = rects();
     const double dur = durationSec();
     TrackPointer t = m_pSession->track();
@@ -538,7 +614,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
     const mondj::SectionData d = c ? c->data() : mondj::SectionData();
     const std::vector<double> downs = downbeatsOf(d, beats);
     computeAccuracy(beats);
-    const double head = playheadSec();
     QFont f = font();
 
     auto colorAt = [&](double sec) {
@@ -569,7 +644,7 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
                 const int h = std::max(1, v * (o.height() / 2) / 510);
                 const double sec = (x + 0.5) / o.width() * dur;
                 p.fillRect(QRect(o.left() + x, mid - h, 1, 2 * h),
-                        withAlpha(colorAt(sec), sec < head ? 120 : 230));
+                        withAlpha(colorAt(sec), 230));
             }
         }
         const double x0 = o.left() + m_t0 / dur * o.width();
@@ -577,7 +652,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
         p.setPen(QPen(QColor("#e9eaee"), 2));
         p.setBrush(QColor(255, 255, 255, 22));
         p.drawRoundedRect(QRectF(x0, o.top() - 3, std::max(4.0, x1 - x0), o.height() + 6), 4, 4);
-        p.fillRect(QRectF(o.left() + head / dur * o.width() - 1, o.top() - 3, 2, o.height() + 6), Qt::white);
     }
 
     // ---- regle des mesures
@@ -826,10 +900,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
                 p.drawText(tag, Qt::AlignCenter, lab);
             }
         }
-        if (m_hoverLine >= 0.0 && m_drag == Drag::None) {
-            const double hxl = xAtSec(m_hoverLine);
-            p.fillRect(QRectF(hxl - 1.5, w.top(), 3, w.height()), QColor("#4c8dff"));
-        }
         // reperes
         f.setPixelSize(11);
         f.setBold(true);
@@ -894,33 +964,6 @@ void MondjEditorView::paintEvent(QPaintEvent*) {
                     QStringLiteral("Slip %1%2 ms").arg(m_dragTime >= 0 ? QStringLiteral("+") : QString())
                             .arg(m_dragTime * 1000.0, 0, 'f', 1));
         }
-        if (!m_flash.isEmpty() && QDateTime::currentMSecsSinceEpoch() < m_flashUntil) {
-            QFont mf = font();
-            mf.setPixelSize(13);
-            mf.setBold(true);
-            p.setFont(mf);
-            const QFontMetrics fm(mf);
-            QRectF box(0, 0, fm.horizontalAdvance(m_flash) + 28, 32);
-            box.moveCenter(QPointF(w.center().x(), w.bottom() - 30));
-            p.setRenderHint(QPainter::Antialiasing, true);
-            p.setPen(QColor("#e8a317"));
-            p.setBrush(QColor(29, 30, 35, 235));
-            p.drawRoundedRect(box, 6, 6);
-            p.setRenderHint(QPainter::Antialiasing, false);
-            p.setPen(QColor("#f2c14e"));
-            p.drawText(box, Qt::AlignCenter, m_flash);
-        }
-        // tete de lecture
-        const double hx = xAtSec(head);
-        p.fillRect(QRectF(hx - 1, w.top(), 2, w.height()), Qt::white);
-        QPainterPath tri;
-        tri.moveTo(hx - 7, w.top());
-        tri.lineTo(hx + 7, w.top());
-        tri.lineTo(hx, w.top() + 9);
-        tri.closeSubpath();
-        p.setRenderHint(QPainter::Antialiasing, true);
-        p.fillPath(tri, Qt::white);
-        p.setRenderHint(QPainter::Antialiasing, false);
     }
 
     // ---- justesse de la grille
@@ -1404,11 +1447,18 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
             m_pendingSeek = -1.0;
         }
         const double t = playheadSec();
+        const bool playing = m_pPrevPlay->get() > 0.0;
+        // rien n'a bouge : on ne refait rien (l'editeur ne doit pas accaparer le logiciel)
+        if (!playing && std::abs(t - m_lastTickT) < 0.0005 && !m_tickDirty) {
+            m_pPlay->setChecked(false);
+            return;
+        }
+        m_lastTickT = t;
+        m_tickDirty = false;
         m_pPosition->setText(fmtTime(t));
-        const std::vector<double> beats = m_pSession->beats();
-        mondj::SectionControl* c = m_pSession->sections();
-        const mondj::SectionData d = c ? c->data() : mondj::SectionData();
-        const std::vector<double> downs = downbeatsOf(d, beats);
+        const std::vector<double>& beats = m_tickBeats;
+        const mondj::SectionData& d = m_tickData;
+        const std::vector<double>& downs = m_tickDowns;
         QString info = QStringLiteral("bar ") + barBeat(beats, downs, t);
         const int si = d.sectionAt(t);
         if (si >= 0) {
@@ -1432,14 +1482,20 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
                             .arg(std::max(1, b1 - b0 + 1));
         }
         m_pPositionInfo->setText(info);
-        const bool playing = m_pPrevPlay->get() > 0.0;
         m_pPlay->setChecked(playing);
         m_pLoop->setChecked(m_pPrevLoopOn->get() > 0.0);
         const double acc = m_pView->accuracyMs();
         m_pAccuracy->setText(acc > 0.0 ? QStringLiteral("Grid ± %1 ms").arg(acc, 0, 'f', 0) : QString());
-        m_pAccuracy->setStyleSheet(acc < 10.0 ? QStringLiteral("color: #33d14a;")
-                                              : (acc < 25.0 ? QStringLiteral("color: #e8a317;")
-                                                            : QStringLiteral("color: #ff7a7a;")));
+        {
+            // la feuille de style n'est changee que si la couleur change (couteux)
+            const int cls = acc < 10.0 ? 0 : (acc < 25.0 ? 1 : 2);
+            if (cls != m_accuracyClass) {
+                m_accuracyClass = cls;
+                m_pAccuracy->setStyleSheet(cls == 0 ? QStringLiteral("color: #33d14a;")
+                                                    : (cls == 1 ? QStringLiteral("color: #e8a317;")
+                                                                : QStringLiteral("color: #ff7a7a;")));
+            }
+        }
         m_pZoomLabel->setText(QStringLiteral("%1 bars").arg(std::max(1.0, std::round(m_pView->spanBars()))));
         m_pView->followPlayhead(playing);
         m_pView->update();
@@ -1515,10 +1571,24 @@ void WMondjEditor::build() {
     m_pBpm->setButtonSymbols(QAbstractSpinBox::NoButtons);
     m_pBpm->setKeyboardTracking(false);
     m_pBpm->setFixedWidth(96);
+    // la case ne garde pas le clavier : on y tape une valeur, Entree, et les fleches
+    // redeviennent celles de l'editeur (elles ne changent jamais le BPM en douce)
+    m_pBpm->setFocusPolicy(Qt::ClickFocus);
+    m_pBpm->installEventFilter(this);
     connect(m_pBpm, &QDoubleSpinBox::editingFinished, this, [this]() {
-        if (!m_updating && std::abs(m_pBpm->value() - m_pSession->bpm()) > 0.0001) {
+        QLineEdit* pEdit = m_pBpm->findChild<QLineEdit*>();
+        const bool typed = pEdit && pEdit->isModified();
+        if (pEdit) {
+            pEdit->setModified(false);
+        }
+        if (typed && !m_updating && std::abs(m_pBpm->value() - m_pSession->bpm()) > 0.0001) {
             m_pSession->setBpm(m_pBpm->value());
         }
+        m_updating = true;
+        m_pBpm->setValue(m_pSession->bpm());
+        m_updating = false;
+        m_pBpm->clearFocus();
+        setFocus();
     });
     ol->addWidget(m_pBpm);
     auto* half = makeButton(QStringLiteral("÷2"));
@@ -1620,6 +1690,7 @@ void WMondjEditor::build() {
     auto* work = new QVBoxLayout();
     work->setSpacing(0);
     m_pView = new MondjEditorView(m_group, this);
+    connect(m_pView, &MondjEditorView::zoomChanged, this, [this]() { m_tickDirty = true; });
     m_pView->setFixedWidth(kEditorWidth - 330);
     work->addWidget(m_pView, 1);
     auto* trans = new QWidget();
@@ -2004,9 +2075,25 @@ void WMondjEditor::refresh() {
         m_pArtist->setText(QString());
     }
     setWindowTitle(QStringLiteral("Éditeur — %1 — %2").arg(m_pDeckTag->text(), t ? t->getTitle() : QString()));
-    if (!m_pBpm->hasFocus()) {
-        m_pBpm->setValue(m_pSession->bpm());
+    {
+        // toujours a jour (apres Undo / Redo aussi), sauf pendant qu'on y tape
+        QLineEdit* pEdit = m_pBpm->findChild<QLineEdit*>();
+        if (!(m_pBpm->hasFocus() && pEdit && pEdit->isModified())) {
+            m_updating = true;
+            m_pBpm->setValue(m_pSession->bpm());
+            m_updating = false;
+        }
     }
+    m_tickBeats = m_pSession->beats();
+    {
+        mondj::SectionControl* c = m_pSession->sections();
+        m_tickData = c ? c->data() : mondj::SectionData();
+        // les copies lourdes (grilles enregistrees) ne servent pas a l'affichage
+        m_tickData.gridBase.clear();
+        m_tickData.gridOrig.clear();
+    }
+    m_tickDowns = downbeatsOf(m_tickData, m_tickBeats);
+    m_tickDirty = true;
     m_markers = collectMarkers(m_pSession);
     m_pView->setMarkers(m_markers);
     if (m_sel.valid() && !findMarker(m_markers, m_sel)) {
@@ -2255,6 +2342,41 @@ void WMondjEditor::stepMarker(int dir) {
         m_pView->centerOn(best->t);
         select(s);
     }
+}
+
+bool WMondjEditor::eventFilter(QObject* pObj, QEvent* e) {
+    if (pObj == m_pBpm) {
+        if (e->type() == QEvent::Wheel) {
+            return true; // la molette ne change pas le BPM
+        }
+        if (e->type() == QEvent::KeyPress) {
+            auto* k = static_cast<QKeyEvent*>(e);
+            switch (k->key()) {
+            case Qt::Key_Up:
+            case Qt::Key_Down:
+            case Qt::Key_PageUp:
+            case Qt::Key_PageDown:
+            case Qt::Key_Escape:
+            case Qt::Key_Space: {
+                // ces touches sont celles de l'editeur, pas de la case
+                QLineEdit* pEdit = m_pBpm->findChild<QLineEdit*>();
+                if (pEdit) {
+                    pEdit->setModified(false);
+                }
+                m_updating = true;
+                m_pBpm->setValue(m_pSession->bpm());
+                m_updating = false;
+                m_pBpm->clearFocus();
+                setFocus();
+                keyPressEvent(k);
+                return true;
+            }
+            default:
+                break;
+            }
+        }
+    }
+    return QWidget::eventFilter(pObj, e);
 }
 
 void WMondjEditor::keyPressEvent(QKeyEvent* e) {

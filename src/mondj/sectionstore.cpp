@@ -220,7 +220,10 @@ SectionData SectionStore::parse(const QByteArray& json) const {
         return d;
     }
     d.edited = o.value(QStringLiteral("edited")).toBool();
-    d.aligned = o.value(QStringLiteral("aligneGrille")).toBool(false);
+    {
+        const QJsonValue a = o.value(QStringLiteral("aligneGrille"));
+        d.aligned = a.isBool() ? (a.toBool() ? 1 : 0) : a.toInt(0);
+    }
     d.version = o.value(QStringLiteral("version")).toInt();
     d.durationSec = o.value(QStringLiteral("duree")).toDouble();
     for (const auto& v : o.value(QStringLiteral("beats")).toArray()) {
@@ -274,8 +277,8 @@ QByteArray SectionStore::serialize(const SectionData& d) const {
     QJsonObject o;
     o.insert(QStringLiteral("version"), kSectionAnalysisVersion);
     o.insert(QStringLiteral("edited"), d.edited);
-    if (d.aligned) {
-        o.insert(QStringLiteral("aligneGrille"), true);
+    if (d.aligned > 0) {
+        o.insert(QStringLiteral("aligneGrille"), d.aligned);
     }
     o.insert(QStringLiteral("duree"), d.durationSec);
     QJsonArray beats, downs, order, secs;

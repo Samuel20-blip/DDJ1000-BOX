@@ -97,6 +97,8 @@ class SectionControl : public QObject {
     // recale les mesures et les sections de l'analyse sur la grille de Mixxx (une fois)
     bool alignToMixxxGrid();
     bool m_aligning = false;
+    int m_alignRetry = 0;
+    static constexpr int kAlignVersion = 2;
     void rebuildColors();
     double secToFrames(double sec) const;
     void armJump(double fromSec, double toSec);

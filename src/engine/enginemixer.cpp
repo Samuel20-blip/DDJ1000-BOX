@@ -16,6 +16,7 @@
 #include "engine/enginedelay.h"
 #include "engine/enginetalkoverducking.h"
 #include "engine/enginevumeter.h"
+#include "mondj/masterlimiter.h"
 #include "engine/engineworkerscheduler.h"
 #include "engine/enginexfader.h"
 #include "engine/sidechain/enginesidechain.h"
@@ -99,6 +100,7 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
           m_pLatencyCompensationDelay(std::make_unique<EngineDelay>(
                   ConfigKey(group, "microphoneLatencyCompensation"))),
           m_pVumeter(std::make_unique<EngineVuMeter>(kMainGroup, kLegacyGroup)),
+          m_pMondjLimiter(std::make_unique<mondj::MasterLimiter>()),
           // Starts a thread for recording and broadcast
           m_pEngineSideChain(bEnableSidechain
                           ? std::make_unique<EngineSideChain>(
@@ -600,6 +602,8 @@ void EngineMixer::process(const std::size_t bufferSize) {
             CSAMPLE_GAIN mainGain = static_cast<CSAMPLE_GAIN>(m_pMainGain->get());
             SampleUtil::applyRampingGain(m_main.data(), m_mainGainOld, mainGain, bufferSize);
             m_mainGainOld = mainGain;
+            // MonDJ : compresseur-limiteur du master (avant l'enregistrement et la sortie)
+            m_pMondjLimiter->process(m_main.data(), static_cast<int>(bufferSize), m_sampleRate);
 
             // Record/broadcast signal is the same as the main output
             if (sidechainMixRequired()) {
@@ -650,6 +654,8 @@ void EngineMixer::process(const std::size_t bufferSize) {
                     mainGain,
                     bufferSize);
             m_mainGainOld = mainGain;
+            // MonDJ : compresseur-limiteur du master (avant l'enregistrement et la sortie)
+            m_pMondjLimiter->process(m_main.data(), static_cast<int>(bufferSize), m_sampleRate);
 
             // Record/broadcast signal is the same as the main output
             if (sidechainMixRequired()) {
@@ -698,6 +704,8 @@ void EngineMixer::process(const std::size_t bufferSize) {
                     mainGain,
                     bufferSize);
             m_mainGainOld = mainGain;
+            // MonDJ : compresseur-limiteur du master (avant l'enregistrement et la sortie)
+            m_pMondjLimiter->process(m_main.data(), static_cast<int>(bufferSize), m_sampleRate);
             if (sidechainMixRequired()) {
                 m_sidechainMix.copy(m_main, bufferSize);
 

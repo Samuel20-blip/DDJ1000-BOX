@@ -30,26 +30,26 @@
     var E = EFFET;
     // Chaque position Pioneer -> jusqu'a 3 effets [index, {parametre: valeur}]
     // Parametres : Filtre 1=passe-bas 3=passe-haut ; Echo 2=retour 3=ping-pong 4=envoi
+    // BEAT FX : les positions de la roulette jouent l'effet « MonDJ Beat FX » (mesure sur
+    // Virtual DJ) ; PITCH = Pitch shift de Mixxx ; MOBIUS = flanger pilote par le script.
+    // {mondj: n} = mode n de l'effet MonDJ (voir mondjbeatfxdsp.h).
     var BEAT_FX_COMBO = {
-        "LOW CUT ECHO": [[E.filtre, {parameter3: 0.45}], [E.echo, {parameter3: 0}]],
-        "ECHO": [[E.echo, {parameter3: 0}]],                           // centre, pas de ping-pong
-        "MT DELAY": [[E.echo, {parameter3: 1, parameter2: 0.5}]],
-        "SPIRAL": [[E.echo, {parameter2: 0.75}], [E.reverb, {}]],
-        "REVERB": [[E.reverb, {parameter1: 0.94, parameter2: 0.9, parameter3: 0.1, parameter4: 1}]],  // grande salle, longue et forte
-        "TRANS": [[E.tremolo, {parameter3: 0.5, parameter4: 0}]],      // coupure franche : onde carree, 50 %
-        "ENIGMA JET": [[E.flanger, {parameter2: 0.7, parameter4: 0.6, parameter5: 0.9}],
-                       [E.phaser, {parameter2: 0.85, parameter5: 1}]],    // plus fort
-        "FLANGER": [[E.flanger, {parameter2: 0.6, parameter4: 0.18, parameter5: 0.75}]],  // moins de retour = moins metallique
-        "PHASER": [[E.phaser, {}]],
+        "LOW CUT ECHO": {mondj: 0},
+        "ECHO": {mondj: 1},
+        "MT DELAY": {mondj: 2},
+        "SPIRAL": {mondj: 3},
+        "REVERB": {mondj: 4},
+        "TRANS": {mondj: 5},
+        "ENIGMA JET": {mondj: 6},
+        "FLANGER": {mondj: 7},
+        "PHASER": {mondj: 8},
         "PITCH": [[E.pitch, {}]],
         // MOBIUS : le balayage du flanger est pilote par le script (voir mobius()),
         // en dents de scie (SAW : monte puis repart) ou en triangle (TRI : monte et redescend)
         "MOBIUS SAW": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
         "MOBIUS TRI": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
-        // ROLL / SLIP ROLL : un echo qui capture un temps de musique puis le repete
-        // (retour au maximum) ; LEVEL/DEPTH dose la boucle comme sur un mixeur Pioneer.
-        "SLIP ROLL": [[E.echo, {parameter2: 1, parameter3: 0, parameter4: 0}]],
-        "ROLL": [[E.echo, {parameter2: 1, parameter3: 0, parameter4: 0}]],
+        "SLIP ROLL": {mondj: 9},
+        "ROLL": {mondj: 10},
     };
     var EST_ROLL = {"SLIP ROLL": true, "ROLL": true};
     var PAD_UNITE = {3: [E.echo, E.reverb, E.flanger], 4: [E.phaser, E.bitcrusher, E.tremolo]};
@@ -222,45 +222,61 @@
         }
         return 120;
     }
-    // Ouvre l'entree de l'echo le temps d'une boucle, puis la ferme : la boucle tourne seule.
-    function capturer() {
-        if (capture) { engine.stopTimer(capture); capture = 0; }
-        engine.setValue(SLOT_BFX, "parameter1", P.beatValue());
-        engine.setParameter(SLOT_BFX, "parameter2", 1);
-        engine.setParameter(SLOT_BFX, "parameter4", 1);
-        var ms = Math.max(30, Math.round(P.beatValue() * 60000 / bpmCible()));
-        capture = engine.beginTimer(ms, function() {
-            capture = 0;
-            engine.setParameter(SLOT_BFX, "parameter4", 0);
-        }, true);
+    // ---- Effet MonDJ (roulette mesuree sur Virtual DJ) ----
+    // Parametres : 1 mode, 2 BEAT (temps), 3 LEVEL/DEPTH, 4 BPM (source sans grille), 5 ON.
+    // L'effet tourne en permanence quand il est choisi : eteint, sa memoire continue
+    // d'enregistrer (a 100 %, l'echo gele aussitot le dernier temps, comme Virtual DJ).
+    var niveauBfx = 0.5;                       // position du knob LEVEL/DEPTH
+    function estMondj() {
+        var c = BEAT_FX_COMBO[positionNom()];
+        return !!(c && c.mondj !== undefined);
+    }
+    function indexMondj() { return engine.getValue("[Mondj]", "beatfx_effect"); }
+    function mondjOn(on) {
+        if (!estMondj()) { return; }
+        engine.setValue(SLOT_BFX, "parameter5", on ? 1 : 0);
+        engine.setValue(SLOT_BFX, "enabled", 1);
+        if (P.rbConnecte) {
+            engine.setValue(P.beatFxUnit, "mix_mode", 0);      // sec/humide : l'effet gere le sec
+            engine.setValue(P.beatFxUnit, "mix", 1);
+            engine.setValue(P.beatFxUnit, "enabled", 1);       // tourne meme eteint (memoire)
+        }
+    }
+    function mondjReglages() {
+        if (!estMondj()) { return; }
+        engine.setValue(SLOT_BFX, "parameter2", P.beatValue());
+        engine.setValue(SLOT_BFX, "parameter3", niveauBfx);
+        engine.setValue(SLOT_BFX, "parameter4", Math.max(40, Math.min(250, bpmCible())));
     }
     var bfxOnDeBase = P.setBeatFx;
     P.setBeatFx = function(on) {
         bfxOnDeBase.apply(P, arguments);
-        if (P.beatFx.position === null || !EST_ROLL[positionNom()]) {
-            return;
-        }
-        if (on) {
-            capturer();
-        } else {
-            if (capture) { engine.stopTimer(capture); capture = 0; }
-            engine.setParameter(SLOT_BFX, "parameter4", 0);
-            engine.setParameter(SLOT_BFX, "parameter2", 0);   // vide la boucle
+        if (P.beatFx.position !== null && estMondj()) {
+            mondjReglages();
+            mondjOn(on);
         }
     };
     // PITCH : LEVEL/DEPTH regle la hauteur (gauche plus grave, centre normal, droite plus aigu).
-    var niveauDeBase = P.beatFxLevel;
     P.beatFxLevel = function(_channel, control, value, status) {
-        if (P.beatFx.position !== null && positionNom() === "PITCH") {
-            var niveau = P.readHighRes(status, control, value);
-            if (niveau !== undefined) {
-                P.beatFx.levelMoved = true;
-                pitchFx.niveau = niveau < 0.02 ? 0 : niveau;
-                appliquerPitch();
-            }
+        var niveau = P.readHighRes(status, control, value);
+        if (niveau === undefined) {
             return;
         }
-        niveauDeBase.apply(P, arguments);
+        niveauBfx = niveau;
+        if (P.beatFx.position !== null && positionNom() === "PITCH") {
+            P.beatFx.levelMoved = true;
+            pitchFx.niveau = Math.abs(niveau - 0.5) < 0.02 ? 0.5 : niveau;
+            appliquerPitch();
+            return;
+        }
+        if (P.beatFx.position !== null && estMondj()) {
+            P.beatFx.levelMoved = true;
+            engine.setValue(SLOT_BFX, "parameter3", niveau);
+            return;
+        }
+        // (la valeur haute resolution est deja lue : on fait ici ce que fait la base)
+        P.beatFx.levelMoved = true;
+        engine.setParameter(P.beatFxUnit, "mix", niveau);
     };
 
     // ---- Reglages choisis dans la skin (clic droit sur les pads) ---------------------
@@ -419,6 +435,24 @@
 
     // ---- BEAT FX ----------------------------------------------------------
     function chargerSlots(unite, liste) {
+        if (liste && liste.mondj !== undefined) {
+            var idx = indexMondj();
+            for (var j = 1; j <= 3; j++) {
+                var gj = "[EffectRack1_EffectUnit" + unite + "_Effect" + j + "]";
+                if (j === 1) {
+                    if (idx > 0 && engine.getValue(gj, "loaded_effect") !== idx) {
+                        engine.setValue(gj, "loaded_effect", idx);
+                    }
+                    engine.setValue(gj, "parameter1", liste.mondj);
+                    engine.setValue(gj, "enabled", 1);
+                } else {
+                    engine.setValue(gj, "loaded_effect", 0);
+                    engine.setValue(gj, "enabled", 0);
+                }
+            }
+            if (!idx) { journal("effet MonDJ introuvable dans la liste des effets"); }
+            return;
+        }
         for (var i = 1; i <= 3; i++) {
             var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + i + "]";
             var item = liste[i - 1];
@@ -487,7 +521,13 @@
         }
         var combo = BEAT_FX_COMBO[P.beatFxPositions[position]];
         if (combo) {
-            chargerSlots(1, combo);                  // SLIP ROLL / ROLL : geres par la base
+            chargerSlots(1, combo);
+            if (combo.mondj !== undefined) {
+                mondjReglages();
+                mondjOn(false);
+            } else if (P.beatFxPositions[position] !== "PITCH") {
+                engine.setParameter(P.beatFxUnit, "mix", niveauBfx);   // le knob reprend la main
+            }
             appliquerTemps(P.beatValue());
             if (P.beatFxPositions[position] === "PITCH") { appliquerPitch(); }
             afficherBeat();
@@ -496,6 +536,11 @@
 
     // Regle le temps (delai de l'echo, vitesse du flanger, du phaser, de l'autopan) en temps.
     function appliquerTemps(temps) {
+        if (estMondj()) {
+            engine.setValue(SLOT_BFX, "parameter2", temps);
+            engine.setValue(SLOT_BFX, "parameter4", Math.max(40, Math.min(250, bpmCible())));
+            return;
+        }
         for (var i = 1; i <= 3; i++) {
             var g = "[EffectRack1_EffectUnit1_Effect" + i + "]";
             var eff = engine.getValue(g, "loaded_effect");
@@ -516,7 +561,7 @@
     // LEVEL/DEPTH va de "aucun changement" (minimum) a la tonalite choisie (maximum).
     var TONS = [-12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
     var NB_BEATS_SKIN = 11;                     // pages 0-10 = temps, 11+ = tonalites dans la skin
-    var pitchFx = {ton: TONS.indexOf(3), niveau: 0};
+    var pitchFx = {ton: TONS.indexOf(3), niveau: 0.5};
     function appliquerPitch() {
         if (pitchFx.mixAvant === undefined) {
             pitchFx.mixAvant = engine.getParameter(P.beatFxUnit, "mix");   // rendu en quittant PITCH
@@ -524,7 +569,9 @@
         engine.setParameter(P.beatFxUnit, "mix", 1);
         engine.setValue(SLOT_BFX, "parameter2", 1);            // plage : 1 octave
         engine.setValue(SLOT_BFX, "parameter3", 0);            // glissement continu
-        engine.setValue(SLOT_BFX, "parameter1", pitchFx.niveau * TONS[pitchFx.ton] / 12);
+        // comme Virtual DJ : glissement continu, midi = hauteur normale, fond = +1 octave,
+        // zero = -1 octave
+        engine.setValue(SLOT_BFX, "parameter1", Math.max(-1, Math.min(1, (pitchFx.niveau - 0.5) * 2)));
     }
     function afficherBeat() {
         engine.setValue("[Skin]", "ddj_fx_beat",
@@ -582,9 +629,7 @@
             fx.beatIndex = P.clamp(fx.beatIndex + direction, 0, P.config.beatValues.length - 1);
             var temps = P.beatValue();
             appliquerTemps(temps);
-            if (P.beatFx.on && EST_ROLL[positionNom()]) {
-                capturer();                        // nouvelle longueur de boucle
-            }
+
             engine.setValue("[Skin]", "ddj_fx_beat", fx.beatIndex);
             ecranDdj();
             journal("BEAT : " + temps);

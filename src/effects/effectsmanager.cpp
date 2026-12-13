@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QMetaType>
 
+#include "control/controlobject.h"
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/outputeffectchain.h"
 #include "effects/chains/quickeffectchain.h"
@@ -47,6 +48,20 @@ EffectsManager::EffectsManager(
             new EffectChainPresetManager(pConfig, m_pBackendManager));
 
     m_pVisibleEffectsList = VisibleEffectsListPointer(new VisibleEffectsList());
+    m_pMondjBeatFxIndex = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("beatfx_effect")));
+    // EffectsManager n'est pas un QObject : la liste sert de contexte
+    QObject::connect(m_pVisibleEffectsList.get(),
+            &VisibleEffectsList::visibleEffectsListChanged,
+            m_pVisibleEffectsList.get(),
+            [this]() { updateMondjBeatFxIndex(); });
+}
+
+void EffectsManager::updateMondjBeatFxIndex() {
+    const EffectManifestPointer pManifest = m_pBackendManager->getManifest(
+            QStringLiteral("org.mixxx.effects.mondjbeatfx"), EffectBackendType::BuiltIn);
+    const int index = pManifest ? m_pVisibleEffectsList->indexOf(pManifest) : -1;
+    m_pMondjBeatFxIndex->forceSet(index >= 0 ? index + 1 : 0);
 }
 
 EffectsManager::~EffectsManager() {
@@ -291,6 +306,7 @@ void EffectsManager::readEffectsXml() {
     }
 
     m_pVisibleEffectsList->readEffectsXml(doc, m_pBackendManager);
+    updateMondjBeatFxIndex();
 }
 
 void EffectsManager::readEffectsXmlSingleDeck(const QString& deckGroup) {

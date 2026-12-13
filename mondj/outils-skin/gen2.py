@@ -107,7 +107,9 @@ def topbar():
              + zb("+", "waveform_zoom_down", "waveform_zoom_down") + zb("\u21ba", "waveform_zoom_set_default", "waveform_zoom_set_default"),
              obj="ZoomBox", size="220f,0me")
     return H(label("", "Gap", "14f,0me") + zoom + SP + label("DDJ-1000BOX", "AppTitle", "170f,0me")
-             + label("PRO", "AppPro", "64f,0me") + SP + H(SP + cpu, size="220f,0me") + label("", "Gap", "14f,0me"),
+             + label("PRO", "AppPro", "64f,0me") + SP
+             + H(SP + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,20f</Size></MondjLimit>" + SPV, policy="min,me")
+                 + label("", "Gap", "12f,0me") + cpu, size="320f,0me") + label("", "Gap", "14f,0me"),
              obj="TopBar", size="0me,34f")
 
 
@@ -297,8 +299,12 @@ def platine(d):
     # SYNC discret tout pres de la jog : vers 5 h a gauche, vers 7 h a droite (gris ; blanc quand il est actif)
     sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "46f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
-    bas = H(SP + sync + label("", "Gap", "4f,10f"), policy="me,min") if d == 1 else \
-        H(label("", "Gap", "4f,10f") + sync + SP, policy="me,min")
+    # QUANTIZE a l'oppose du SYNC (vers 7 h a gauche, vers 5 h a droite), meme style
+    quant = toggle("QUANTIZE", f"{ch},quantize", "SyncText", "66f,16f").replace(
+        "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
+    gap = label("", "Gap", "4f,10f")
+    bas = H(gap + quant + SP + sync + gap, policy="me,min") if d == 1 else \
+        H(gap + sync + SP + quant + gap, policy="me,min")
     return V(label("", "Gap", "0me,6f") + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
 
 

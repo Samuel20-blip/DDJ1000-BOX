@@ -24,6 +24,9 @@
 
 class EngineWorkerScheduler;
 class EngineVuMeter;
+namespace mondj {
+class MasterLimiter;
+}
 class ControlPotmeter;
 class ControlPushButton;
 class EngineSideChain;
@@ -319,6 +322,7 @@ class EngineMixer : public QObject, public AudioSource {
     std::unique_ptr<EngineDelay> m_pLatencyCompensationDelay;
 
     std::unique_ptr<EngineVuMeter> m_pVumeter;
+    std::unique_ptr<mondj::MasterLimiter> m_pMondjLimiter;
     std::unique_ptr<EngineSideChain> m_pEngineSideChain;
 
     std::unique_ptr<ControlPotmeter> m_pCrossfader;

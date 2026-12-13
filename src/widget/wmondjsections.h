@@ -67,6 +67,25 @@ class WMondjEditButton : public WMondjBase {
     bool m_hover = false;
 };
 
+// Bouton LIMIT (barre du haut, pres du CPU) : plafond et force du compresseur-limiteur
+// du master ; orange quand le limiteur travaille.
+class WMondjLimitButton : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjLimitButton(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override;
+
+  private:
+    ControlProxy* m_pEnabled;
+    ControlProxy* m_pCeiling;
+    ControlProxy* m_pAmount;
+    ControlProxy* m_pActive;
+    ControlProxy* m_pReduction;
+};
+
 // menu d'edition partage (bouton ✎ et clic droit sur la bande)
 void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& globalPos, double atSec);
 

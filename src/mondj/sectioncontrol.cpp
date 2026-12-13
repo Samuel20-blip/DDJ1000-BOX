@@ -5,6 +5,7 @@
 #include <QDebug>
 #include <QHash>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "control/controlobject.h"
@@ -16,6 +17,7 @@
 #include "track/beats.h"
 #include "track/cue.h"
 #include "track/track.h"
+#include "waveform/waveform.h"
 
 namespace mondj {
 namespace {
@@ -305,6 +307,12 @@ void SectionControl::jumpToSection(int index) {
 
 void SectionControl::slotTick() {
     checkActiveLoops();
+    if (m_data.valid && m_data.aligned < kAlignVersion && m_pTrack && ++m_alignRetry % 20 == 0) {
+        if (alignToMixxxGrid()) {
+            rebuildColors();
+            emit dataChanged();
+        }
+    }
     if (m_data.valid) {
         const int cur = m_data.sectionAt(positionSec());
         const std::vector<int> pads = m_data.smartPads();
@@ -702,7 +710,7 @@ void SectionControl::setOrder(const std::vector<int>& order) {
 // systematiquement a cote), puis chaque mesure sur le temps de la grille le plus proche.
 // Les mesures irregulieres (temps ajoutes avant un drop) sont gardees.
 void SectionControl::slotBeatsUpdated() {
-    if (m_data.valid && !m_data.aligned) {
+    if (m_data.valid && m_data.aligned < kAlignVersion) {
         if (alignToMixxxGrid()) {
             rebuildColors();
             emit dataChanged();
@@ -710,9 +718,61 @@ void SectionControl::slotBeatsUpdated() {
     }
 }
 
+namespace {
+
+// energie (forme d'onde) de chaque temps de la grille, 0 si la forme d'onde n'est pas prete
+std::vector<double> beatEnergies(const TrackPointer& pTrack, const std::vector<double>& grid, double dur) {
+    std::vector<double> e;
+    const ConstWaveformPointer pW = pTrack ? pTrack->getWaveform() : ConstWaveformPointer();
+    if (!pW || dur <= 0.0) {
+        return e;
+    }
+    const int n = pW->getDataSize();
+    if (n < 64 || pW->getCompletion() < n - 4) {
+        return e;
+    }
+    const double perSec = n / dur; // echantillons entrelaces (G, D)
+    e.resize(grid.size(), 0.0);
+    for (size_t k = 0; k + 1 < grid.size(); ++k) {
+        int i0 = static_cast<int>(grid[k] * perSec);
+        int i1 = static_cast<int>(grid[k + 1] * perSec);
+        i0 = std::clamp(i0 - i0 % 2, 0, n - 2);
+        i1 = std::clamp(i1, i0 + 2, n);
+        double sum = 0.0;
+        int cnt = 0;
+        for (int i = i0; i + 1 < i1; i += 2) {
+            const double v = static_cast<double>(pW->getAll(i)) + pW->getAll(i + 1) +
+                    0.5 * (static_cast<double>(pW->getLow(i)) + pW->getLow(i + 1));
+            sum += v * v;
+            ++cnt;
+        }
+        e[k] = cnt > 0 ? std::sqrt(sum / cnt) : 0.0;
+    }
+    if (!e.empty()) {
+        e.back() = e.size() > 1 ? e[e.size() - 2] : 0.0;
+    }
+    return e;
+}
+
+// « montee » au temps k : la musique change (drop, break, entree) au debut d'une mesure
+std::vector<double> beatRises(const std::vector<double>& e) {
+    std::vector<double> r(e.size(), 0.0);
+    for (size_t k = 2; k + 2 < e.size(); ++k) {
+        const double after = e[k] + e[k + 1];
+        const double before = e[k - 1] + e[k - 2];
+        if (after > 0.0 && before > 0.0) {
+            const double d = std::log(after / before);
+            r[k] = d > 0.0 ? d * d : 0.25 * d * d; // une chute marque aussi un debut de mesure
+        }
+    }
+    return r;
+}
+
+} // namespace
+
 bool SectionControl::alignToMixxxGrid() {
     constexpr double kTwoPi = 6.283185307179586;
-    if (!m_pTrack || !m_data.valid || m_data.aligned || m_location.isEmpty()) {
+    if (!m_pTrack || !m_data.valid || m_data.aligned >= kAlignVersion || m_location.isEmpty()) {
         return false;
     }
     const mixxx::BeatsPointer pBeats = m_pTrack->getBeats();
@@ -737,17 +797,23 @@ bool SectionControl::alignToMixxxGrid() {
     if (grid.size() < 16) {
         return false;
     }
-    // intervalle local et position d'un temps dans la grille
+    // les downbeats poses a la main (editeur) font foi : on ne change pas leur « 1 »
+    // (et une structure corrigee a la main n'est pas deplacee d'un temps)
+    const bool userDowns = !m_data.anchors.empty() || m_data.edited;
+    // la forme d'onde sert a voter le « 1 » ; pas prete -> on reessaiera (slotTick)
+    const std::vector<double> energy = userDowns ? std::vector<double>() : beatEnergies(m_pTrack, grid, dur);
+    if (!userDowns && energy.empty()) {
+        return false;
+    }
     auto segment = [&grid](double t) {
         auto it = std::upper_bound(grid.begin(), grid.end(), t);
         size_t j = it == grid.begin() ? 0 : static_cast<size_t>(it - grid.begin()) - 1;
-        j = std::min(j, grid.size() - 2);
-        return j;
+        return std::min(j, grid.size() - 2);
     };
-    // decalage moyen (en fraction de temps) des mesures de l'analyse par rapport a la grille
+    // 1. decalage moyen des mesures de l'analyse par rapport a la grille (demi-temps)
     double cs = 0.0;
     double sn = 0.0;
-    int n = 0;
+    int nphi = 0;
     for (double t : m_data.downbeats) {
         if (t < grid.front() || t > grid.back()) {
             continue;
@@ -756,38 +822,112 @@ bool SectionControl::alignToMixxxGrid() {
         const double frac = (t - grid[j]) / std::max(1e-3, grid[j + 1] - grid[j]);
         cs += std::cos(kTwoPi * frac);
         sn += std::sin(kTwoPi * frac);
-        ++n;
+        ++nphi;
     }
     double phi = 0.0;
-    if (n >= 4) {
-        const double r = std::sqrt(cs * cs + sn * sn) / n; // 1 = decalage tres constant
-        if (r > 0.5) {
-            phi = std::atan2(sn, cs) / (kTwoPi); // ]-0.5, 0.5]
-        }
+    if (nphi >= 4 && std::sqrt(cs * cs + sn * sn) / nphi > 0.5) {
+        phi = std::atan2(sn, cs) / kTwoPi;
     }
-    auto snap = [&](double t) {
+    auto nearestIdx = [&](double t) {
         if (std::abs(phi) > 0.12) {
             const size_t j = segment(t);
             t -= phi * (grid[j + 1] - grid[j]);
         }
         auto it = std::lower_bound(grid.begin(), grid.end(), t);
         if (it == grid.end()) {
-            return grid.back();
+            return static_cast<int>(grid.size()) - 1;
         }
         if (it != grid.begin() && t - *(it - 1) <= *it - t) {
             --it;
         }
-        return *it;
+        return static_cast<int>(it - grid.begin());
     };
+    // 2. mesures de l'analyse -> numeros de temps de la grille
+    std::vector<int> idx;
+    for (double t : m_data.downbeats) {
+        const int k = nearestIdx(t);
+        if (idx.empty() || k > idx.back() + 1) {
+            idx.push_back(k);
+        }
+    }
+    if (!userDowns && idx.size() >= 4) {
+        // 3. le « 1 » vote sur toute la chanson : les grands changements (drops, breaks)
+        //    tombent sur le debut des mesures
+        const std::vector<double> rise = beatRises(energy);
+        auto score = [&](int p, int from, int to) {
+            double s = 0.0;
+            for (int k = std::max(0, from); k <= to && k < static_cast<int>(rise.size()); ++k) {
+                if (((k % 4) + 4) % 4 == p) {
+                    s += rise[static_cast<size_t>(k)];
+                }
+            }
+            return s;
+        };
+        std::array<double, 4> global{};
+        for (int p = 0; p < 4; ++p) {
+            global[static_cast<size_t>(p)] = score(p, 0, static_cast<int>(grid.size()) - 1);
+        }
+        const int g = static_cast<int>(std::max_element(global.begin(), global.end()) - global.begin());
+        // 4. bouts entre deux mesures irregulieres : on garde leur « 1 » seulement si la
+        //    musique de ce bout le confirme clairement ; sinon il prend le « 1 » de la chanson
+        std::vector<int> fixed;
+        size_t a = 0;
+        while (a < idx.size()) {
+            size_t b = a;
+            while (b + 1 < idx.size() && idx[b + 1] - idx[b] == 4) {
+                ++b;
+            }
+            const int ps = ((idx[a] % 4) + 4) % 4;
+            int shift = 0;
+            if (ps != g) {
+                const int from = idx[a];
+                const int to = b + 1 < idx.size() ? idx[b + 1] - 1 : static_cast<int>(grid.size()) - 1;
+                const double own = score(ps, from, to);
+                const double glob = score(g, from, to);
+                if (!(own > 1.6 * glob && own > 0.05)) {
+                    shift = g - ps;
+                    if (shift > 2) {
+                        shift -= 4;
+                    } else if (shift < -1) {
+                        shift += 4;
+                    }
+                }
+            }
+            for (size_t i = a; i <= b; ++i) {
+                const int k = idx[i] + shift;
+                if (k >= 0 && k < static_cast<int>(grid.size()) && (fixed.empty() || k > fixed.back() + 1)) {
+                    fixed.push_back(k);
+                }
+            }
+            a = b + 1;
+        }
+        // un bout recale laisse un trou de 8 temps (ou plus) : on remet les mesures manquantes
+        std::vector<int> filled;
+        for (size_t i = 0; i < fixed.size(); ++i) {
+            if (!filled.empty()) {
+                const int gap = fixed[i] - filled.back();
+                if (gap > 4 && gap % 4 == 0) {
+                    for (int k = filled.back() + 4; k < fixed[i]; k += 4) {
+                        filled.push_back(k);
+                    }
+                }
+            }
+            filled.push_back(fixed[i]);
+        }
+        idx = filled;
+    }
+    if (idx.empty()) {
+        return false;
+    }
+    // 5. la musique commence souvent sur le tout premier temps : mesures jusqu'au debut
+    while (idx.front() - 4 >= 0) {
+        idx.insert(idx.begin(), idx.front() - 4);
+    }
     SectionData d = m_data;
     double moved = 0.0;
     std::vector<double> downs;
-    for (double t : d.downbeats) {
-        const double s = snap(t);
-        moved = std::max(moved, std::abs(s - t));
-        if (downs.empty() || s > downs.back() + 0.05) {
-            downs.push_back(s);
-        }
+    for (int k : idx) {
+        downs.push_back(grid[static_cast<size_t>(k)]);
     }
     d.downbeats = downs;
     std::vector<double> beats;
@@ -797,18 +937,31 @@ bool SectionControl::alignToMixxxGrid() {
         }
     }
     d.beats = beats;
-    // sections : debuts (sauf le tout premier) et phrases sur les memes temps
+    // 6. sections et phrases sur les debuts de mesure
+    auto toDown = [&](double t) {
+        auto it = std::lower_bound(downs.begin(), downs.end(), t);
+        if (it == downs.end()) {
+            return downs.back();
+        }
+        if (it != downs.begin() && t - *(it - 1) <= *it - t) {
+            --it;
+        }
+        return *it;
+    };
     for (size_t i = 1; i < d.sections.size(); ++i) {
-        const double s = snap(d.sections[i].startSec);
+        const double s = toDown(d.sections[i].startSec);
         moved = std::max(moved, std::abs(s - d.sections[i].startSec));
         d.sections[i].startSec = s;
         d.sections[i - 1].endSec = s;
+    }
+    if (!d.sections.empty()) {
+        d.sections.front().startSec = std::min(d.sections.front().startSec, downs.front());
     }
     std::vector<Section> kept;
     for (auto& sec : d.sections) {
         std::vector<double> ph;
         for (double p : sec.phrases) {
-            const double s = snap(p);
+            const double s = toDown(p);
             if (s > sec.startSec + 0.05 && s < sec.endSec - 0.05 && (ph.empty() || s > ph.back() + 0.05)) {
                 ph.push_back(s);
             }
@@ -829,7 +982,7 @@ bool SectionControl::alignToMixxxGrid() {
     for (auto& sec : d.sections) {
         sec.bars = countBars(d, sec.startSec, sec.endSec);
     }
-    d.aligned = true;
+    d.aligned = kAlignVersion;
     qInfo() << "MonDJ : mesures recalees sur la grille" << m_location << "decalage" << phi
             << "deplacement max" << moved << "s";
     m_aligning = true;
