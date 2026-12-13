@@ -10,6 +10,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QVariant>
 #include <QtEndian>
 #include <cmath>
@@ -19,9 +20,19 @@ namespace mondj {
 
 namespace {
 
+// dossier « Engine Library » : Musique de Windows, sinon <profil>/Music
 QString libraryDir() {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation))
-            .filePath(QStringLiteral("Engine Library"));
+    const QStringList candidats = {
+            QDir(QStandardPaths::writableLocation(QStandardPaths::MusicLocation))
+                    .filePath(QStringLiteral("Engine Library")),
+            QDir(QDir::homePath()).filePath(QStringLiteral("Music/Engine Library")),
+    };
+    for (const QString& c : candidats) {
+        if (QFileInfo::exists(QDir(c).filePath(QStringLiteral("Database2/m.db")))) {
+            return c;
+        }
+    }
+    return candidats.first();
 }
 
 double readBigDouble(const char* p) {
