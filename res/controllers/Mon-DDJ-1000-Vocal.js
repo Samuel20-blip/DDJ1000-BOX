@@ -1443,10 +1443,12 @@
     // [Skin],mondj_cote_g = 0 (deck 1) ou 1 (deck 3) ; [Skin],mondj_cote_d = 0 (deck 2) ou 1 (deck 4)
     var deckSelectDeBase = P.deckSelect;
     P.deckSelect = function(channel, control, value, status) {
-        if (value) {
-            var deck = (status & 0x0F) + 1;
-            engine.setValue("[Skin]", deck % 2 ? "mondj_cote_g" : "mondj_cote_d", deck > 2 ? 1 : 0);
-        }
+        // Le DDJ envoie 127 pour le deck qui devient actif ; il peut aussi envoyer 0 pour celui
+        // qui ne l'est plus (alors c'est l'autre deck du meme cote qui est actif).
+        var deck = (status & 0x0F) + 1;
+        var actif = value ? deck : (deck > 2 ? deck - 2 : deck + 2);
+        console.log("[MonDJ] DECK du DDJ : canal " + deck + " valeur " + value + " -> deck " + actif + " affiche");
+        engine.setValue("[Skin]", actif % 2 ? "mondj_cote_g" : "mondj_cote_d", actif > 2 ? 1 : 0);
         return deckSelectDeBase.apply(P, arguments);
     };
 

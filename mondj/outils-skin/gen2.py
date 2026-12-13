@@ -358,24 +358,35 @@ def deck(d):
 
 
 # ------------------------------------------------------------------ mixeur (anglais)
-def canal(d):
+def egaliseur(d):
+    """GAIN, HIGH, MID, LOW, COLOR FX du deck d (colonne pres du vu-metre master)."""
     ch = f"[Channel{d}]"
     eq = f"[EqualizerRack1_[Channel{d}]_Effect1]"
     knobs = (knob_lbl("GAIN", f"{ch},pregain") + knob_lbl("HIGH", f"{eq},parameter3") + knob_lbl("MID", f"{eq},parameter2")
              + knob_lbl("LOW", f"{eq},parameter1")
              + knob_lbl("COLOR FX", f"[QuickEffectRack1_[Channel{d}]],super1", color="#e8a317", obj="KnobLblFx"))
-    colonne = V(knobs, obj="KnobCol", size="54f,0me")
-    fader = V(H(SP + slider(f"{ch},volume", size="30f,0e") + SP, policy="me,e") + toggle("CUE", f"{ch},pfl", "Pfl", "44f,20f"),
-              obj="FaderCol", size="50f,0me")
-    meter = V(SPV + vu(f"{ch},vu_meter", "10f,0e"), obj="VuCol", size="14f,0me")
-    corps = meter + fader + colonne if gauche(d) else colonne + fader + meter
-    return H(corps, obj="Channel", policy="min,me")
+    return V(knobs, obj="KnobCol", size="54f,0me")
+
+
+def voie(d):
+    """Fader d'une voie avec son numero en haut, son vu-metre et son CUE en bas."""
+    ch = f"[Channel{d}]"
+    vu_ = vu(f"{ch},vu_meter", "6f,0e")
+    fader = slider(f"{ch},volume", size="26f,0e")
+    corps = vu_ + fader if gauche(d) else fader + vu_
+    return V(label(str(d), f"ChanNum{d}", "0me,12f")
+             + H(SP + corps + SP, policy="me,e")
+             + H(SP + toggle("CUE", f"{ch},pfl", "Pfl", "38f,20f") + SP, policy="me,min"),
+             obj="FaderCol", size="42f,0me")
 
 
 def mixer():
+    # ordre des faders comme sur le DDJ : 3, 1 | egaliseurs | MASTER | egaliseurs | 2, 4
+    # les egaliseurs suivent les decks choisis avec DECK 1/3 et 2/4
     master = V(label("MASTER", "KnobLbl", "30f,12f") + H(vu("[Main],vu_meter_left", "6f,0me") + vu("[Main],vu_meter_right", "6f,0me"),
                obj="MasterVu", policy="min,me"), obj="MasterBox", size="30f,0me")
-    return H(SP + selon_cote(1, canal) + master + selon_cote(2, canal) + SP, obj="Mixer", size=f"{CENTRE}f,0me")
+    return H(SP + voie(3) + voie(1) + selon_cote(1, egaliseur) + master + selon_cote(2, egaliseur)
+             + voie(2) + voie(4) + SP, obj="Mixer", size=f"{CENTRE}f,0me")
 
 
 # ------------------------------------------------------------------ transport
@@ -582,6 +593,9 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #KnobLbl { font-size: 8px; font-weight: bold; color: #a4a7b0; qproperty-alignment: AlignCenter; }
 #KnobLblFx { font-size: 8px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
 #Pfl { font-size: 10px; border-radius: 4px; }
+WLabel#ChanNum1, WLabel#ChanNum2, WLabel#ChanNum3, WLabel#ChanNum4 { font-size: 10px; font-weight: 700; qproperty-alignment: AlignCenter; }
+WLabel#ChanNum1, WLabel#ChanNum3 { color: #8b6cf6; }
+WLabel#ChanNum2, WLabel#ChanNum4 { color: #22c3b5; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #TransportRow { padding: 0px 12px; }
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
