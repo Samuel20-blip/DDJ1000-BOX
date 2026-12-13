@@ -285,11 +285,14 @@ def pads(d):
 
 def tempo(d):
     ch = f"[Channel{d}]"
+    # tout centre sur le meme axe : BPM, +x %, plage, fader et KEY LOCK
+    def centre(w, pol="me,min"):
+        return H(SP + w + SP, policy=pol)
     return V(label("", "Gap", "0me,6f")
-             + f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>"
-             + f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,24f</Size><Channel>{d}</Channel></TempoInfo>"
-             + H(SP + slider(f"{ch},rate", size="24f,0e") + SP, policy="me,e")
-             + toggle("KEY LOCK", f"{ch},keylock", "Small", "70f,17f"),
+             + centre(f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>")
+             + centre(f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,24f</Size><Channel>{d}</Channel></TempoInfo>")
+             + centre(slider(f"{ch},rate", size="24f,0e"), "me,e")
+             + centre(toggle("KEY LOCK", f"{ch},keylock", "Small", "70f,17f")),
              obj="TempoBox", size="92f,0me")
 
 

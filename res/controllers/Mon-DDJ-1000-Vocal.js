@@ -332,6 +332,46 @@
         holdDeBase.apply(P, arguments);
     };
 
+    // ---- Bouton rond : un clic = LOAD, double clic = INSTANT DOUBLE -----------------
+    // Le double copie le deck OPPOSE (1 <-> 2, 3 <-> 4 ; sinon l'autre cote qui joue) :
+    // meme chanson, meme endroit, elle continue de jouer sur les deux decks.
+    function sourceDouble(deck) {
+        var candidats = deck % 2 === 1 ? [deck + 1, deck === 1 ? 4 : 2] : [deck - 1, deck === 2 ? 3 : 1];
+        var i;
+        for (i = 0; i < candidats.length; i++) {
+            if (engine.getValue(groupe(candidats[i]), "play") > 0) { return candidats[i]; }
+        }
+        for (i = 0; i < candidats.length; i++) {
+            if (engine.getValue(groupe(candidats[i]), "track_loaded") > 0) { return candidats[i]; }
+        }
+        return 0;
+    }
+    P.browsePress = function(_channel, control, value) {
+        if (!value) {
+            return;
+        }
+        var deck = control - P.mixerNote.browseLoad + 1;
+        var g = groupe(deck);
+        var etat = P.deck[deck];
+        var maintenant = Date.now();
+        if (engine.getValue("[Library]", "focused_widget") === 2) {
+            engine.setValue("[Library]", "GoToItem", 1);
+            if (engine.getValue("[Library]", "focused_widget") === 2) {
+                engine.setValue("[Library]", "focused_widget", 3);
+            }
+        } else if (maintenant - (etat.lastLoad || 0) < P.config.doublePressMs) {
+            etat.lastLoad = 0;
+            var source = sourceDouble(deck);
+            if (source) {
+                engine.setValue(g, "CloneFromDeck", source);
+                journal("INSTANT DOUBLE : deck " + source + " -> deck " + deck);
+            }
+        } else {
+            etat.lastLoad = maintenant;
+            engine.setValue(g, "LoadSelectedTrack", 1);
+        }
+    };
+
     // ---- BEAT JUMP : pages avec PARAMETER < / > -----------------------------------
     // Page 1 : 1 2 4 8, page 2 : 4 8 16 32, page 3 : 16 32 64 128 (gauche = recul).
     function pageSaut(deck, direction) {
@@ -525,9 +565,14 @@
             chargerSlots(1, combo);
             if (combo.mondj !== undefined) {
                 mondjReglages();
-                mondjOn(false);
-            } else if (P.beatFxPositions[position] !== "PITCH") {
-                engine.setParameter(P.beatFxUnit, "mix", niveauBfx);   // le knob reprend la main
+                mondjOn(P.beatFx.on);
+            } else {
+                if (P.beatFxPositions[position] !== "PITCH") {
+                    engine.setParameter(P.beatFxUnit, "mix", niveauBfx);   // le knob reprend la main
+                }
+                // l'unite restait allumee par l'effet MonDJ (memoire) : PITCH et MOBIUS ne
+                // doivent s'entendre que si le BEAT FX est a ON
+                engine.setValue(P.beatFxUnit, "enabled", P.rbConnecte && P.beatFx.on ? 1 : 0);
             }
             appliquerTemps(P.beatValue());
             if (P.beatFxPositions[position] === "PITCH") { appliquerPitch(); }
