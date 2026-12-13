@@ -27,12 +27,9 @@ def visible_si(key, actif):
 
 def selon_cote(cote, f, policy="me,me"):
     """Montre f(1)/f(3) a gauche, f(2)/f(4) a droite, selon le deck choisi sur le DDJ.
-    Pas de WidgetStack : deux groupes dont la visibilite suit [Skin],mondj_cote_g/d (plus fiable).
+    WidgetStack : la bascule se fait d'un seul coup (pas de glitch du mixeur).
     policy "i,me" : la largeur ne depend pas du contenu (deck 1 et 3 gardent la meme largeur)."""
-    k = COTE[cote]
-    a = V(f(cote), policy="me,me", extra=visible_si(k, False))
-    b = V(f(cote + 2), policy="me,me", extra=visible_si(k, True))
-    return H(a + b, obj=f"Cote{cote}", policy=policy)
+    return stack(COTE[cote], [(None, f(cote)), (None, f(cote + 2))], f"Cote{cote}", policy)
 
 
 def esc(t):
