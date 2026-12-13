@@ -1442,13 +1442,23 @@
     // ---- DECK 1/3, 2/4 du DDJ : la skin montre le deck choisi de chaque cote ---------------
     // [Skin],mondj_cote_g = 0 (deck 1) ou 1 (deck 3) ; [Skin],mondj_cote_d = 0 (deck 2) ou 1 (deck 4)
     var deckSelectDeBase = P.deckSelect;
+    var deckAppui = {};
     P.deckSelect = function(channel, control, value, status) {
-        // Le DDJ envoie 127 pour le deck qui devient actif ; il peut aussi envoyer 0 pour celui
-        // qui ne l'est plus (alors c'est l'autre deck du meme cote qui est actif).
-        var deck = (status & 0x0F) + 1;
-        var actif = value ? deck : (deck > 2 ? deck - 2 : deck + 2);
-        console.log("[MonDJ] DECK du DDJ : canal " + deck + " valeur " + value + " -> deck " + actif + " affiche");
-        engine.setValue("[Skin]", actif % 2 ? "mondj_cote_g" : "mondj_cote_d", actif > 2 ? 1 : 0);
+        // Le bouton DECK du DDJ envoie 127 a l'appui et 0 au relachement : seul l'appui compte.
+        // Si le message vient du deck deja affiche de ce cote, on bascule (1 <-> 3, 2 <-> 4) ;
+        // s'il vient de l'autre deck, on affiche celui-la.
+        if (value) {
+            var deck = (status & 0x0F) + 1;
+            var cle = deck % 2 ? "mondj_cote_g" : "mondj_cote_d";
+            var maintenant = Date.now();
+            if (!deckAppui[cle] || maintenant - deckAppui[cle] > 150) {
+                deckAppui[cle] = maintenant;
+                var affiche = engine.getValue("[Skin]", cle) > 0 ? (deck % 2 ? 3 : 4) : (deck % 2 ? 1 : 2);
+                var nouveau = deck === affiche ? (deck > 2 ? deck - 2 : deck + 2) : deck;
+                engine.setValue("[Skin]", cle, nouveau > 2 ? 1 : 0);
+                console.log("[MonDJ] DECK du DDJ : canal " + deck + " -> deck " + nouveau + " affiche");
+            }
+        }
         return deckSelectDeBase.apply(P, arguments);
     };
 

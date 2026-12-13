@@ -373,9 +373,11 @@ def voie(d):
     ch = f"[Channel{d}]"
     vu_ = vu(f"{ch},vu_meter", "6f,0e")
     fader = slider(f"{ch},volume", size="26f,0e")
-    corps = vu_ + fader if gauche(d) else fader + vu_
+    # fader centre au-dessus de son CUE : vu-metre d'un cote, espace de meme largeur de l'autre
+    vide = label("", "Gap", "6f,10f")
+    corps = vu_ + SP + fader + SP + vide if gauche(d) else vide + SP + fader + SP + vu_
     return V(label(str(d), f"ChanNum{d}", "0me,12f")
-             + H(SP + corps + SP, policy="me,e")
+             + H(corps, policy="me,e")
              + H(SP + toggle("CUE", f"{ch},pfl", "Pfl", "38f,20f") + SP, policy="me,min"),
              obj="FaderCol", size="42f,0me")
 
