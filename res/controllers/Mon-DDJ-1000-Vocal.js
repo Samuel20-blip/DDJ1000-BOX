@@ -1305,6 +1305,7 @@
     var slipTicks = {};
     var slipReste = {};
     var slipTimer = {};
+    var slipJournal = {};
     var envoyerSlip = function(deck) {
         slipTimer[deck] = 0;
         var ticks = slipTicks[deck] || 0;
@@ -1318,18 +1319,47 @@
         var envoye = Math.round(ms * 2) / 2;                                // pas de 0,5 ms
         slipReste[deck] = ms - envoye;
         if (envoye === 0) { return; }
+        var t = Date.now();
+        if (!slipJournal[deck] || t - slipJournal[deck] > 1500) {
+            console.log("[MonDJ] SHIFT + bord de la jog : glissement de la grille (deck " + deck + ")");
+        }
+        slipJournal[deck] = t;
         engine.setValue(groupe(deck), "mondj_grid_slip", envoye);
         engine.setValue(groupe(deck), "mondj_grid_slip", 0);
     };
     var jogShiftRingDeBase = P.jogShiftRing;
     P.jogShiftRing = function(channel, control, value, status, group) {
+        // Toujours notre Slip : l'ancien mode GRID ADJUST/SLIDE du DDJ restait parfois actif
+        // et passait par Mixxx, qui refuse de bouger la grille d'une piste verrouillee
+        // (toutes les grilles importees de Virtual DJ le sont). Notre Slip la deverrouille
+        // le temps du deplacement, puis la reverrouille.
         var deck = P.deckFromGroup(group);
-        if (P.deck[deck].gridMode) {                    // modes GRID ADJUST/SLIDE du DDJ
-            return jogShiftRingDeBase.apply(P, arguments);
-        }
         slipTicks[deck] = (slipTicks[deck] || 0) + P.jogDelta(value);
         if (!slipTimer[deck]) {
             slipTimer[deck] = engine.beginTimer(SLIP_FENETRE_MS, function() { envoyerSlip(deck); }, true);
         }
     };
+
+    // ---- TEST (diagnostic) : quel code le DDJ envoie pour chaque geste de jog ----------
+    // Une ligne dans le journal au debut de chaque geste (pas a chaque message).
+    var DIAG_JOG = false;   // mettre a true pour un nouveau test
+    var diagDernier = {};
+    ["jogTouch", "jogScratch", "jogBend", "jogRing", "jogShiftTop", "jogShiftRing", "jogSearchFast"]
+        .forEach(function(nom) {
+            var original = P[nom];
+            if (typeof original !== "function") { return; }
+            P[nom] = function(channel, control, value, status, group) {
+                if (DIAG_JOG) {
+                    var cle = nom + group;
+                    var t = Date.now();
+                    if (!diagDernier[cle] || t - diagDernier[cle] > 700) {
+                        console.log("[MonDJ][TEST jog] " + nom + " " + group + " status 0x" +
+                            status.toString(16).toUpperCase() + " code 0x" + control.toString(16).toUpperCase() +
+                            " valeur " + value);
+                    }
+                    diagDernier[cle] = t;
+                }
+                return original.apply(P, arguments);
+            };
+        });
 })();

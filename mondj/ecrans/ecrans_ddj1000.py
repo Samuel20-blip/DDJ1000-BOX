@@ -282,6 +282,7 @@ class Ecrans:
         self.lock = threading.Lock()
         self.dev = None
         self.last_state = 0
+        self.renvois = []        # instants ou tout est renvoye aux ecrans (demarrage de Mixxx)
         self.covers = {}
         self.waves = {}
         self.ondes = {}          # derniere waveform envoyee par deck (sans les hot cues)
@@ -359,6 +360,10 @@ class Ecrans:
             deck.observe(time.monotonic())
         if time.time() - self.last_state > 2:
             log.info("etat des decks recu de Mixxx")
+            # Mixxx (re)demarre : on renvoie tout aux ecrans 0,5 s, 3 s et 8 s plus tard,
+            # au cas ou les ecrans du DDJ n'etaient pas encore prets a ce moment-la.
+            t = time.time()
+            self.renvois = [t + 0.5, t + 3, t + 8]
         self.last_state = time.time()
 
     def chercher_piste(self, deck):
@@ -522,6 +527,13 @@ class Ecrans:
                 nouveau = self.ouvrir_port()
                 if nouveau is not None:
                     entree = nouveau
+            if self.renvois and time.time() >= self.renvois[0]:
+                self.renvois.pop(0)
+                with self.lock:
+                    for d in self.decks.values():
+                        d.track = "force"
+                        d.cues_changes = True
+                log.info("renvoi complet aux ecrans (demarrage de Mixxx)")
             if self.dev is None:
                 if not self.connecter():
                     time.sleep(2)
@@ -581,7 +593,24 @@ class Ecrans:
                 prochain = time.monotonic()
 
 
+def garder_anciens_journaux(chemin, combien=5):
+    # ecrans.log -> ecrans.log.1 -> ... : on garde les 5 derniers lancements
+    for i in range(combien - 1, 0, -1):
+        a, b = "%s.%d" % (chemin, i), "%s.%d" % (chemin, i + 1)
+        if os.path.exists(a):
+            try:
+                os.replace(a, b)
+            except OSError:
+                pass
+    if os.path.exists(chemin):
+        try:
+            os.replace(chemin, chemin + ".1")
+        except OSError:
+            pass
+
+
 if __name__ == "__main__":
+    garder_anciens_journaux(os.path.join(ICI, "ecrans.log"))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s",
                         handlers=([logging.StreamHandler()] if sys.stderr else []) +
                                  [logging.FileHandler(os.path.join(ICI, "ecrans.log"), mode="w", encoding="utf-8")])

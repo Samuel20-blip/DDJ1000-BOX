@@ -383,8 +383,14 @@ void SectionControl::slotTick() {
         }
     }
     if (m_padJumpPending) {
+        const int ici = m_data.valid ? m_data.sectionAt(positionSec() + 0.05) : -1;
         if (m_pJumpFrom->get() < 0.0) {
             m_padJumpPending = false; // le saut a eu lieu
+        } else if (ici == m_pendingIndex && positionSec() > m_pendingFromSec) {
+            // La tete est deja dans la section visee : le saut a eu lieu meme si le moteur
+            // n'a pas efface le saut programme (vu sur l'Outro, derniere section). Sans ca,
+            // on le reprogrammait a chaque mesure : boucle de 4 temps au debut de la section.
+            clearJump();
         } else if (m_pPlay->get() > 0.0 && positionSec() > m_pendingFromSec + 0.03) {
             // le moteur a manque l'instant (appui a la toute fin du temps) : on vise le suivant
             m_padJumpPending = false;
