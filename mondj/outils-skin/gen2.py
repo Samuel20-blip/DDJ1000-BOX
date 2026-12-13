@@ -227,7 +227,8 @@ def pads(d):
 
     def case(i, cell):
         return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
-                f"<Children>{cell}</Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
+                f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
+                f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
 
     def grid(cells):
@@ -521,6 +522,8 @@ QMenu::item:selected { background-color: #2f6bff; }
 #BpmBig { font-size: 17px; color: #e9eaee; qproperty-alignment: AlignCenter; }
 #Rate { font-size: 11px; color: #a4a7b0; qproperty-alignment: AlignCenter; }
 #Small { font-size: 9px; border-radius: 4px; }
+WPushButton#Small, WPushButton#Small[displayValue="0"] { background-color: #1d1e23; color: #a4a7b0; border: 1px solid #2f3036; }
+WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317; border: 1px solid #e8a317; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(8 0 8 0); }
@@ -550,10 +553,21 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
-#PadCell { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
-#PadCell[highlight="1"] { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
-#PadModeBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #a4a7b0; margin-right: 6px; }
-#PadModeBtn[displayValue="1"] { color: #0d0d10; background-color: #e8a317; }
+#PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
+#PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
+#PadCell[highlight="1"] #PadRing { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
+/* PAD MODE : toujours gris, comme EDITER */
+WPushButton#PadModeBtn, WPushButton#PadModeBtn[displayValue="0"], WPushButton#PadModeBtn[displayValue="1"] {
+  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; margin-right: 6px; }
+WPushButton#PadModeBtn:hover { background-color: #33353c; }
+/* ECHO et ECHO OUT (reglables) : comme les autres pads, quel que soit le reglage */
+WPushButton#PadReg1, WPushButton#PadReg1[displayValue="0"], WPushButton#PadReg1[displayValue="1"],
+WPushButton#PadReg1[displayValue="2"], WPushButton#PadReg1[displayValue="3"] {
+  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-weight: bold; }
+WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[displayValue="1"],
+WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
+  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-weight: bold; }
+WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 #QuantBtn { font-size: 10px; font-weight: 600; border-radius: 5px; color: #e8a317; }
 #SegLoop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #LoopSize { font-size: 14px; color: #e9eaee; qproperty-alignment: AlignCenter; background-color: #26272c; border-radius: 4px; }
@@ -563,6 +577,10 @@ WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: 
 WLibraryTextBrowser, QTextBrowser { background-color: #141417; color: #e9eaee; border: none; padding: 16px; font-size: 14px; }
 WLibrary, WLibrarySidebar, WTrackTableView, QTreeView, QTableView { background-color: #141417; alternate-background-color: #17181b;
   color: #e9eaee; selection-background-color: #2f6bff; selection-color: #ffffff; border: none; font-size: 13px; }
+QHeaderView { background-color: #141417; }
+WLibrary QPushButton { background-color: #25262b; color: #e9eaee; border: 1px solid #2f3036; border-radius: 5px; padding: 3px 10px; }
+WLibrary QPushButton:hover { background-color: #33353c; }
+WLibrary QPushButton:disabled { color: #6b6e77; }
 QHeaderView::section { background-color: #141417; color: #c9ccd3; border: none; border-bottom: 1px solid #26272c; padding: 4px; font-weight: bold; }
 WSearchLineEdit { background-color: #26272c; border: none; border-radius: 6px; color: #e9eaee; padding: 4px 8px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0px; width: 0px; border: none; background: none; }
