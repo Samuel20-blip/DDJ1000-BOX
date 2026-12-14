@@ -31,6 +31,8 @@ PORT = "DDJ-1000 Screens"
 CACHE = os.path.join(ICI, "cache_waveforms")
 VID, PID, USAGE_PAGE = 0x2B73, 0x0020, 0xFFA0
 MAGIC = [0x7D, 0x44, 0x31]
+DECALAGE = 600000      # ms, voir Pioneer-DDJ-1000-Screens-script.js
+TOUR_MS = 1800         # un tour d'aiguille du jog (33 1/3 tours/min)
 MAGIC_CUES = [0x7D, 0x44, 0x32]
 MAX_JPEG = 32 * 58 - 2
 TICK, IDLE_EVERY = 0.01, 10
@@ -52,7 +54,11 @@ FFMPEG = trouver_ffmpeg()
 
 
 def time_field(ms):
-    ms = max(0, int(ms))
+    ms = int(ms)
+    if ms < 0:
+        # avant le debut : meme angle d'aiguille (un tour = TOUR_MS), pour qu'elle recule
+        ms %= TOUR_MS
+    ms = max(0, ms)
     return bytes([min(ms // 60000, 255), (ms // 1000) % 60]) + (ms % 1000).to_bytes(2, "little")
 
 
@@ -240,11 +246,11 @@ class Deck:
 
     def current_position(self, now):
         if getattr(self, "t_obs", None) is None:
-            return max(0, min(self.position, self.duration))
+            return max(-60000, min(self.position, self.duration))
         dt = min(max(now - self.t_obs, 0.0), 0.06)
         base = self.pos_obs + self.vit * dt
         reste = max(0.0, 1.0 - (now - self.off_t) / 0.15)
-        return max(0, min(base + self.off * reste, self.duration))
+        return max(-60000, min(base + self.off * reste, self.duration))
 
     def status(self, now):
         f = bytearray(64)
@@ -349,7 +355,9 @@ class Ecrans:
             return
         with self.lock:
             deck.loaded, deck.playing, deck.leader = bool(v[1] & 1), bool(v[1] & 2), bool(v[1] & 4)
-            deck.position, deck.duration = num(2, 4), num(6, 4)
+            # bit 8 : position decalee de 10 min (elle peut etre negative, avant le debut)
+            deck.position = num(2, 4) - (DECALAGE if v[1] & 8 else 0)
+            deck.duration = num(6, 4)
             deck.bpm, deck.file_bpm = num(10, 3) / 100, num(13, 3) / 100
             deck.pitch = (num(16, 3) - 100000) / 100
             deck.key, deck.shift = v[19], v[20] - 64

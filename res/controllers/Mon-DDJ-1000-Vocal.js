@@ -1250,6 +1250,26 @@
     var CONTRAIRE_MIN = 4;          // messages de suite dans le sens contraire
     var CONTRAIRE_FENETRE_MS = 80;
     var LANCER_MIN = 1.0;           // au lacher, plus vite que la lecture normale = backspin / lancer  // ... sans pause plus longue que ca entre eux
+    // Dessus de la jog tenu immobile : le capteur envoie parfois des crans isoles de +1/-1
+    // qui changent de sens aussitot (bruit) -> l'aiguille du logiciel sautillait. On ignore un
+    // cran de 1 qui inverse le sens moins de 40 ms apres le precedent ; un vrai scratch,
+    // meme tres lent, envoie des crans dans le meme sens et passe toujours.
+    var jogScratchDeBase = P.jogScratch;
+    P.jogScratch = function(channel, control, value, status, group) {
+        var etat = P.deck[P.deckFromGroup(group)];
+        var ticks = P.jogDelta(value);
+        var maintenant = Date.now();
+        if (etat && ticks !== 0) {
+            var sens = ticks > 0 ? 1 : -1;
+            var bruit = Math.abs(ticks) === 1 && etat.bruitSens && sens !== etat.bruitSens &&
+                maintenant - etat.bruitT < 40;
+            etat.bruitSens = sens;
+            etat.bruitT = maintenant;
+            if (bruit) { return; }
+        }
+        return jogScratchDeBase.apply(P, arguments);
+    };
+
     var jogRingDeBase = P.jogRing;
     var sansTicks = 0;
     P.jogRing = function(channel, control, value, status, group) {

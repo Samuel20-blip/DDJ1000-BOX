@@ -21,6 +21,9 @@ PioneerDDJ1000Screens.shutdown = function() {
     }
 };
 
+// la position peut etre negative (avant le debut) : on l'envoie decalee de 10 minutes
+PioneerDDJ1000Screens.DECALAGE = 600000;
+
 PioneerDDJ1000Screens.push = function(out, value, bytes) {
     value = Math.max(0, Math.round(value));
     for (var i = bytes - 1; i >= 0; i--) {
@@ -47,9 +50,10 @@ PioneerDDJ1000Screens.deckMessage = function(deck) {
         firstBeat = ((previous % beat) + beat) % beat;
     }
     var flags = (loaded ? 1 : 0) | (engine.getValue(group, "play") > 0 ? 2 : 0) |
-        (engine.getValue(group, "sync_leader") > 0 ? 4 : 0);
+        (engine.getValue(group, "sync_leader") > 0 ? 4 : 0) |
+        8; // bit 8 : position decalee de DECALAGE ms (peut etre negative, avant le debut)
     var out = [0xF0, 0x7D, 0x44, 0x31, deck, flags];
-    push(out, position * 1000, 4);
+    push(out, position * 1000 + PioneerDDJ1000Screens.DECALAGE, 4);
     push(out, duration * 1000, 4);
     push(out, engine.getValue(group, "bpm") * 100, 3);
     push(out, fileBpm * 100, 3);
