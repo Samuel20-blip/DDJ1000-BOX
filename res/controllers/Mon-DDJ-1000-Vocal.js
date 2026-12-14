@@ -1239,11 +1239,16 @@
     // Le dessus (scratch) ne change pas.
     P.config.bendPerRevolution = 500;
 
-    // Bord de la jog juste apres un scratch : quand on lache le dessus, le plateau « roule »
-    // encore (scratch libre) puis Mixxx revient doucement a la vitesse normale ; pendant ce
-    // temps, le bord etait ignore (ou pris pour du scratch). Maintenant, des que la main
-    // agit sur le bord (sens contraire, ou le plateau accelere au lieu de ralentir), on
-    // termine le scratch tout de suite et le bord corrige le tempo comme d'habitude.
+    // Bord de la jog juste apres un scratch ou un backspin : quand on lache le dessus, le
+    // plateau « roule » encore et la musique le suit (backspin), puis Mixxx revient
+    // doucement a la vitesse normale ; tant que le plateau roule seul, le bord ne corrige
+    // PAS le tempo (sinon la chanson ralentit et descend de ton).
+    // Seule exception : la main tourne le bord dans le SENS CONTRAIRE du plateau, de facon
+    // nette (plusieurs messages de suite) -> on termine le scratch et le bord corrige le
+    // tempo comme d'habitude. (L'ancien critere « le plateau accelere » se trompait :
+    // la vitesse mesuree oscille au debut d'un backspin, ce qui coupait le backspin.)
+    var CONTRAIRE_MIN = 4;          // messages de suite dans le sens contraire
+    var CONTRAIRE_FENETRE_MS = 80;  // ... sans pause plus longue que ca entre eux
     var jogRingDeBase = P.jogRing;
     var sansTicks = 0;
     P.jogRing = function(channel, control, value, status, group) {
@@ -1251,40 +1256,43 @@
         var etat = P.deck[deck];
         var maintenant = Date.now();
         var ticks = P.jogDelta(value);
-        if (!etat.touched && !etat.loopAdjust && engine.isScratching(deck)) {
-            var main = false;
+        var roule = !etat.touched && !etat.loopAdjust && (engine.isScratching(deck) || etat.settling);
+        if (roule && ticks !== 0) {
+            // sens du plateau qui roule seul (note au debut du roulement)
             if (etat.freeSpin) {
                 var somme = 0;
                 (etat.spinTicks || []).forEach(function(t) { somme += t[1]; });
-                var vitesse = P.spinSpeed(etat, maintenant);
-                if (etat.roulMin === undefined || etat.roulDepuis !== etat.freeSpinDepuis) {
-                    etat.roulMin = vitesse;
-                    etat.roulDepuis = etat.freeSpinDepuis;
-                }
-                if (somme !== 0 && ticks !== 0 && (somme > 0) !== (ticks > 0)) {
-                    main = true;                              // sens contraire du plateau
-                } else if (vitesse > etat.roulMin * 1.3 + 0.05) {
-                    main = true;                              // il accelere : c'est la main
-                }
-                etat.roulMin = Math.min(etat.roulMin, vitesse);
-            } else {
-                main = true;                                  // retour doux en cours
+                if (somme !== 0 && !etat.contraireN) { etat.sensRoul = somme > 0 ? 1 : -1; }
             }
-            if (main) {
+            var contraire = etat.sensRoul && (ticks > 0 ? 1 : -1) !== etat.sensRoul;
+            if (!etat.freeSpin && !etat.sensRoul) {
+                // dessus lache a l'arret (rien ne roule) : ces messages viennent de la main
+                etat.contraireN = CONTRAIRE_MIN - 1;
+                contraire = true;
+                etat.contraireDernier = maintenant;
+            }
+            if (contraire) {
+                if (!etat.contraireN || maintenant - etat.contraireDernier > CONTRAIRE_FENETRE_MS) {
+                    etat.contraireN = 0;
+                }
+                etat.contraireN++;
+                etat.contraireDernier = maintenant;
+            } else {
+                etat.contraireN = 0;
+            }
+            if (etat.contraireN >= CONTRAIRE_MIN) {          // c'est la main : on corrige
+                etat.contraireN = 0;
+                etat.sensRoul = 0;
                 etat.freeSpin = false;
                 etat.settling = false;
-                engine.scratchDisable(deck, false);           // fin du scratch, sans rampe
+                if (engine.isScratching(deck)) { engine.scratchDisable(deck, false); }
                 sansTicks++;
                 if (sansTicks % 20 === 1) {
-                    console.log("[MonDJ] bord de la jog : fin du scratch pour corriger (deck " + deck + ")");
+                    console.log("[MonDJ] bord de la jog : la main corrige, fin du roulement (deck " + deck + ")");
                 }
             }
         }
-        if (etat.settling && !etat.freeSpin && !etat.loopAdjust) {
-            if (!etat.attenteDepuis) { etat.attenteDepuis = maintenant; }
-            if (maintenant - etat.attenteDepuis > 400) { etat.settling = false; }
-        }
-        if (!etat.settling) { etat.attenteDepuis = 0; }
+        if (!roule) { etat.contraireN = 0; etat.sensRoul = 0; }
         return jogRingDeBase.apply(P, arguments);
     };
     // on note le moment ou le plateau commence a rouler seul (pour la vitesse minimale)
@@ -1292,7 +1300,8 @@
     P.jogTouch = function(channel, control, value, status, group) {
         var r = jogTouchDeBase.apply(P, arguments);
         var etat = P.deck[P.deckFromGroup(group)];
-        if (!value && etat.freeSpin) { etat.freeSpinDepuis = Date.now(); etat.roulMin = undefined; }
+        if (!value && etat.freeSpin) { etat.freeSpinDepuis = Date.now(); etat.sensRoul = 0; etat.contraireN = 0; }
+        if (value) { etat.sensRoul = 0; etat.contraireN = 0; }
         return r;
     };
 
