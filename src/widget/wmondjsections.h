@@ -112,6 +112,7 @@ class WMondjPlatter : public WMondjBase {
     ControlProxy* m_pBpm;
     ControlProxy* m_pRatio;
     ControlProxy* m_pPlay;
+    ControlProxy* m_pScratch;
     // position lissee entre deux mises a jour du moteur (aiguille fluide)
     QElapsedTimer m_clock;
     double m_lastPos = -1.0;

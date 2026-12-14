@@ -1,0 +1,45 @@
+# Fiche de reprise — DDJ-1000BOX (14 décembre 2026)
+
+À lire au début d'une nouvelle conversation pour reprendre le travail exactement où on était.
+
+## Règles de travail (demandées par l'utilisateur)
+- **Plan d'abord, puis attendre « go »** avant toute action (« Tu ne pars à rien sans que je te l'ai dit »).
+- Demander la permission avant d'agir sur son ordinateur, puis terminer le travail commencé.
+- Tester soi-même dans le logiciel avant de lui donner (ouvrir le logiciel brièvement seulement).
+- **Ne jamais approuver une fenêtre UAC de Windows.** Il installe lui-même les .msi.
+- Répondre en français. Termes techniques DJ en anglais dans le logiciel.
+- Texte petit et fin dans le skin (« pas un logiciel Fisher-Price »).
+
+## Projet
+- Dépôt : `Samuel20-blip/DDJ1000-BOX`, branche `mondj` (fork de Mixxx 2.6). Clone de travail : `/home/claude/ddj1000-box`.
+- CI GitHub Actions : le .msi Windows prend ~17–20 min ; artefact `mixxx-2.6-beta-NNN-g<hash>-amd64.msi`.
+- Contrôleur Pioneer DDJ-1000 ; ordi Windows DESKTOP-GCO7EM1 (GTX 1060).
+
+## Fichiers déployés directement chez l'utilisateur (pas besoin de nouvelle version)
+- Skin : `C:\Users\Utilisateur\AppData\Local\Mixxx\skins\MonDJ\` (skin.xml, style.qss) — généré par `mondj/outils-skin/gen2.py` → `res/skins/MonDJ/`.
+- Mapping : `C:\Users\Utilisateur\AppData\Local\Mixxx\controllers\Mon-DDJ-1000-Vocal.js` (surcouche de `Pioneer-DDJ-1000-scripts-PR17174.js`) et `Pioneer-DDJ-1000-Screens-script.js`. Mixxx recharge le mapping tout seul quand le fichier change.
+- Écrans des jogs : `C:\Users\Utilisateur\Desktop\Mon logiciel DJ\ecrans\ecrans_ddj1000.py` (source : `mondj/ecrans/`) ; redémarrer le logiciel pour le recharger.
+- Journal : `C:\Users\Utilisateur\AppData\Local\Mixxx\mixxx.log` (+ .1 à .10) ; lignes `[MonDJ]`.
+
+## Méthode de déploiement (sans rien écraser)
+1. `device_stage_files` du fichier installé → noter `mtimeMs`.
+2. Vérifier que la copie installée = `git show HEAD:<fichier>` (sinon, comprendre la différence avant).
+3. Copier la nouvelle version dans `/mnt/user-data/outputs/vNN/` (dernier dossier utilisé : v39).
+4. `device_commit_files` avec `expectedMtimeMs`. Puis commit + push sur `mondj`.
+- Banc d'essai Node du mapping : charger PR17174.js + Mon-DDJ-1000-Vocal.js avec des stubs `engine`/`midi` (voir l'historique, ex. tests jog/backspin).
+
+## État au 14 décembre 2026 (tout confirmé par l'utilisateur sauf mention)
+- Vue 2/4 decks (bouton en haut ; le libellé = mode actuel), bascule DECK 1/3 et 2/4 du DDJ sans glitch, largeur des panneaux fixe. OK.
+- Waveform « petite » = gain (TRIM) bas : comportement normal de Mixxx, gardé tel quel.
+- Craquements deck 1 (unités d'effets 2-4 restées branchées après le test métronome) : corrigé, le mapping les débranche au démarrage. OK.
+- Jog : backspin, scratch start (lecture normale au lâcher sauf plateau lancé > vitesse normale), rattrapage par la main, bruit ±1 du dessus ignoré. OK (« bon paramètre »).
+- Écran de la jog : needle qui recule avant le début (position signée, un tour = 1800 ms). OK.
+- Écrans des jogs s'allument au premier démarrage. OK.
+- Grille beat ~90 % justes (recalage MP3 v2 + grilles Engine DJ). Waveforms sans OpenGL (choix de l'utilisateur).
+- **Version 570** : pads de section avec QUANTIZE — plus de boucle au ré-appui (saut effacé dès que la tête fait un bond). **À confirmer.**
+- **Version suivante (commit « needle de la jog du logiciel »)** : l'aiguille du plateau dessiné dans le logiciel (`WMondjPlatter`, src/widget/wmondjsections.cpp) n'extrapole plus pendant un scratch → plus de sautillement. **À installer et confirmer.**
+
+## Prochaines étapes (dans cet ordre, plan d'abord)
+1. **Analyse des phrases** plus précise : l'utilisateur prépare une playlist de chansons dont il a corrigé les sections à la main (faciles et « tricky » ; en hip-hop, « Drop » au lieu de chorus). Comparer l'analyse automatique à ses corrections, trouver les erreurs (demi-temps, temps cachés avant la drop, étiquettes), ajuster, retester sur la playlist avant de compiler. Lui demander le nom de la playlist.
+2. Analyse en batch limitée (3 tâches, priorité basse) pour que la souris reste fluide — proposé, pas encore approuvé.
+3. Plus tard : Pad FX et backspin comme Virtual DJ, effet Spiral, enregistrements d'effets « mx- », limiteur master, éditeur de grille/structure (déjà très apprécié).

@@ -473,7 +473,8 @@ WMondjPlatter::WMondjPlatter(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 16),
           m_pBpm(new ControlProxy(group, QStringLiteral("bpm"), this)),
           m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)),
-          m_pPlay(new ControlProxy(group, QStringLiteral("play"), this)) {
+          m_pPlay(new ControlProxy(group, QStringLiteral("play"), this)),
+          m_pScratch(new ControlProxy(group, QStringLiteral("scratch2_enable"), this)) {
     m_clock.start();
 }
 
@@ -495,7 +496,9 @@ void WMondjPlatter::paintEvent(QPaintEvent*) {
         m_lastPosMs = now;
     }
     double pos = raw;
-    if (m_pPlay->get() > 0.0) {
+    // pendant un scratch (main sur la jog ou plateau qui roule), on suit la vraie position :
+    // deviner a la vitesse normale faisait sautiller l'aiguille (avant / retour en arriere)
+    if (m_pPlay->get() > 0.0 && m_pScratch->get() <= 0.0) {
         pos += std::min<qint64>(now - m_lastPosMs, 80) / 1000.0 * m_pRatio->get();
     }
 
