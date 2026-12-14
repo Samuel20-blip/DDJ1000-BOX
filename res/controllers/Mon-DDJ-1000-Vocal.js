@@ -1300,7 +1300,15 @@
     P.jogTouch = function(channel, control, value, status, group) {
         var r = jogTouchDeBase.apply(P, arguments);
         var etat = P.deck[P.deckFromGroup(group)];
-        if (!value && etat.freeSpin) { etat.freeSpinDepuis = Date.now(); etat.sensRoul = 0; etat.contraireN = 0; }
+        if (!value) {
+            // sens du plateau au moment ou la main le lache (meme s'il roule lentement)
+            var somme = 0;
+            var lache = Date.now();
+            (etat.spinTicks || []).forEach(function(t) { if (lache - t[0] <= 100) { somme += t[1]; } });
+            etat.sensRoul = somme > 0 ? 1 : (somme < 0 ? -1 : 0);
+            etat.contraireN = 0;
+            if (etat.freeSpin) { etat.freeSpinDepuis = Date.now(); }
+        }
         if (value) { etat.sensRoul = 0; etat.contraireN = 0; }
         return r;
     };
