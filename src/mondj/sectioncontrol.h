@@ -149,6 +149,7 @@ class SectionControl : public QObject {
     bool m_padJumpPending = false;
     int m_pendingIndex = -1;
     double m_pendingFromSec = -1.0;
+    double m_dernierePos = -1.0; // position au tic precedent (40 ms) : detecte un saut
 };
 
 } // namespace mondj

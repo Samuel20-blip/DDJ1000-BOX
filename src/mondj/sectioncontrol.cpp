@@ -451,6 +451,19 @@ void SectionControl::slotTick() {
             m_pActivePad->set(active);
         }
     }
+    // La tete a fait un bond (plus de 0,3 s en 40 ms, vers l'avant ou vers l'arriere) :
+    // le saut programme a eu lieu (ou l'utilisateur s'est deplace). On l'efface, sinon un
+    // saut vers l'arriere (re-appui sur la section en cours avec QUANTIZE) se redeclenche
+    // a chaque passage : boucle.
+    {
+        const double pos = positionSec();
+        const bool bond = m_dernierePos >= 0.0 && std::abs(pos - m_dernierePos) > 0.3;
+        m_dernierePos = pos;
+        if (bond && m_padJumpPending) {
+            clearJump();
+            return;
+        }
+    }
     if (m_padJumpPending) {
         const int ici = m_data.valid ? m_data.sectionAt(positionSec() + 0.05) : -1;
         if (m_pJumpFrom->get() < 0.0) {
