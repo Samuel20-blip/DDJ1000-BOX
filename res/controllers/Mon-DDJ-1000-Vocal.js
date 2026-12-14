@@ -1248,7 +1248,8 @@
     // tempo comme d'habitude. (L'ancien critere « le plateau accelere » se trompait :
     // la vitesse mesuree oscille au debut d'un backspin, ce qui coupait le backspin.)
     var CONTRAIRE_MIN = 4;          // messages de suite dans le sens contraire
-    var CONTRAIRE_FENETRE_MS = 80;  // ... sans pause plus longue que ca entre eux
+    var CONTRAIRE_FENETRE_MS = 80;
+    var LANCER_MIN = 1.0;           // au lacher, plus vite que la lecture normale = backspin / lancer  // ... sans pause plus longue que ca entre eux
     var jogRingDeBase = P.jogRing;
     var sansTicks = 0;
     P.jogRing = function(channel, control, value, status, group) {
@@ -1280,19 +1281,34 @@
             } else {
                 etat.contraireN = 0;
             }
-            if (etat.contraireN >= CONTRAIRE_MIN) {          // c'est la main : on corrige
+            // apres un backspin (plateau deja lent, etat « settling ») : un plateau qui roule
+            // seul ne fait que ralentir ; s'il garde sa vitesse ou accelere, c'est la main.
+            var mainMemeSens = false;
+            if (etat.settling && !etat.freeSpin && !contraire) {
+                etat.ringTicks = (etat.ringTicks || []).filter(function(t) { return maintenant - t[0] <= 300; });
+                etat.ringTicks.push([maintenant, ticks]);
+                var recent = 0, avant = 0;
+                etat.ringTicks.forEach(function(t) {
+                    if (maintenant - t[0] <= 150) { recent += Math.abs(t[1]); } else { avant += Math.abs(t[1]); }
+                });
+                // deux fenetres pleines de 150 ms : la plus recente doit contenir au moins
+                // autant de mouvement que la precedente (+10 %) pour que ce soit la main
+                var pleine = etat.ringTicks[0][0] <= maintenant - 270;
+                if (pleine && avant > 0 && recent >= avant * 1.1 + 2) { mainMemeSens = true; }
+            }
+            if (etat.contraireN >= CONTRAIRE_MIN || mainMemeSens) {          // c'est la main : on corrige
+                etat.ringTicks = [];
                 etat.contraireN = 0;
                 etat.sensRoul = 0;
                 etat.freeSpin = false;
                 etat.settling = false;
                 if (engine.isScratching(deck)) { engine.scratchDisable(deck, false); }
-                sansTicks++;
-                if (sansTicks % 20 === 1) {
-                    console.log("[MonDJ] bord de la jog : la main corrige, fin du roulement (deck " + deck + ")");
-                }
+                console.log("[MonDJ] jog deck " + deck + " : la main corrige (" +
+                    (mainMemeSens ? "meme sens, le plateau ne ralentit plus" : "sens contraire") + ")");
             }
         }
-        if (!roule) { etat.contraireN = 0; etat.sensRoul = 0; }
+        if (!roule) { etat.contraireN = 0; etat.sensRoul = 0; etat.ringTicks = []; etat.settlingDepuis = 0; }
+        else if (etat.settling && !etat.settlingDepuis) { etat.settlingDepuis = maintenant; }
         return jogRingDeBase.apply(P, arguments);
     };
     // on note le moment ou le plateau commence a rouler seul (pour la vitesse minimale)
@@ -1307,7 +1323,24 @@
             (etat.spinTicks || []).forEach(function(t) { if (lache - t[0] <= 100) { somme += t[1]; } });
             etat.sensRoul = somme > 0 ? 1 : (somme < 0 ? -1 : 0);
             etat.contraireN = 0;
-            if (etat.freeSpin) { etat.freeSpinDepuis = Date.now(); }
+            etat.ringTicks = [];
+            etat.settlingDepuis = 0;
+            var deckJ = P.deckFromGroup(group);
+            var vitesseLacher = P.spinSpeed(etat, lache);
+            if (etat.freeSpin && vitesseLacher < LANCER_MIN) {
+                // petit scratch / scratch start : la musique repart tout de suite a la vitesse
+                // normale (comme Virtual DJ) ; le plateau ne la suit que s'il est lance fort.
+                etat.freeSpin = false;
+                engine.scratchDisable(deckJ, false);
+                // le plateau peut encore rouler un peu : ignore tant qu'il ralentit (voir jogRing)
+                etat.settling = true;
+                etat.settledAt = lache;
+                etat.settlingDepuis = lache;
+                console.log("[MonDJ] jog deck " + deckJ + " : lache (vitesse " + vitesseLacher.toFixed(2) + ") -> lecture normale");
+            } else if (etat.freeSpin) {
+                etat.freeSpinDepuis = lache;
+                console.log("[MonDJ] jog deck " + deckJ + " : lance (vitesse " + vitesseLacher.toFixed(2) + ") -> la musique suit le plateau");
+            }
         }
         if (value) { etat.sensRoul = 0; etat.contraireN = 0; }
         return r;
