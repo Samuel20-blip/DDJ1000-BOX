@@ -43,3 +43,12 @@
 1. **Analyse des phrases** plus précise : l'utilisateur prépare une playlist de chansons dont il a corrigé les sections à la main (faciles et « tricky » ; en hip-hop, « Drop » au lieu de chorus). Comparer l'analyse automatique à ses corrections, trouver les erreurs (demi-temps, temps cachés avant la drop, étiquettes), ajuster, retester sur la playlist avant de compiler. Lui demander le nom de la playlist.
 2. Analyse en batch limitée (3 tâches, priorité basse) pour que la souris reste fluide — proposé, pas encore approuvé.
 3. Plus tard : Pad FX et backspin comme Virtual DJ, effet Spiral, enregistrements d'effets « mx- », limiteur master, éditeur de grille/structure (déjà très apprécié).
+
+## Notes de l'utilisateur — 14 déc. 2026 au soir (1 h de mix, aucun bug ; v40 OK)
+À traiter plus tard (plan d'abord, puis « go ») :
+1. **Écran des jogs, tempo :** quand on bouge le pitch fader, l'affichage du BPM/tempo sur les jogs est fluide si la chanson joue, mais saccadé si elle est arrêtée.
+2. **Needle de la jog dans le logiciel :** correct, mais pourrait être encore plus doux pendant le scratch.
+3. **Pads du skin :** petites différences d'affichage entre deck 1 et 3 (et 2 et 4) ; les pads doivent être identiques.
+4. **Couleurs Pad FX1 sur le DDJ :** ne doivent pas être identiques à celles des hot cues ; retravailler les couleurs des pads dans le logiciel pour qu'elles correspondent aux nouvelles couleurs Pad FX.
+5. **Effets :** Trans = très bien ; Flanger = surprenant, du mordant, il aime ; Rolls = corrects ; **Enigma Jet = à refaire** ; **Phaser = à refaire** ; Mobius Triangle ressemble beaucoup à un phaser (à revoir).
+6. **Ensuite : analyse des chansons** — beaucoup de chansons ont une outro qui n'est pas détectée.
