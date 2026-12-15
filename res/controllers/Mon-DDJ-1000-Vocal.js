@@ -1249,7 +1249,8 @@
     // la vitesse mesuree oscille au debut d'un backspin, ce qui coupait le backspin.)
     var CONTRAIRE_MIN = 4;          // messages de suite dans le sens contraire
     var CONTRAIRE_FENETRE_MS = 80;
-    var LANCER_MIN = 1.0;           // au lacher, plus vite que la lecture normale = backspin / lancer  // ... sans pause plus longue que ca entre eux
+    var LANCER_MIN = 1.0;           // au lacher VERS L'ARRIERE, plus vite que la lecture normale = backspin
+    var BACKSPIN_MAX_MS = 4000;     // securite : retour a la vitesse normale apres 4 s de backspin  // ... sans pause plus longue que ca entre eux
     // Dessus de la jog tenu immobile : le capteur envoie parfois des crans isoles de +1/-1
     // qui changent de sens aussitot (bruit) -> l'aiguille du logiciel sautillait. On ignore un
     // cran de 1 qui inverse le sens moins de 40 ms apres le precedent ; un vrai scratch,
@@ -1268,6 +1269,22 @@
             if (bruit) { return; }
         }
         return jogScratchDeBase.apply(P, arguments);
+    };
+
+    // Fin de backspin : Mixxx remonte la musique en douceur (rampe, comme le moteur d'une
+    // platine). Securite : jamais plus de BACKSPIN_MAX_MS a suivre le plateau.
+    var watchFreeSpinDeBase = P.watchFreeSpin;
+    P.watchFreeSpin = function(deck, now) {
+        var etat = P.deck[deck];
+        if (etat && etat.freeSpin && etat.freeSpinDepuis && now - etat.freeSpinDepuis > BACKSPIN_MAX_MS) {
+            etat.freeSpin = false;
+            etat.settling = true;
+            etat.settledAt = now;
+            engine.scratchDisable(deck, true);
+            console.log("[MonDJ] jog deck " + deck + " : backspin trop long -> retour a la vitesse normale");
+            return;
+        }
+        return watchFreeSpinDeBase.apply(P, arguments);
     };
 
     var jogRingDeBase = P.jogRing;
@@ -1347,7 +1364,7 @@
             etat.settlingDepuis = 0;
             var deckJ = P.deckFromGroup(group);
             var vitesseLacher = P.spinSpeed(etat, lache);
-            if (etat.freeSpin && vitesseLacher < LANCER_MIN) {
+            if (etat.freeSpin && (vitesseLacher < LANCER_MIN || etat.sensRoul >= 0)) {
                 // petit scratch / scratch start : la musique repart tout de suite a la vitesse
                 // normale (comme Virtual DJ) ; le plateau ne la suit que s'il est lance fort.
                 etat.freeSpin = false;

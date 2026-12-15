@@ -24,7 +24,7 @@
 ## Méthode de déploiement (sans rien écraser)
 1. `device_stage_files` du fichier installé → noter `mtimeMs`.
 2. Vérifier que la copie installée = `git show HEAD:<fichier>` (sinon, comprendre la différence avant).
-3. Copier la nouvelle version dans `/mnt/user-data/outputs/vNN/` (dernier dossier utilisé : v39).
+3. Copier la nouvelle version dans `/mnt/user-data/outputs/vNN/` (dernier dossier utilisé : v40).
 4. `device_commit_files` avec `expectedMtimeMs`. Puis commit + push sur `mondj`.
 - Banc d'essai Node du mapping : charger PR17174.js + Mon-DDJ-1000-Vocal.js avec des stubs `engine`/`midi` (voir l'historique, ex. tests jog/backspin).
 
@@ -32,7 +32,7 @@
 - Vue 2/4 decks (bouton en haut ; le libellé = mode actuel), bascule DECK 1/3 et 2/4 du DDJ sans glitch, largeur des panneaux fixe. OK.
 - Waveform « petite » = gain (TRIM) bas : comportement normal de Mixxx, gardé tel quel.
 - Craquements deck 1 (unités d'effets 2-4 restées branchées après le test métronome) : corrigé, le mapping les débranche au démarrage. OK.
-- Jog : backspin, scratch start (lecture normale au lâcher sauf plateau lancé > vitesse normale), rattrapage par la main, bruit ±1 du dessus ignoré. OK (« bon paramètre »).
+- Jog : backspin (vers l arriere seulement, remontee en rampe, securite 4 s), scratch start et lacher vers l avant = lecture normale tout de suite, rattrapage par la main, bruit ±1 ignore. v40 installee 14 dec. : a confirmer (bug « chanson reste ralentie » apres lacher vers l avant).
 - Écran de la jog : needle qui recule avant le début (position signée, un tour = 1800 ms). OK.
 - Écrans des jogs s'allument au premier démarrage. OK.
 - Grille beat ~90 % justes (recalage MP3 v2 + grilles Engine DJ). Waveforms sans OpenGL (choix de l'utilisateur).
