@@ -420,6 +420,8 @@ void MondjEditorView::setSpanBars(double bars) {
     m_t0 = center - m_span / 2.0;
     ensureView();
     update();
+    // l'etiquette « N bars » entre les boutons + / - se met a jour meme a l'arret
+    emit zoomChanged();
 }
 
 double MondjEditorView::spanBars() const {
