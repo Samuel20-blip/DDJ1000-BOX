@@ -79,3 +79,4 @@
 - Bouton VINYL de la skin ([Skin],mondj_vinyl_N) vers 2 h (gauche) / 10 h (droite).
 - Pad FX1 : couleurs des hot cues décalées de 4 (DDJ et skin #PadFx1-8, PadReg1/4).
 - SLIP : journal ajouté ([MonDJ] SLIP ...) pour diagnostiquer (seul SLIP REVERSE marche selon l'utilisateur).
+- Écrans des jogs : quand le DDJ-1000 est passé en veille (souvent pendant qu'on prépare une version), les écrans ne s'allument pas au premier démarrage ; au 2e, OK. À faire : réveiller les écrans (programme ecrans_ddj1000.py) avant l'envoi des données.
