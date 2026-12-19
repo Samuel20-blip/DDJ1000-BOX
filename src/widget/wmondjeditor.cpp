@@ -1523,7 +1523,9 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
                                                                 : QStringLiteral("color: #ff7a7a;")));
             }
         }
-        m_pZoomLabel->setText(QStringLiteral("%1 bars").arg(std::max(1.0, std::round(m_pView->spanBars()))));
+        // « ZOOM » seulement ; le nombre de mesures visibles est dans l'info-bulle
+        m_pZoomLabel->setText(QStringLiteral("ZOOM"));
+        m_pZoomLabel->setToolTip(QStringLiteral("%1 bars").arg(std::max(1.0, std::round(m_pView->spanBars()))));
         m_pView->followPlayhead(playing);
         m_pView->update();
     });
