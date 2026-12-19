@@ -492,16 +492,30 @@ void WMondjPlatter::paintEvent(QPaintEvent*) {
     const double raw = c ? c->positionSec() : 0.0;
     const qint64 now = m_clock.elapsed();
     if (raw != m_lastPos) {
+        // vitesse reelle mesuree entre deux mises a jour du moteur (sert pendant un scratch)
+        const qint64 dt = now - m_lastPosMs;
+        if (dt > 0 && dt < 120) {
+            m_vitesse = (raw - m_lastPos) / (dt / 1000.0);
+        } else {
+            m_vitesse = 0.0;
+        }
         m_lastPos = raw;
         m_lastPosMs = now;
     }
     double pos = raw;
-    // pendant un scratch (main sur la jog ou plateau qui roule), on suit la vraie position :
-    // deviner a la vitesse normale faisait sautiller l'aiguille (avant / retour en arriere)
-    if (m_pPlay->get() > 0.0 && m_pScratch->get() <= 0.0) {
+    const bool scratch = m_pScratch->get() > 0.0;
+    if (scratch) {
+        // pendant un scratch : on prolonge le mouvement reel (vitesse mesuree, meme vers
+        // l'arriere) sur un court instant, puis on lisse l'affichage -> aiguille douce
+        pos += std::min<qint64>(now - m_lastPosMs, 30) / 1000.0 * m_vitesse;
+        if (m_affiche > -1e8) {
+            pos = m_affiche + (pos - m_affiche) * 0.6;
+        }
+    } else if (m_pPlay->get() > 0.0) {
         pos += std::min<qint64>(now - m_lastPosMs, 80) / 1000.0 * m_pRatio->get();
     }
 
+    m_affiche = pos;
     // plateau
     p.setPen(Qt::NoPen);
     p.setBrush(QColor("#0b0b0e"));

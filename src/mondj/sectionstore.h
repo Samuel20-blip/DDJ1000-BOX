@@ -42,6 +42,7 @@ struct SectionData {
     int sectionAt(double sec) const;
     // couleur de chaque type de section
     static QString colorFor(const std::string& label);
+    static std::string familyOf(const std::string& label);
     // 8 pads « intelligents » : index de section par pad (-1 = vide)
     std::vector<int> smartPads() const;
     // index de la mesure (downbeat) au temps donne

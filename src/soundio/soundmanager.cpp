@@ -80,6 +80,15 @@ SoundManager::SoundManager(UserSettingsPointer pConfig,
         m_config.loadDefaults(this, SoundManagerConfig::ALL);
     }
     checkConfig();
+    // MonDJ : la carte son enregistree (ex. le DDJ-1000) est absente -> on demarre tout
+    // de suite sur la carte son par defaut de l'ordi, sans toucher a la config enregistree :
+    // au prochain demarrage avec le DDJ branche, c'est lui qui sera utilise.
+    if (m_config.getOutputs().isEmpty()) {
+        qWarning() << "MonDJ : carte son enregistree absente -> carte son par defaut de l'ordinateur";
+        m_config.loadDefaults(this, SoundManagerConfig::ALL);
+        checkConfig();
+        m_bConfigSecours = !m_config.getOutputs().isEmpty();
+    }
 
     // Initialize the engine sample rate from the validated, persisted sound
     // configuration before VinylControlXwax instances are constructed. Audio
@@ -582,6 +591,7 @@ void SoundManager::closeActiveConfig() {
 SoundDeviceStatus SoundManager::setConfig(const SoundManagerConfig& config) {
     SoundDeviceStatus status = SoundDeviceStatus::Ok;
     m_config = config;
+    m_bConfigSecours = false; // choix explicite de l'utilisateur : on l'enregistre
     checkConfig();
 
     closeActiveConfig();
@@ -701,7 +711,9 @@ void SoundManager::setConfiguredDeckCount(int count) {
     }
     m_config.setDeckCount(count);
     checkConfig();
-    m_config.writeToDisk();
+    if (!m_bConfigSecours) {
+        m_config.writeToDisk();
+    }
 }
 
 int SoundManager::getConfiguredDeckCount() const {

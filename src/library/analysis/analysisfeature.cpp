@@ -20,8 +20,9 @@ const mixxx::Logger kLogger("AnalysisFeature");
 
 const QString kViewName = QStringLiteral("Analysis");
 
-// Utilize all available cores for batch analysis of tracks
-const int kNumberOfAnalyzerThreads = math_max(1, QThread::idealThreadCount());
+// MonDJ : au plus 3 analyses en parallele (priorite basse), pour garder la souris et
+// l'interface fluides pendant une analyse de toute une playlist
+const int kNumberOfAnalyzerThreads = math_max(1, math_min(3, QThread::idealThreadCount() - 1));
 
 inline
 int numberOfAnalyzerThreads() {

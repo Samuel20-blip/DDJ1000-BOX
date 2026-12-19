@@ -30,19 +30,61 @@ int SectionData::barAt(double sec) const {
 }
 
 QString SectionData::colorFor(const std::string& label) {
+    // couleurs inspirees de la charte des sections (Structure / Song Form / Energy)
     if (label == "Intro" || label == "Outro") {
         return QStringLiteral("#3b82f6");
     }
     if (label == "Groove") {
         return QStringLiteral("#22c3b5");
     }
-    if (label == "Buildup") {
+    if (label == "Buildup" || label == "Pre-Chorus") {
         return QStringLiteral("#e8a317");
     }
     if (label == "Drop") {
         return QStringLiteral("#8b6cf6");
     }
+    if (label == "Verse") {
+        return QStringLiteral("#2fa866");
+    }
+    if (label == "Chorus") {
+        return QStringLiteral("#e0457b");
+    }
+    if (label == "Post-Chorus") {
+        return QStringLiteral("#c04fd0");
+    }
+    if (label == "Bridge") {
+        return QStringLiteral("#a98ee8");
+    }
+    if (label == "Instrumental") {
+        return QStringLiteral("#2bb3c8");
+    }
+    if (label == "Breakdown") {
+        return QStringLiteral("#8c9a6a");
+    }
+    if (label == "Trim") {
+        return QStringLiteral("#55585f");
+    }
     return QStringLiteral("#8a8f98"); // Break
+}
+
+std::string SectionData::familyOf(const std::string& label) {
+    // les noms « Song Form » comptent comme leur equivalent pour les pads intelligents
+    if (label == "Chorus" || label == "Post-Chorus") {
+        return "Drop";
+    }
+    if (label == "Pre-Chorus") {
+        return "Buildup";
+    }
+    if (label == "Breakdown" || label == "Bridge") {
+        return "Break";
+    }
+    if (label == "Verse" || label == "Instrumental") {
+        return "Groove";
+    }
+    if (label == "Trim") {
+        return "Intro";
+    }
+    return label;
 }
 
 std::vector<int> SectionData::smartPads() const {
@@ -55,7 +97,7 @@ std::vector<int> SectionData::smartPads() const {
     }
     auto find = [&](const char* label, int from) {
         for (int i = std::max(0, from); i < n; ++i) {
-            if (sections[static_cast<size_t>(i)].label == label) {
+            if (familyOf(sections[static_cast<size_t>(i)].label) == label) {
                 return i;
             }
         }
@@ -73,7 +115,7 @@ std::vector<int> SectionData::smartPads() const {
     pads[5] = find("Drop", std::max(after, pads[2] + 1));
     int last = -1;
     for (int i = n - 1; i >= 0; --i) {
-        if (sections[static_cast<size_t>(i)].label == "Drop") {
+        if (familyOf(sections[static_cast<size_t>(i)].label) == "Drop") {
             last = i;
             break;
         }

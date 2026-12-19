@@ -39,6 +39,10 @@ class SoundManager : public QObject {
     Q_OBJECT
   public:
     SoundManager(UserSettingsPointer pConfig, EngineMixer* pEngineMixer);
+    // MonDJ : vrai si on joue sur la carte son par defaut parce que celle enregistree est absente
+    bool isConfigSecours() const {
+        return m_bConfigSecours;
+    }
     ~SoundManager() override;
 
     // Returns a list of all devices we've enumerated that match the provided
@@ -143,6 +147,7 @@ class SoundManager : public QObject {
     QList<CSAMPLE*> m_inputBuffers;
 
     SoundManagerConfig m_config;
+    bool m_bConfigSecours = false; // MonDJ : carte son de secours (DDJ absent), non enregistree
     SoundDevicePointer m_pErrorDevice;
     QHash<AudioOutput, AudioSource*> m_registeredSources;
     QMultiHash<AudioInput, AudioDestination*> m_registeredDestinations;

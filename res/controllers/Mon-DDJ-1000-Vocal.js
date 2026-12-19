@@ -1147,6 +1147,7 @@
 
     // ---- SECTIONS (DDJ-1000BOX) ------------------------------------------
     // SHIFT + HOT CUE (mode KEYBOARD) page 1 : les 8 pads sont les parties de la
+    // (decks 1 a 4 : les decks 3 et 4 ont les memes pages que 1 et 2)
     // chanson (cues intelligents), page 2 : le clavier d'origine.
     var SECTION_COULEUR = [c.off, c.blue, c.cyan, c.amber, c.purple, c.white, c.blue];
     var clavierCouleur = P.padColors[P.mode.keyboard];
@@ -1156,7 +1157,6 @@
         return st && st.page && st.page[P.mode.keyboard] === 2 ? 2 : 1;
     };
     P.padColors[P.mode.keyboard] = function(deck, page, pad) {
-        if (deck > 2) { return clavierCouleur(deck, page, pad); }
         var type = engine.getValue(groupe(deck), "mondj_section_pad_" + (pad + 1) + "_type");
         if (!type) { return c.off; }
         var couleur = SECTION_COULEUR[type] || c.white;
@@ -1166,14 +1166,13 @@
         return couleur;
     };
     P.padActions[P.mode.keyboard] = function(deck, page, pad, value, shifted) {
-        if (deck > 2) { return clavierAction(deck, page, pad, value, shifted); }
         if (value) { engine.setValue(groupe(deck), "mondj_section_pad_" + (pad + 1), 1); }
     };
     var modeLedsSections = P.updateModeLeds;
     P.updateModeLeds = function(deck) {
         modeLedsSections.apply(P, arguments);
         var st = P.deck[deck];
-        if (deck <= 2 && st && st.mode === P.mode.keyboard) {
+        if (st && st.mode === P.mode.keyboard) {
             skin("ddj_pads_" + deck, 8);          // page SECTIONS de la skin (les 2 pages du DDJ)
         }
     };
@@ -1181,7 +1180,7 @@
     // (1 -> 4 -> 16 -> 32 temps). Ailleurs : comportement normal.
     function surSections(deck) {
         var st = P.deck[deck];
-        return deck <= 2 && st && st.mode === P.mode.keyboard;
+        return st && st.mode === P.mode.keyboard;
     }
     ["pagePrev", "pageNext"].forEach(function(nom, i) {
         var original = P[nom];
@@ -1273,6 +1272,27 @@
 
     // Fin de backspin : Mixxx remonte la musique en douceur (rampe, comme le moteur d'une
     // platine). Securite : jamais plus de BACKSPIN_MAX_MS a suivre le plateau.
+    // Volume du backspin : -3 dB pendant que la musique suit le plateau lance vers l'arriere,
+    // puis retour exact au gain d'avant. Si le TRIM a bouge entre-temps, on garde le TRIM.
+    var BACKSPIN_GAIN = 0.7;        // ~ -3 dB
+    var attenuerBackspin = function(deck) {
+        var etat = P.deck[deck];
+        var g = "[Channel" + deck + "]";
+        if (!etat || etat.gainAvant !== undefined) { return; }
+        etat.gainAvant = engine.getValue(g, "pregain");
+        etat.gainBaisse = etat.gainAvant * BACKSPIN_GAIN;
+        engine.setValue(g, "pregain", etat.gainBaisse);
+    };
+    var restaurerBackspin = function(deck) {
+        var etat = P.deck[deck];
+        var g = "[Channel" + deck + "]";
+        if (!etat || etat.gainAvant === undefined) { return; }
+        if (Math.abs(engine.getValue(g, "pregain") - etat.gainBaisse) < 0.001) {
+            engine.setValue(g, "pregain", etat.gainAvant);
+        }
+        etat.gainAvant = undefined;
+    };
+
     var watchFreeSpinDeBase = P.watchFreeSpin;
     P.watchFreeSpin = function(deck, now) {
         var etat = P.deck[deck];
@@ -1281,10 +1301,13 @@
             etat.settling = true;
             etat.settledAt = now;
             engine.scratchDisable(deck, true);
+            restaurerBackspin(deck);
             console.log("[MonDJ] jog deck " + deck + " : backspin trop long -> retour a la vitesse normale");
             return;
         }
-        return watchFreeSpinDeBase.apply(P, arguments);
+        var r = watchFreeSpinDeBase.apply(P, arguments);
+        if (etat && !etat.freeSpin) { restaurerBackspin(deck); }
+        return r;
     };
 
     var jogRingDeBase = P.jogRing;
@@ -1344,6 +1367,7 @@
                     (mainMemeSens ? "meme sens, le plateau ne ralentit plus" : "sens contraire") + ")");
             }
         }
+        if (!etat.freeSpin) { restaurerBackspin(deck); }
         if (!roule) { etat.contraireN = 0; etat.sensRoul = 0; etat.ringTicks = []; etat.settlingDepuis = 0; }
         else if (etat.settling && !etat.settlingDepuis) { etat.settlingDepuis = maintenant; }
         return jogRingDeBase.apply(P, arguments);
@@ -1376,10 +1400,11 @@
                 console.log("[MonDJ] jog deck " + deckJ + " : lache (vitesse " + vitesseLacher.toFixed(2) + ") -> lecture normale");
             } else if (etat.freeSpin) {
                 etat.freeSpinDepuis = lache;
+                attenuerBackspin(deckJ);
                 console.log("[MonDJ] jog deck " + deckJ + " : lance (vitesse " + vitesseLacher.toFixed(2) + ") -> la musique suit le plateau");
             }
         }
-        if (value) { etat.sensRoul = 0; etat.contraireN = 0; }
+        if (value) { etat.sensRoul = 0; etat.contraireN = 0; restaurerBackspin(P.deckFromGroup(group)); }
         return r;
     };
 
@@ -1548,6 +1573,35 @@
         }
         return deckSelectDeBase.apply(P, arguments);
     };
+
+    // ---- Boucle 1/2X et 2X (IN / OUT pendant une boucle) --------------------------------
+    // Mixxx ne divise / double que les boucles « en temps » (bouton 4 BEAT, taille standard).
+    // Une boucle faite a la main avec IN puis OUT n'a souvent pas une taille standard : on
+    // deplace alors nous-memes la fin de la boucle (longueur / 2 ou x 2).
+    var boucleTaille = function(base, facteur) {
+        return function(channel, control, value, status, group) {
+            var deck = P.deckFromGroup(group);
+            var debut = engine.getValue(group, "loop_start_position");
+            var fin = engine.getValue(group, "loop_end_position");
+            var actif = engine.getValue(group, "loop_enabled") > 0;
+            if (!value || P.deck[deck].loopAdjust || !actif || debut < 0 || fin <= debut) {
+                return base.apply(P, arguments);
+            }
+            var bpm = engine.getValue(group, "file_bpm");
+            var sps = P.samplesPerSecond(group);
+            var temps = bpm > 0 && sps > 0 ? (fin - debut) / (sps * 60 / bpm) : 0;
+            var taille = engine.getValue(group, "beatloop_size");
+            if (temps > 0 && taille > 0 && Math.abs(temps - taille) / taille < 0.02) {
+                return base.apply(P, arguments);       // boucle « en temps » : Mixxx s'en charge
+            }
+            var longueur = (fin - debut) * facteur;
+            var nouvelleFin = debut + 2 * Math.max(1, Math.round(longueur / 2));
+            engine.setValue(group, "loop_end_position", nouvelleFin);
+            console.log("[MonDJ] boucle manuelle deck " + deck + " : longueur x" + facteur);
+        };
+    };
+    P.loopHalve = boucleTaille(P.loopHalve, 0.5);
+    P.loopDouble = boucleTaille(P.loopDouble, 2);
 
     // ---- Demarrage : unites d'effets 2, 3 et 4 debranchees de tous les decks --------
     // Elles ne servent que pendant qu'on tient un pad (Pad FX, ECHO OUT) : holdUnit et

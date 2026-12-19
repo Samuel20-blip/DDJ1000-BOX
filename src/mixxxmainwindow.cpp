@@ -455,7 +455,10 @@ void MixxxMainWindow::initialize() {
 
     // The user has either reconfigured devices or accepted no outputs,
     // so it's now safe to write the new config to disk.
-    m_pCoreServices->getSoundManager()->getConfig().writeToDisk();
+    // MonDJ : pas d'ecriture si on est sur la carte son de secours (DDJ absent)
+    if (!m_pCoreServices->getSoundManager()->isConfigSecours()) {
+        m_pCoreServices->getSoundManager()->getConfig().writeToDisk();
+    }
 
     // this has to be after the OpenGL widgets are created or depending on a
     // million different variables the first waveform may be horribly

@@ -113,6 +113,8 @@ class WMondjPlatter : public WMondjBase {
     ControlProxy* m_pRatio;
     ControlProxy* m_pPlay;
     ControlProxy* m_pScratch;
+    double m_vitesse = 0.0;   // vitesse reelle mesuree (s/s), pour le scratch
+    double m_affiche = -1e9;  // derniere position dessinee (lissage)
     // position lissee entre deux mises a jour du moteur (aiguille fluide)
     QElapsedTimer m_clock;
     double m_lastPos = -1.0;

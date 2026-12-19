@@ -567,8 +567,15 @@ class Ecrans:
                 with self.lock:
                     decks = list(self.decks.values())
                     mono = time.monotonic()
-                    frames = [d.status(mono) for d in decks
-                              if d.playing or abs(getattr(d, "vit", 0.0)) > 1 or tick % IDLE_EVERY == 0]
+                    # a l'arret : on envoie aussi tout de suite quand le tempo / BPM bouge (pitch
+                    # fader), sinon l'affichage du tempo sur le jog avancait par saccades (100 ms)
+                    frames = []
+                    for d in decks:
+                        tempo = (round(d.pitch, 2), round(d.bpm, 2))
+                        bouge = tempo != getattr(d, "tempo_envoye", None)
+                        if d.playing or abs(getattr(d, "vit", 0.0)) > 1 or bouge or tick % IDLE_EVERY == 0:
+                            d.tempo_envoye = tempo
+                            frames.append(d.status(mono))
                     # une piste = sa duree ; l'analyse du BPM ne doit pas la faire "changer"
                     changes = [d for d in decks if d.track != (d.duration if d.loaded else None)
                                or (d.loaded and d.file_bpm > 0 and not d.grille_envoyee)]

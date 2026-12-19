@@ -337,7 +337,7 @@ void SectionControl::reload() {
         const int si = i < pads.size() ? pads[i] : -1;
         if (si >= 0 && si < static_cast<int>(m_data.sections.size())) {
             for (int k = 0; k < 6; ++k) {
-                if (m_data.sections[static_cast<size_t>(si)].label == kTypes[k]) {
+                if (SectionData::familyOf(m_data.sections[static_cast<size_t>(si)].label) == kTypes[k]) {
                     t = k + 1;
                 }
             }

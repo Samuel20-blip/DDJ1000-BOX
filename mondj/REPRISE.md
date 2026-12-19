@@ -52,3 +52,22 @@
 4. **Couleurs Pad FX1 sur le DDJ :** ne doivent pas être identiques à celles des hot cues ; retravailler les couleurs des pads dans le logiciel pour qu'elles correspondent aux nouvelles couleurs Pad FX.
 5. **Effets :** Trans = très bien ; Flanger = surprenant, du mordant, il aime ; Rolls = corrects ; **Enigma Jet = à refaire** ; **Phaser = à refaire** ; Mobius Triangle ressemble beaucoup à un phaser (à revoir).
 6. **Ensuite : analyse des chansons** — beaucoup de chansons ont une outro qui n'est pas détectée.
+
+## Corrections de la liste (18 déc.)
+- Déjà faits et fonctionnels : limiteur-compresseur master, carrés de hot cues sur les jogs, flipper les sections en direct (glisser). Écran Beat FX sur les jogs : abandonné (pas nécessaire).
+- Cues intelligents : se placent bien au début des sections ; le problème vient des sections mal placées (→ analyse des phrases).
+
+## Version du 18 déc. (en cours)
+- Noms de sections : Structure (Intro, Outro, Break, Trim), Song Form (Verse, Pre-Chorus, Chorus, Post-Chorus, Bridge, Instrumental), Energy (Breakdown, Buildup, Drop, Groove), couleurs ; pads intelligents : Chorus/Post-Chorus = Drop, Pre-Chorus = Buildup, Breakdown/Bridge = Break, Verse/Instrumental = Groove, Trim = Intro.
+- Analyse en batch : 3 tâches max, priorité basse.
+- Needle de la jog du logiciel : vitesse réelle + lissage en scratch.
+- Écran des jogs : tempo envoyé dès qu'il bouge, même à l'arrêt.
+- Decks 3/4 : page SECTIONS (SHIFT + HOT CUE) comme les decks 1/2.
+- Backspin : -3 dB (pregain x0,7) pendant que la musique suit le plateau, restauré après (le TRIM bougé entre-temps est gardé).
+- Boucle manuelle IN/OUT : 1/2X et 2X déplacent la fin de boucle si la taille n'est pas standard.
+- Sans le DDJ : carte son par défaut de l'ordi au démarrage, sans écraser la config du DDJ.
+
+## Prochaine version (demandée)
+- Ouvrir l'éditeur depuis la bibliothèque (clic droit « Éditer ») sans charger la chanson sur un deck ; retirer du menu clic droit tout ce qui touche la grille (remplacé par « Éditer »). Gros morceau : l'éditeur (EditSession, SectionControl) est construit autour d'un deck.
+- Slip : à tester par l'utilisateur (scratch/backspin + slip surtout).
+- Couleurs Pad FX1 (attendre ses couleurs).

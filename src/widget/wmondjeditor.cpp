@@ -48,12 +48,28 @@
 namespace {
 
 const QString kPreview = QStringLiteral("[PreviewDeck1]");
-const QStringList kSectionTypes = {QStringLiteral("Intro"),
-        QStringLiteral("Groove"),
-        QStringLiteral("Buildup"),
-        QStringLiteral("Drop"),
-        QStringLiteral("Break"),
-        QStringLiteral("Outro")};
+// noms de sections, par groupe (Structure / Song Form / Energy)
+const QList<QPair<QString, QStringList>> kSectionGroups = {
+        {QStringLiteral("Structure"),
+                {QStringLiteral("Intro"), QStringLiteral("Outro"), QStringLiteral("Break"), QStringLiteral("Trim")}},
+        {QStringLiteral("Song Form"),
+                {QStringLiteral("Verse"),
+                        QStringLiteral("Pre-Chorus"),
+                        QStringLiteral("Chorus"),
+                        QStringLiteral("Post-Chorus"),
+                        QStringLiteral("Bridge"),
+                        QStringLiteral("Instrumental")}},
+        {QStringLiteral("Energy"),
+                {QStringLiteral("Breakdown"), QStringLiteral("Buildup"), QStringLiteral("Drop"), QStringLiteral("Groove")}}};
+
+void addSectionTypes(QComboBox* pBox) {
+    for (int g = 0; g < kSectionGroups.size(); ++g) {
+        if (g > 0) {
+            pBox->insertSeparator(pBox->count());
+        }
+        pBox->addItems(kSectionGroups[g].second);
+    }
+}
 
 QString letter(int i) {
     return QString(QChar(static_cast<char16_t>(u'A' + std::clamp(i, 0, 25))));
@@ -1778,8 +1794,11 @@ void WMondjEditor::build() {
                 this,
                 [this]() { addAtPlayhead(5); });
         QMenu* sec = menu.addMenu(zone ? QStringLiteral("Section (zone)") : QStringLiteral("Section"));
-        for (const QString& s : kSectionTypes) {
-            sec->addAction(s, this, [this, s]() { addAtPlayhead(2, s); });
+        for (const auto& grp : kSectionGroups) {
+            sec->addSection(grp.first);
+            for (const QString& s : grp.second) {
+                sec->addAction(s, this, [this, s]() { addAtPlayhead(2, s); });
+            }
         }
         menu.addAction(QStringLiteral("Phrase"), this, [this]() { addAtPlayhead(3); });
         menu.addAction(QStringLiteral("Downbeat"), this, [this]() { addAtPlayhead(4); });
@@ -2197,7 +2216,7 @@ void WMondjEditor::updateInspector() {
         m_pType->addItems({QStringLiteral("Hot Cue"), QStringLiteral("Saved Loop"), QStringLiteral("Active Loop")});
         m_pType->setCurrentIndex(m->kind == MondjMarker::HotCue ? 0 : (m->active ? 2 : 1));
     } else if (m->kind == MondjMarker::Section) {
-        m_pType->addItems(kSectionTypes);
+        addSectionTypes(m_pType);
         const auto& s = d.sections[static_cast<size_t>(std::clamp(m->idx, 0, static_cast<int>(d.sections.size()) - 1))];
         m_pType->setCurrentText(QString::fromStdString(s.label));
     } else {
