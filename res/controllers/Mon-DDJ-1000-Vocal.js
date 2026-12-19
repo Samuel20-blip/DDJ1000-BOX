@@ -1280,6 +1280,8 @@
     // Volume du backspin : -3 dB pendant que la musique suit le plateau lance vers l'arriere,
     // puis retour exact au gain d'avant. Si le TRIM a bouge entre-temps, on garde le TRIM.
     var BACKSPIN_GAIN = 0.7;        // ~ -3 dB
+    var BACKSPIN_AIGUS = 0.25;      // HIGH de l'egaliseur pendant le backspin (1 = neutre) : high cut
+    var eqDe = function(deck) { return "[EqualizerRack1_[Channel" + deck + "]_Effect1]"; };
     var attenuerBackspin = function(deck) {
         var etat = P.deck[deck];
         var g = "[Channel" + deck + "]";
@@ -1287,13 +1289,20 @@
         etat.gainAvant = engine.getValue(g, "pregain");
         etat.gainBaisse = etat.gainAvant * BACKSPIN_GAIN;
         engine.setValue(g, "pregain", etat.gainBaisse);
+        etat.aigusAvant = engine.getValue(eqDe(deck), "parameter3");
+        etat.aigusBaisse = Math.min(etat.aigusAvant, BACKSPIN_AIGUS);
+        engine.setValue(eqDe(deck), "parameter3", etat.aigusBaisse);
     };
     var restaurerBackspin = function(deck) {
         var etat = P.deck[deck];
         var g = "[Channel" + deck + "]";
         if (!etat || etat.gainAvant === undefined) { return; }
+        // si le TRIM ou le HIGH ont bouge pendant le backspin, on garde le reglage de l'utilisateur
         if (Math.abs(engine.getValue(g, "pregain") - etat.gainBaisse) < 0.001) {
             engine.setValue(g, "pregain", etat.gainAvant);
+        }
+        if (Math.abs(engine.getValue(eqDe(deck), "parameter3") - etat.aigusBaisse) < 0.001) {
+            engine.setValue(eqDe(deck), "parameter3", etat.aigusAvant);
         }
         etat.gainAvant = undefined;
     };
@@ -1317,6 +1326,7 @@
         if (etat && etat.rampeLancee) {
             if (etat.touched || !engine.isScratching(deck) || etat.freeSpin) {
                 etat.rampeLancee = false;
+                if (!etat.touched && !engine.isScratching(deck)) { retourSlip(deck, "fin du backspin"); }
             } else {
                 if (etat.settling && now - etat.settledAt > 150) { etat.settling = false; }
                 return;
@@ -1414,6 +1424,7 @@
                 // normale (comme Virtual DJ) ; le plateau ne la suit que s'il est lance fort.
                 etat.freeSpin = false;
                 engine.scratchDisable(deckJ, false);
+                retourSlip(deckJ, "jog lachee");
                 // le plateau peut encore rouler un peu : ignore tant qu'il ralentit (voir jogRing)
                 etat.settling = true;
                 etat.settledAt = lache;
@@ -1617,6 +1628,37 @@
                     setVinylDeBase.call(P, deck, on);   // depuis le clic dans le logiciel
                     console.log("[MonDJ] VINYL deck " + deck + " : " + (on ? "on" : "off") + " (logiciel)");
                 }
+            });
+        });
+    };
+
+    // ---- SLIP comme dans Virtual DJ / rekordbox ---------------------------------------
+    // Dans Mixxx, la musique ne revient a sa position « slip » que quand on ETEINT le slip.
+    // Avec SLIP allume, on fait donc un court eteint / rallume a la fin de chaque manoeuvre
+    // (lacher de la jog, fin du backspin, sortie de boucle) : la musique reprend la ou elle
+    // serait rendue, et le slip reste allume pour la suite.
+    var retourSlipTimer = {};
+    var retourSlip = function(deck, pourquoi) {
+        var g = "[Channel" + deck + "]";
+        if (engine.getValue(g, "slip_enabled") <= 0 || retourSlipTimer[deck]) { return; }
+        engine.setValue(g, "slip_enabled", 0);
+        retourSlipTimer[deck] = engine.beginTimer(40, function() {
+            retourSlipTimer[deck] = 0;
+            engine.setValue(g, "slip_enabled", 1);
+        }, true);
+        console.log("[MonDJ] SLIP deck " + deck + " : retour a la position slip (" + pourquoi + ")");
+    };
+    var initSlip = P.init;
+    P.init = function() {
+        initSlip.apply(P, arguments);
+        [1, 2, 3, 4].forEach(function(deck) {
+            if (!P.deck[deck]) { return; }
+            var g = "[Channel" + deck + "]";
+            var boucle = engine.getValue(g, "loop_enabled") > 0;
+            engine.makeConnection(g, "loop_enabled", function(v) {
+                var avant = boucle;
+                boucle = v > 0;
+                if (avant && !boucle) { retourSlip(deck, "sortie de boucle"); }
             });
         });
     };
