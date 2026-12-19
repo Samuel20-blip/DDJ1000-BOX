@@ -23,6 +23,7 @@
 #include <QPainterPath>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSettings>
 #include <QSlider>
 #include <QTimer>
 #include <QTreeWidget>
@@ -1578,15 +1579,23 @@ void WMondjEditor::build() {
     sl->setSpacing(2);
     m_pSnapGroup = new QButtonGroup(this);
     const QStringList snaps = {QStringLiteral("Off"), QStringLiteral("Beat"), QStringLiteral("Bar"), QStringLiteral("Phrase")};
+    // le dernier mode de snap choisi est garde d'une ouverture a l'autre (et apres redemarrage)
+    const int snapGarde = std::clamp(
+            QSettings(QStringLiteral("DDJ-1000BOX"), QStringLiteral("Editeur"))
+                    .value(QStringLiteral("snap"), 2)
+                    .toInt(),
+            0,
+            static_cast<int>(snaps.size()) - 1);
     for (int i = 0; i < snaps.size(); ++i) {
         auto* b = makeButton(snaps[i], QStringLiteral("Seg"));
         b->setCheckable(true);
-        b->setChecked(i == 2);
+        b->setChecked(i == snapGarde);
         m_pSnapGroup->addButton(b, i);
         sl->addWidget(b);
     }
     connect(m_pSnapGroup, &QButtonGroup::idClicked, this, [this](int id) {
         m_pView->setSnap(static_cast<MondjEditorView::Snap>(id));
+        QSettings(QStringLiteral("DDJ-1000BOX"), QStringLiteral("Editeur")).setValue(QStringLiteral("snap"), id);
     });
     ol->addWidget(snapBox);
     ol->addSpacing(4);
@@ -1720,6 +1729,8 @@ void WMondjEditor::build() {
     auto* work = new QVBoxLayout();
     work->setSpacing(0);
     m_pView = new MondjEditorView(m_group, this);
+    // mode de snap garde (choisi plus haut dans la barre d'outils)
+    m_pView->setSnap(static_cast<MondjEditorView::Snap>(std::max(0, m_pSnapGroup->checkedId())));
     connect(m_pView, &MondjEditorView::zoomChanged, this, [this]() { m_tickDirty = true; });
     m_pView->setFixedWidth(kEditorWidth - 330);
     work->addWidget(m_pView, 1);
