@@ -98,7 +98,7 @@ SectionControl::~SectionControl() {
 
 SectionControl* SectionControl::forGroup(const QString& group) {
     SectionControl* p = registry().value(group, nullptr);
-    if (!p && group.startsWith(QStringLiteral("[Channel"))) {
+    if (!p && (group.startsWith(QStringLiteral("[Channel")) || group == QStringLiteral("[PreviewDeck1]"))) {
         // cree a la demande (les decks 3 et 4 n'existent qu'apres le chargement du skin)
         p = new SectionControl(group, qApp);
     }

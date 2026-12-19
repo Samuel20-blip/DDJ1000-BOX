@@ -191,9 +191,14 @@
         return couleur;
     };
 
+    // PAD FX1 : les couleurs des hot cues, decalees de 4 places (pad 1 = cyan, 5 = rouge...),
+    // pour ne jamais confondre avec les hot cues ; PAD FX2 garde l'ordre des hot cues.
+    var HUIT_FX1 = HUIT.slice(4).concat(HUIT.slice(0, 4));
     [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
         P.padFx[mode].forEach(function(page) {
-            page.forEach(function(entree, pad) { entree.color = HUIT[pad]; });
+            page.forEach(function(entree, pad) {
+                entree.color = (mode === P.mode.padFx1 ? HUIT_FX1 : HUIT)[pad];
+            });
         });
     });
 
@@ -1301,12 +1306,28 @@
             etat.settling = true;
             etat.settledAt = now;
             engine.scratchDisable(deck, true);
+            etat.rampeLancee = true;
             restaurerBackspin(deck);
             console.log("[MonDJ] jog deck " + deck + " : backspin trop long -> retour a la vitesse normale");
             return;
         }
+        // Remontee en cours (scratchDisable avec rampe deja demande) : on laisse Mixxx la
+        // terminer. Le code de base redemandait la rampe a chaque tic (~100 fois / s), ce qui
+        // remettait a zero le compteur de Mixxx : la vitesse restait collee sous la normale.
+        if (etat && etat.rampeLancee) {
+            if (etat.touched || !engine.isScratching(deck) || etat.freeSpin) {
+                etat.rampeLancee = false;
+            } else {
+                if (etat.settling && now - etat.settledAt > 150) { etat.settling = false; }
+                return;
+            }
+        }
+        var avant = etat && engine.isScratching(deck) && !etat.touched;
         var r = watchFreeSpinDeBase.apply(P, arguments);
         if (etat && !etat.freeSpin) { restaurerBackspin(deck); }
+        if (avant && etat && !etat.freeSpin && engine.isScratching(deck) && !etat.touched) {
+            etat.rampeLancee = true;        // la base vient de demander la rampe : une seule fois
+        }
         return r;
     };
 
@@ -1572,6 +1593,41 @@
             }
         }
         return deckSelectDeBase.apply(P, arguments);
+    };
+
+    // ---- Bouton VINYL de la skin (vers 2 h / 10 h autour de la jog) ---------------------
+    // Affiche le mode vinyle de chaque deck ; un clic dans le logiciel le change aussi.
+    var setVinylDeBase = P.setVinyl;
+    P.setVinyl = function(deck, on) {
+        var r = setVinylDeBase.apply(P, arguments);
+        if (deck >= 1 && deck <= 4 && engine.getValue("[Skin]", "mondj_vinyl_" + deck) !== (on ? 1 : 0)) {
+            engine.setValue("[Skin]", "mondj_vinyl_" + deck, on ? 1 : 0);
+        }
+        return r;
+    };
+    var initVinyl = P.init;
+    P.init = function() {
+        initVinyl.apply(P, arguments);
+        [1, 2, 3, 4].forEach(function(deck) {
+            if (!P.deck[deck]) { return; }
+            engine.setValue("[Skin]", "mondj_vinyl_" + deck, P.deck[deck].vinyl ? 1 : 0);
+            engine.makeConnection("[Skin]", "mondj_vinyl_" + deck, function(v) {
+                var on = v > 0;
+                if (P.deck[deck] && P.deck[deck].vinyl !== on) {
+                    setVinylDeBase.call(P, deck, on);   // depuis le clic dans le logiciel
+                    console.log("[MonDJ] VINYL deck " + deck + " : " + (on ? "on" : "off") + " (logiciel)");
+                }
+            });
+        });
+    };
+
+    // ---- SLIP : journal pour comprendre pourquoi il ne s'applique pas -------------------
+    var slipDeBase = P.slip;
+    P.slip = function(channel, control, value, status, group) {
+        console.log("[MonDJ] SLIP " + group + " : bouton " + value + ", avant = " + engine.getValue(group, "slip_enabled"));
+        var r = slipDeBase.apply(P, arguments);
+        console.log("[MonDJ] SLIP " + group + " : apres = " + engine.getValue(group, "slip_enabled"));
+        return r;
     };
 
     // ---- Boucle 1/2X et 2X (IN / OUT pendant une boucle) --------------------------------

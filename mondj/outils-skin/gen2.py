@@ -284,7 +284,7 @@ def pads(d):
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
-    fx1 = [label(t, f"Pad{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx1"])]
+    fx1 = [label(t, f"PadFx{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx1"])]  # couleurs decalees (pas celles des hot cues)
     fx1[0] = reglable(1, "ECHO", "mondj_echo", ["1/2", "3/4", "1", "2"])
     fx1[3] = reglable(4, "ECHO OUT", "mondj_echoout", ["CONTINUE", "STOP 4", "STOP 8", "STOP 16"])
     pages.append(grid(fx1))
@@ -357,7 +357,12 @@ def platine(d):
     gap = label("", "Gap", "4f,10f")
     bas = H(gap + quant + SP + sync + gap, policy="me,min") if gauche(d) else \
         H(gap + sync + SP + quant + gap, policy="me,min")
-    return V(label("", "Gap", "0me,6f") + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
+    # VINYL (mode vinyle de la jog, SHIFT + SLIP sur le DDJ) : vers 2 h a gauche, vers 10 h
+    # a droite (miroir, comme SYNC / QUANTIZE) ; blanc quand il est actif
+    vinyl = toggle("VINYL", f"[Skin],mondj_vinyl_{d}", "SyncText", "50f,16f").replace(
+        "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
+    haut = H(SP + vinyl + gap, policy="me,min") if gauche(d) else H(gap + vinyl + SP, policy="me,min")
+    return V(haut + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
 
 
 def deck(d):
@@ -463,6 +468,7 @@ def skin():
               '<attribute persist="true" config_key="[Skin],mondj_4decks">0</attribute>'
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
+    attrs += "".join(f'<attribute config_key="[Skin],mondj_vinyl_{d}">1</attribute>' for d in range(1, 5))
     infos = H(selon_cote(1, deck_info, "i,me") + centre() + selon_cote(2, deck_info, "i,me"), obj="InfoRow", size="0me,96f")
     # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
     # (et les waveforms) pour agrandir la bibliotheque ; seules les infos des morceaux restent
@@ -592,11 +598,16 @@ WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radiu
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
 WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
-#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadFx1, #PadFx2, #PadFx3, #PadFx4, #PadFx5, #PadFx6, #PadFx7, #PadFx8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
 WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
 WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
 WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+/* PAD FX1 : memes couleurs que les hot cues, mais decalees de 4 places (jamais la meme au meme pad) */
+WLabel#PadFx1 { color: #3ddcff; background-color: #1d1e23; } WLabel#PadFx2 { color: #5c8aff; background-color: #1d1e23; }
+WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
+WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
+WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: #1d1e23; color: #b07aff; }
 #Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; background-color: #1d1e23; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
@@ -630,10 +641,10 @@ WPushButton#PadModeBtn:hover { background-color: #33353c; }
 /* ECHO et ECHO OUT (reglables) : comme les autres pads, quel que soit le reglage */
 WPushButton#PadReg1, WPushButton#PadReg1[displayValue="0"], WPushButton#PadReg1[displayValue="1"],
 WPushButton#PadReg1[displayValue="2"], WPushButton#PadReg1[displayValue="3"] {
-  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
+  color: #3ddcff; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[displayValue="1"],
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
-  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
+  color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
 WPushButton#QuantBtn, WPushButton#QuantBtn[displayValue="0"], WPushButton#QuantBtn[displayValue="1"],

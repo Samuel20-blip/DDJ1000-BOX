@@ -71,11 +71,16 @@ WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radiu
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
 WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
-#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
+#Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadFx1, #PadFx2, #PadFx3, #PadFx4, #PadFx5, #PadFx6, #PadFx7, #PadFx8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
 WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
 WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
 WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+/* PAD FX1 : memes couleurs que les hot cues, mais decalees de 4 places (jamais la meme au meme pad) */
+WLabel#PadFx1 { color: #3ddcff; background-color: #1d1e23; } WLabel#PadFx2 { color: #5c8aff; background-color: #1d1e23; }
+WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
+WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
+WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: #1d1e23; color: #b07aff; }
 #Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; background-color: #1d1e23; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
@@ -109,10 +114,10 @@ WPushButton#PadModeBtn:hover { background-color: #33353c; }
 /* ECHO et ECHO OUT (reglables) : comme les autres pads, quel que soit le reglage */
 WPushButton#PadReg1, WPushButton#PadReg1[displayValue="0"], WPushButton#PadReg1[displayValue="1"],
 WPushButton#PadReg1[displayValue="2"], WPushButton#PadReg1[displayValue="3"] {
-  color: #ff5c5c; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
+  color: #3ddcff; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[displayValue="1"],
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
-  color: #5ee07a; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
+  color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
 WPushButton#QuantBtn, WPushButton#QuantBtn[displayValue="0"], WPushButton#QuantBtn[displayValue="1"],

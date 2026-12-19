@@ -3,6 +3,7 @@
 #include "analyzer/analyzerscheduledtrack.h"
 #include "analyzer/analyzertrack.h"
 #include "moc_trackanalysisscheduler.cpp"
+#include "mondj/analyseetat.h"
 #include "track/trackid.h"
 #include "util/logger.h"
 
@@ -211,6 +212,7 @@ void TrackAnalysisScheduler::onWorkerThreadProgress(
             DEBUG_ASSERT(analyzerProgress != kAnalyzerProgressUnknown);
             DEBUG_ASSERT(analyzerProgress < kAnalyzerProgressDone);
             worker.onAnalyzerProgress(analyzerProgress);
+            mondj::AnalyseEtat::instance()->progres(trackId, analyzerProgress);
             emit trackProgress(trackId, analyzerProgress);
         }
         break;
@@ -222,6 +224,7 @@ void TrackAnalysisScheduler::onWorkerThreadProgress(
                     || (analyzerProgress == kAnalyzerProgressUnknown)); // failure
             m_pendingTrackIds.erase(trackId);
             worker.onAnalyzerProgress(analyzerProgress);
+            mondj::AnalyseEtat::instance()->progres(trackId, analyzerProgress);
             emit trackProgress(trackId, analyzerProgress);
         }
         break;

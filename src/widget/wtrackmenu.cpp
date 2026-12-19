@@ -47,6 +47,7 @@
 #include "widget/wcoverartmenu.h"
 #include "widget/wfindonwebmenu.h"
 #include "widget/wmenucheckbox.h"
+#include "widget/wmondjeditor.h"
 #include "widget/wsearchrelatedtracksmenu.h"
 // WStarRating is required for DlgTrackInfo
 #include "widget/wstarrating.h"
@@ -675,7 +676,16 @@ void WTrackMenu::setupActions() {
         m_pBPMMenu->addAction(m_pBpmResetAction);
         m_pBPMMenu->addAction(m_pBpmUndoAction);
 
-        addMenu(m_pBPMMenu);
+        // MonDJ : un seul « Edit » ouvre l'editeur (grille, structure, cues) sur la chanson,
+        // sans la charger sur un deck ; les reglages de BPM / grille sont dans l'editeur.
+        auto* pEditer = new QAction(tr("Edit..."), this);
+        connect(pEditer, &QAction::triggered, this, [this]() {
+            const TrackPointer pTrack = getFirstTrackPointer();
+            if (pTrack) {
+                WMondjEditor::openForLocation(pTrack->getLocation(), parentWidget());
+            }
+        });
+        addAction(pEditer);
     }
 
     if (featureIsEnabled(Feature::Metadata)) {
@@ -729,7 +739,8 @@ void WTrackMenu::setupActions() {
     }
 
     if (featureIsEnabled(Feature::Reset)) {
-        m_pClearMetadataMenu->addAction(m_pClearBeatsAction);
+        // MonDJ : « BPM et grille » retire (la grille se corrige dans l'editeur)
+        // m_pClearMetadataMenu->addAction(m_pClearBeatsAction);
         m_pClearMetadataMenu->addAction(m_pClearPlayCountAction);
         m_pClearMetadataMenu->addAction(m_pClearRatingAction);
         m_pClearMetadataMenu->addAction(m_pClearCommentAction);

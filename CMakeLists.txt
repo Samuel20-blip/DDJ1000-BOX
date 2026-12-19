@@ -1248,6 +1248,7 @@ add_library(
   src/mondj/sectionstore.cpp
   src/mondj/enginedjgrid.cpp
   src/mondj/recalagemp3.cpp
+  src/mondj/analyseetat.cpp
   src/mondj/sectioncontrol.cpp
   src/mondj/gridedit.cpp
   src/mondj/masterlimiter.cpp
@@ -1549,6 +1550,7 @@ add_library(
   src/library/tabledelegates/multilineeditdelegate.cpp
   src/library/tabledelegates/overviewdelegate.cpp
   src/library/tabledelegates/previewbuttondelegate.cpp
+  src/library/tabledelegates/mondjanalysedelegate.cpp
   src/library/tabledelegates/stardelegate.cpp
   src/library/tabledelegates/stareditor.cpp
   src/library/tabledelegates/tableitemdelegate.cpp

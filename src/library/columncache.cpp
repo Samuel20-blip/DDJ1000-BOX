@@ -131,7 +131,7 @@ constexpr ColumnProperties kColumnPropertiesByEnum[] = {
                 nullptr,
                 0},
         DI(ColumnCache::COLUMN_LIBRARYTABLE_PREVIEW){&LIBRARYTABLE_PREVIEW,
-                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Preview"),
+                QT_TRANSLATE_NOOP("BaseTrackTableModel", "Analyse"),
                 kDefaultColumnWidth / 2},
         DI(ColumnCache::COLUMN_LIBRARYTABLE_COLOR){&LIBRARYTABLE_COLOR,
                 QT_TRANSLATE_NOOP("BaseTrackTableModel", "Color"),

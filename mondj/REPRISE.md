@@ -71,3 +71,11 @@
 - Ouvrir l'éditeur depuis la bibliothèque (clic droit « Éditer ») sans charger la chanson sur un deck ; retirer du menu clic droit tout ce qui touche la grille (remplacé par « Éditer »). Gros morceau : l'éditeur (EditSession, SectionControl) est construit autour d'un deck.
 - Slip : à tester par l'utilisateur (scratch/backspin + slip surtout).
 - Couleurs Pad FX1 (attendre ses couleurs).
+
+## Version du 18 déc. (2e partie, en cours)
+- Backspin : la rampe de fin n'est demandée qu'une fois (rampeLancee) ; la base la redemandait à chaque tic → vitesse collée.
+- Colonne « Analyse » (ancienne colonne Preview) : point plein = analysée (BPM + sections), anneau = pas encore, arc = en cours ; titre grisé + fine barre pendant l'analyse (mondj::AnalyseEtat, branché sur TrackAnalysisScheduler).
+- Clic droit bibliothèque : « Edit... » ouvre l'éditeur sur la chanson via la pré-écoute ([PreviewDeck1]) ; sous-menu BPM et « Effacer > BPM et grille » retirés du menu.
+- Bouton VINYL de la skin ([Skin],mondj_vinyl_N) vers 2 h (gauche) / 10 h (droite).
+- Pad FX1 : couleurs des hot cues décalées de 4 (DDJ et skin #PadFx1-8, PadReg1/4).
+- SLIP : journal ajouté ([MonDJ] SLIP ...) pour diagnostiquer (seul SLIP REVERSE marche selon l'utilisateur).

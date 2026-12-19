@@ -1432,6 +1432,15 @@ void WMondjEditor::openFor(const QString& group, QWidget* pAnyWidget) {
     p->activateWindow();
 }
 
+void WMondjEditor::openForLocation(const QString& location, QWidget* pAnyWidget) {
+    if (location.isEmpty() || !mondj::Services::playerManager) {
+        return;
+    }
+    // la pre-ecoute porte la chanson ; l'editeur « bibliotheque » suit la pre-ecoute
+    mondj::Services::playerManager->slotLoadLocationToPlayer(location, kPreview, false);
+    openFor(kPreview, pAnyWidget);
+}
+
 WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
         : QWidget(pParent,
                   Qt::Window | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint),
@@ -1537,7 +1546,8 @@ void WMondjEditor::build() {
             : m_group.contains(QLatin1Char('3'))                  ? QStringLiteral("C")
                                                                   : QStringLiteral("D");
     const bool deckB = deckLetter == QStringLiteral("B") || deckLetter == QStringLiteral("D");
-    m_pDeckTag = makeLabel(QStringLiteral("DECK ") + deckLetter, deckB ? QStringLiteral("DeckB") : QStringLiteral("DeckA"));
+    m_pDeckTag = makeLabel(m_group == kPreview ? QStringLiteral("LIBRARY") : QStringLiteral("DECK ") + deckLetter,
+            deckB ? QStringLiteral("DeckB") : QStringLiteral("DeckA"));
     tl->addWidget(m_pDeckTag);
     m_pTitle = makeLabel(QString(), QStringLiteral("TrackTitle"));
     m_pTitle->setMaximumWidth(560);
@@ -2050,6 +2060,11 @@ void WMondjEditor::loadPreview() {
         return;
     }
     m_previewLocation = loc;
+    if (m_group == kPreview) {
+        // editeur ouvert depuis la bibliotheque : la chanson est deja dans la pre-ecoute
+        m_pendingSeek = 0.0;
+        return;
+    }
     m_pPrevPlay->set(0.0);
     // la pre-ecoute sort dans le casque : le mix en salle n'est jamais touche
     mondj::Services::playerManager->slotLoadLocationToPlayer(loc, kPreview, false);

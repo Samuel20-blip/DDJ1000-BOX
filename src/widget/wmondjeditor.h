@@ -177,6 +177,9 @@ class WMondjEditor : public QWidget {
     Q_OBJECT
   public:
     static void openFor(const QString& group, QWidget* pAnyWidget);
+    // MonDJ : ouvre l'editeur sur une chanson de la bibliotheque, sans la charger sur un
+    // deck (elle est chargee dans la pre-ecoute, qui sort dans le casque)
+    static void openForLocation(const QString& location, QWidget* pAnyWidget);
 
   protected:
     void keyPressEvent(QKeyEvent* e) override;
