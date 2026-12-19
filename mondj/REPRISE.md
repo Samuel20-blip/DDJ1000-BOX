@@ -89,3 +89,7 @@ Ordre voulu : d'abord l'analyse des phrases (aidée par les stems quand ils sero
 - Avec les stems dans l'éditeur : edits du genre acapella in / acapella out, drum in, etc. (« ça va être intense comme éditeur »).
 - Sur la jog : garder l'ordre d'origine (needle et barre de temps suivent le temps réel du fichier).
 - SLIP (19 déc.) : le bouton SLIP marchait (trace MIDI : slip_enabled bascule) ; c'est Mixxx qui ne revient à la position slip qu'à l'extinction du slip. Le mapping fait maintenant un éteint/rallume (40 ms) à la jog lâchée, à la fin du backspin et à la sortie de boucle. Backspin : HIGH de l'égaliseur à 0,25 (high cut) + -3 dB, restaurés après. À confirmer par l'utilisateur.
+
+## Prochaine compilation (demandée le 19 déc.)
+- SLIP : compteur de temps du logiciel (écoulé/restant) qui continue en mode slip (position slip exposée par EngineBuffer, NumberPos branché dessus) ; même chose pour le temps sur l'écran de la jog du DDJ (le needle reste sur le son entendu) — à confirmer avec lui pour la jog.
+- Menu Affichage : retirer « Afficher la platine de pré-écoute », « Afficher la section de contrôle des vinyles », « Afficher la section des microphones », « Afficher le menu de réglage du thème » (rien ne s'affiche, inutiles ; micros sur le DDJ). Ajouter « 2 decks / 4 decks ». Proposer de retirer aussi « Masquer automatiquement la barre de menus » (il l'a activée par accident ; Alt la fait réapparaître).
