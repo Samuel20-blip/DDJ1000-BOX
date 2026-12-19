@@ -81,3 +81,10 @@
 - SLIP : journal ajouté ([MonDJ] SLIP ...) pour diagnostiquer (seul SLIP REVERSE marche selon l'utilisateur).
 - Écrans des jogs : quand le DDJ-1000 est passé en veille (souvent pendant qu'on prépare une version), les écrans ne s'allument pas au premier démarrage ; au 2e, OK. À faire : réveiller les écrans (programme ecrans_ddj1000.py) avant l'envoi des données.
 - Écrans des jogs (idées, 18 déc.) : la pochette et la barre de temps défilante en bas (avec les carrés des cues) s'affichent DÉJÀ dans DDJ-1000BOX. L'utilisateur voudrait remplacer cette barre par une waveform (à vérifier : le DDJ dessine lui-même cette barre ; chercher si un message permet une waveform à cet endroit, ex. capture USB de Virtual DJ / rekordbox). Nos waveforms sont « pleines » (échelle sur le pic max) → à refaire mieux définies, colorées par sections ; marqueurs de cue en flèche (type de cue à tester).
+
+## Vision à long terme : éditeur de structure / short edits (noté le 18 déc., « beaucoup plus tard »)
+Ordre voulu : d'abord l'analyse des phrases (aidée par les stems quand ils seront là), puis l'éditeur de short edits, en même temps ou juste après.
+- Vue d'ensemble en haut de l'éditeur avec les cases de sections (comme dans le deck) : glisser pour réordonner, supprimer des parties, dupliquer ; réécoute enchaînée sans trou ; structure enregistrée avec la chanson.
+- Short edits : A) dans le logiciel (sauts, original intact) et B) export d'un nouveau fichier audio recollé sur les temps.
+- Avec les stems dans l'éditeur : edits du genre acapella in / acapella out, drum in, etc. (« ça va être intense comme éditeur »).
+- Sur la jog : garder l'ordre d'origine (needle et barre de temps suivent le temps réel du fichier).
