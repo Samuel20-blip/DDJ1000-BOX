@@ -1335,11 +1335,8 @@ SectionAnalysis analyzeSections(const std::vector<float>& x) {
         s.endSec = bars[static_cast<size_t>(b2[i + 1])] / kFps;
         s.bars = b2[i + 1] - b2[i];
         s.label = l2[i];
-        for (int p : phr) {
-            if (p > b2[i] && p < b2[i + 1]) {
-                s.phrases.push_back(bars[static_cast<size_t>(p)] / kFps);
-            }
-        }
+        // MonDJ : plus de phrases (seulement les sections) - les phrases varient trop selon les styles
+        static_cast<void>(phr);
         A.sections.push_back(s);
     }
     for (double b : beats) {

@@ -678,11 +678,9 @@ void MondjEditorView::paintStatic(QPainter& p) {
         p.fillRect(r.ruler, QColor("#101013"));
         f.setPixelSize(11);
         p.setFont(f);
-        std::vector<double> phraseStarts;
-        for (const auto& s : d.sections) {
-            phraseStarts.push_back(s.startSec);
-            phraseStarts.insert(phraseStarts.end(), s.phrases.begin(), s.phrases.end());
-        }
+        // MonDJ : plus de « PHRASE » dans la regle (les phrases sont retirees) :
+        // seulement les numeros de mesure, espaces selon le zoom (rien ne se chevauche)
+        const std::vector<double> phraseStarts;
         const double pxPerBar = width() / std::max(0.25, spanBars());
         const int every = pxPerBar >= 34 ? 1 : (pxPerBar >= 14 ? 4 : (pxPerBar >= 5 ? 8 : 32));
         for (size_t i = 0; i < downs.size(); ++i) {
@@ -1271,9 +1269,8 @@ void MondjEditorView::mouseDoubleClickEvent(QMouseEvent* e) {
             s.idx = h;
             emit selected(s);
         }
-    } else if (r.sections.contains(pos)) {
-        m_pSession->addPhrase(sec);
     }
+    // MonDJ : plus d'ajout de phrase par double-clic (les phrases sont retirees)
 }
 
 void MondjEditorView::followPlayhead(bool playing) {
@@ -1578,7 +1575,8 @@ void WMondjEditor::build() {
     sl->setContentsMargins(2, 2, 2, 2);
     sl->setSpacing(2);
     m_pSnapGroup = new QButtonGroup(this);
-    const QStringList snaps = {QStringLiteral("Off"), QStringLiteral("Beat"), QStringLiteral("Bar"), QStringLiteral("Phrase")};
+    // MonDJ : plus de snap « Phrase » (les phrases sont retirees)
+    const QStringList snaps = {QStringLiteral("Off"), QStringLiteral("Beat"), QStringLiteral("Bar")};
     // le dernier mode de snap choisi est garde d'une ouverture a l'autre (et apres redemarrage)
     const int snapGarde = std::clamp(
             QSettings(QStringLiteral("DDJ-1000BOX"), QStringLiteral("Editeur"))
@@ -1825,7 +1823,6 @@ void WMondjEditor::build() {
                 sec->addAction(s, this, [this, s]() { addAtPlayhead(2, s); });
             }
         }
-        menu.addAction(QStringLiteral("Phrase"), this, [this]() { addAtPlayhead(3); });
         menu.addAction(QStringLiteral("Downbeat"), this, [this]() { addAtPlayhead(4); });
         menu.exec(add->mapToGlobal(QPoint(0, add->height())));
     });

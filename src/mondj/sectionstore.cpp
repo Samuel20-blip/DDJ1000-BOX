@@ -306,9 +306,7 @@ SectionData SectionStore::parse(const QByteArray& json) const {
         x.bars = s.value(QStringLiteral("mesures")).toInt();
         x.label = s.value(QStringLiteral("label")).toString().toStdString();
         x.separate = s.value(QStringLiteral("separee")).toBool(false);
-        for (const auto& p : s.value(QStringLiteral("phrases")).toArray()) {
-            x.phrases.push_back(p.toDouble());
-        }
+        // MonDJ : les phrases ne sont plus utilisees (seulement les sections)
         d.sections.push_back(x);
     }
     d.valid = !d.sections.empty();

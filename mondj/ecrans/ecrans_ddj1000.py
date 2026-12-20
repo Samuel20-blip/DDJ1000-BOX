@@ -10,6 +10,7 @@ a partir de captures USB de rekordbox. Differences sous Windows :
 """
 import hashlib
 import io
+import json
 import logging
 import sys
 import os
@@ -130,15 +131,68 @@ def construire_waveform(path):
         f = np.fft.rfftfreq(len(c), 1 / RATE)
         bandes[i] = [np.sqrt(np.sum(spec[(f >= lo) & (f < hi)] ** 2))
                      for lo, hi in ((20, 250), (250, 2500), (2500, RATE / 2))]
-    echelle = max(np.max(pics), 1e-6)
+    # Hauteurs mieux definies (comme Virtual DJ) : on part de l'energie moyenne (RMS) et
+    # non des pics, on la compare aux passages les plus forts de la chanson (98e centile),
+    # et on accentue le contraste : les breaks redescendent, les drops ressortent.
+    ref = max(np.percentile(rms[rms > 0], 98) if np.any(rms > 0) else 0, 1e-6)
     out = bytearray([0x80])
     for i in range(COLONNES):
         mix = bandes[i] * POIDS
         top = np.max(mix)
         r, g, b = (mix / top) if top > 0 else (0, 0, 0)
-        ext = int(round(pics[i] / echelle * HAUTEUR))
-        intr = min(ext, int(round(rms[i] / echelle * HAUTEUR * 1.6)))
+        niveau = min(1.0, rms[i] / ref)
+        ext = int(round(HAUTEUR * min(1.0, niveau ** 1.3 * 1.05)))
+        # interieur : la part des basses (le « corps » du son)
+        basses = bandes[i][0] / max(np.sum(bandes[i]), 1e-9)
+        intr = min(ext, int(round(ext * (0.35 + 0.5 * basses))))
         out += rgb565(r * 0.6, g * 0.6, b * 0.6) + rgb565(r, g, b) + bytes([ext, intr, 0])
+    return bytes(out)
+
+
+# ---- couleurs des sections (memes couleurs que dans le logiciel) --------------
+SECTIONS_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Mixxx", "sections")
+COULEURS_SECTIONS = {
+    "Intro": 0x3b82f6, "Outro": 0x3b82f6, "Groove": 0x22c3b5, "Buildup": 0xe8a317,
+    "Pre-Chorus": 0xe8a317, "Drop": 0x8b6cf6, "Verse": 0x2fa866, "Chorus": 0xe0457b,
+    "Post-Chorus": 0xc04fd0, "Bridge": 0xa98ee8, "Instrumental": 0x2bb3c8,
+    "Breakdown": 0x8c9a6a, "Trim": 0x55585f, "Break": 0x8a8f98,
+}
+
+
+def fichier_sections(location):
+    return os.path.join(SECTIONS_DIR, hashlib.sha1(location.encode("utf-8")).hexdigest() + ".json")
+
+
+def lire_sections(location):
+    """[(debut s, fin s, couleur rgb)] des sections de la piste, ou [] si pas analysee."""
+    try:
+        with open(fichier_sections(location), "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return []
+    out = []
+    for x in d.get("sections", []):
+        try:
+            out.append((float(x["debut"]), float(x["fin"]), COULEURS_SECTIONS.get(x.get("label"), 0x8a8f98)))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def avec_sections(data, sections, duree_ms):
+    """Colore chaque colonne de la waveform selon sa section (exterieur plus sombre)."""
+    if not data or not sections or duree_ms <= 0:
+        return data
+    out = bytearray(data)
+    duree = duree_ms / 1000.0
+    for c in range(COLONNES):
+        t = (c + 0.5) / COLONNES * duree
+        for debut, fin, rgb in sections:
+            if debut <= t < fin:
+                r, g, b = ((rgb >> 16) & 255) / 255, ((rgb >> 8) & 255) / 255, (rgb & 255) / 255
+                i = 1 + c * 7
+                out[i:i + 4] = rgb565(r * 0.55, g * 0.55, b * 0.55) + rgb565(r, g, b)
+                break
     return bytes(out)
 
 
@@ -164,7 +218,7 @@ def waveform_cache(path):
         st = os.stat(path)
     except OSError:
         return None
-    cle = hashlib.sha1(("%s|%d|%d|v1" % (path, st.st_size, int(st.st_mtime))).encode()).hexdigest()
+    cle = hashlib.sha1(("%s|%d|%d|v2" % (path, st.st_size, int(st.st_mtime))).encode()).hexdigest()
     fichier = os.path.join(CACHE, cle + ".bin")
     if os.path.isfile(fichier):
         return open(fichier, "rb").read()
@@ -289,9 +343,10 @@ class Ecrans:
         self.dev = None
         self.last_state = 0
         self.renvois = []        # instants ou tout est renvoye aux ecrans (demarrage de Mixxx)
-        self.rouvrir_hid = False
+        self.reouvertures = []   # instants ou la connexion HID des ecrans est rouverte
         self.covers = {}
         self.waves = {}
+        self.sections_vues = {}  # deck -> (piste, date du fichier de sections) : recolorer si on les edite
         self.ondes = {}          # derniere waveform envoyee par deck (sans les hot cues)
         self.jobs = queue.Queue()
         self.labels = {}
@@ -373,10 +428,35 @@ class Ecrans:
             # au cas ou les ecrans du DDJ n'etaient pas encore prets a ce moment-la.
             # Le lanceur connecte le DDJ (mode rekordbox) APRES l'ouverture de nos ecrans :
             # on rouvre alors la connexion HID des ecrans (sinon ils restaient parfois noirs).
+            # Si le DDJ s'etait mis en veille (ex. pendant une longue attente), ses ecrans ne
+            # se reveillent pas toujours au premier envoi : on rouvre la connexion une 2e fois
+            # a 15 s et on renvoie tout jusqu'a 30 s.
             t = time.time()
-            self.renvois = [t + 0.5, t + 3, t + 8]
-            self.rouvrir_hid = True
+            self.renvois = [t + 0.5, t + 3, t + 8, t + 15, t + 30]
+            self.reouvertures = [t + 0.5, t + 15]
         self.last_state = time.time()
+
+    @staticmethod
+    def mtime_sections(location):
+        try:
+            return os.stat(fichier_sections(location)).st_mtime
+        except OSError:
+            return 0
+
+    def verifier_sections(self):
+        """Sections editees (ou analysees) pendant que la piste est chargee : on recolore."""
+        with self.lock:
+            vues = list(self.sections_vues.items())
+        for n, (path, mtime) in vues:
+            d = self.decks.get(n)
+            if d is None or not d.loaded:
+                continue
+            nouveau = self.mtime_sections(path)
+            if nouveau != mtime:
+                with self.lock:
+                    self.sections_vues[n] = (path, nouveau)
+                self.jobs.put((n, d.track, path))
+                log.info("deck %d : sections modifiees, waveform recoloree", n)
 
     def chercher_piste(self, deck):
         try:
@@ -476,12 +556,15 @@ class Ecrans:
             numero, cle, path = self.jobs.get()
             try:
                 data = waveform_cache(path)
+                # cle = duree de la piste en ms (voir envoyer_piste)
+                data = avec_sections(data, lire_sections(path), cle if isinstance(cle, (int, float)) else 0)
             except Exception as e:
                 log.warning("waveform de %s impossible : %s", path, e)
                 continue
             if data:
                 with self.lock:
                     self.waves[numero] = (cle, data)
+                    self.sections_vues[numero] = (path, self.mtime_sections(path))
 
     def envoyer_piste(self, deck):
         n = deck.number
@@ -541,8 +624,8 @@ class Ecrans:
                     entree = nouveau
             if self.renvois and time.time() >= self.renvois[0]:
                 self.renvois.pop(0)
-                if self.rouvrir_hid and self.dev is not None:
-                    self.rouvrir_hid = False
+                if self.reouvertures and time.time() >= self.reouvertures[0] and self.dev is not None:
+                    self.reouvertures.pop(0)
                     try:
                         self.dev.close()
                     except Exception:
@@ -584,6 +667,8 @@ class Ecrans:
                         d.track = d.duration if d.loaded else None
                 for d in changes:
                     self.envoyer_piste(d)
+                if tick % 100 == 0:
+                    self.verifier_sections()
                 with self.lock:
                     prets = [(n, data) for n, (cle, data) in self.waves.items() if self.decks[n].track == cle]
                     self.waves.clear()

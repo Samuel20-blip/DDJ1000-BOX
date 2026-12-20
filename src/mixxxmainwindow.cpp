@@ -641,6 +641,8 @@ void MixxxMainWindow::initializeWindow() {
 
 #ifndef __APPLE__
 void MixxxMainWindow::alwaysHideMenuBarDlg() {
+    // MonDJ : on ne propose plus de masquer la barre de menus
+    return;
     // Don't show the dialog if the user unchecked "Ask me again"
     if (!m_pCoreServices->getSettings()->getValue<bool>(
                 kMenuBarHintConfigKey, true)) {
@@ -1059,7 +1061,10 @@ void MixxxMainWindow::slotUpdateMenuBarAltKeyConnection() {
         return;
     }
 
-    if (m_pCoreServices->getSettings()->getValue<bool>(kHideMenuBarConfigKey, false)) {
+    // MonDJ : l'option « masquer automatiquement la barre de menus » est retiree du menu ;
+    // la barre reste toujours affichee (meme si l'ancien reglage etait coche)
+    const bool cacherBarre = false;
+    if (cacherBarre) {
         // with Qt::UniqueConnection we don't need to check whether we're already connected
         connect(m_pCoreServices->getKeyboardEventFilter().get(),
                 &KeyboardEventFilter::altPressedWithoutKeys,

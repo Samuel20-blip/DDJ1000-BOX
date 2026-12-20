@@ -261,9 +261,8 @@ void WMainMenuBar::initialize() {
                         ConfigKey("[Config]", "hide_menubar"), false);
                 pViewAutoHideMenuBar->setChecked(autoHide);
             });
-    pViewMenu->addAction(pViewAutoHideMenuBar);
-
-    pViewMenu->addSeparator();
+    // MonDJ : option retiree (la barre de menus disparaissait par accident)
+    Q_UNUSED(pViewAutoHideMenuBar);
 #endif
 
     // Skin Settings Menu
@@ -281,7 +280,8 @@ void WMainMenuBar::initialize() {
     pViewShowSkinSettings->setWhatsThis(buildWhatsThis(showSkinSettingsTitle, showSkinSettingsText));
     createVisibilityControl(pViewShowSkinSettings,
             ConfigKey(kSkinGroup, QStringLiteral("show_settings")));
-    pViewMenu->addAction(pViewShowSkinSettings);
+    // MonDJ : retire (rien a afficher dans le skin MonDJ)
+    Q_UNUSED(pViewShowSkinSettings);
 
     // Microphone Section
     QString showMicrophoneTitle = tr("Show Microphone Section");
@@ -297,7 +297,8 @@ void WMainMenuBar::initialize() {
     pViewShowMicrophone->setWhatsThis(buildWhatsThis(showMicrophoneTitle, showMicrophoneText));
     createVisibilityControl(pViewShowMicrophone,
             ConfigKey(kSkinGroup, QStringLiteral("show_microphones")));
-    pViewMenu->addAction(pViewShowMicrophone);
+    // MonDJ : retire (les micros passent directement par le DDJ-1000)
+    Q_UNUSED(pViewShowMicrophone);
 
 #ifdef __VINYLCONTROL__
     QString showVinylControlTitle = tr("Show Vinyl Control Section");
@@ -313,7 +314,8 @@ void WMainMenuBar::initialize() {
     pViewVinylControl->setWhatsThis(buildWhatsThis(showVinylControlTitle, showVinylControlText));
     createVisibilityControl(pViewVinylControl,
             ConfigKey(kSkinGroup, QStringLiteral("show_vinylcontrol")));
-    pViewMenu->addAction(pViewVinylControl);
+    // MonDJ : retire pour l'instant (DVS / timecode : plus tard)
+    Q_UNUSED(pViewVinylControl);
 #endif
 
     QString showPreviewDeckTitle = tr("Show Preview Deck");
@@ -329,7 +331,19 @@ void WMainMenuBar::initialize() {
     pViewShowPreviewDeck->setWhatsThis(buildWhatsThis(showPreviewDeckTitle, showPreviewDeckText));
     createVisibilityControl(pViewShowPreviewDeck,
             ConfigKey(kSkinGroup, QStringLiteral("show_preview_decks")));
-    pViewMenu->addAction(pViewShowPreviewDeck);
+    // MonDJ : retire (la pre-ecoute sert a l'editeur, sans affichage)
+    Q_UNUSED(pViewShowPreviewDeck);
+
+    // MonDJ : vue 2 decks / 4 decks (comme le bouton en haut du skin)
+    QString vue4Title = tr("4 Decks");
+    QString vue4Text = tr("Show the 4-deck view (unchecked: 2 decks).");
+    auto* pVue4Decks = new QAction(vue4Title, this);
+    pVue4Decks->setCheckable(true);
+    pVue4Decks->setStatusTip(vue4Text);
+    pVue4Decks->setWhatsThis(buildWhatsThis(vue4Title, vue4Text));
+    createVisibilityControl(pVue4Decks, ConfigKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_4decks")));
+    pViewMenu->addAction(pVue4Decks);
+    pViewMenu->addSeparator();
 
 
     QString showCoverArtTitle = tr("Show Cover Art");

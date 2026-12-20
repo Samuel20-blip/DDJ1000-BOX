@@ -101,3 +101,10 @@ Ordre voulu : d'abord l'analyse des phrases (aidée par les stems quand ils sero
 - Éditeur : le dernier mode de snap choisi (Off/Beat/Bar/Phrase) est gardé d'une ouverture à l'autre (QSettings « DDJ-1000BOX/Editeur »). Fait dans le code. NB : si on retire les phrases, retirer aussi le snap « Phrase ».
 - Plus tard (idée du 19 déc.) : personnaliser l'installateur et l'image du logiciel : logo DDJ-1000BOX à la place du logo Mixxx (images de l'installateur WiX, icône .ico de l'exe et du raccourci sur le bureau, écran de démarrage, fenêtre « À propos »). Aussi utile pour un partage public (politique de marque de Mixxx : un fork ne doit pas utiliser le nom/logo Mixxx).
 - Logo choisi (19 déc.) : mondj/logo/ddj1000box-source.jpg (dessin au trait blanc sur noir du DDJ-1000 dans une boîte, « DDJ-1000 » sur le côté). À utiliser pour l'installateur, l'icône (exe, bureau, barre des tâches), l'écran de démarrage, « À propos », et une petite icône dans un coin des menus (ex. Réglages). Prévoir une version simplifiée pour les petites tailles (16–48 px : boîte + 2 jogs). Attention au partage public : nom et dessin du DDJ-1000 sont à Pioneer DJ.
+
+## Version du 20 déc.
+- Compteurs de temps (écoulé/restant) : position slip quand le slip est actif (VisualPlayPosition::getTrackTime). Sur la jog du DDJ : impossible séparément, le DDJ calcule son needle à partir du temps envoyé → inchangé.
+- Menu Affichage : retirés pré-écoute, contrôle des vinyles, microphones, réglage du thème, masquage auto de la barre (+ dialogue d'astuce désactivé, barre toujours visible) ; ajouté « 4 Decks » (case à cocher liée à [Skin],mondj_4decks).
+- Phrases retirées : plus calculées ni chargées, règle de l'éditeur sans « PHRASE », snap Off/Beat/Bar, plus d'ajout de phrase.
+- Éditeur : « ZOOM » + snap gardé (faits le 19).
+- Écrans des jogs : 2e réouverture HID à 15 s et renvois jusqu'à 30 s (veille du DDJ) ; waveform à partir du RMS (98e centile, contraste) au lieu des pics ; colorée par sections (fichiers sections/*.json), recolorée si on édite les sections.
