@@ -124,6 +124,10 @@ class SectionControl : public QObject {
     std::unique_ptr<ControlObject> m_pGridSlip;
     // les hot cues suivent la grille quand on la fait glisser (garde d'une session a l'autre)
     std::unique_ptr<ControlObject> m_pCuesFollow;
+    // version restructuree (flip) : decalage (fraction) a ajouter a la position du fichier pour
+    // obtenir le temps de la version restructuree, et duree totale (fraction) ; -1 = pas de flip
+    std::unique_ptr<ControlObject> m_pFlipDecalage;
+    std::unique_ptr<ControlObject> m_pFlipTotal;
     // Active Loops : la boucle est armee juste avant son debut (le moteur la ferme pile)
     std::unique_ptr<ControlProxy> m_pLoopStart;
     std::unique_ptr<ControlProxy> m_pLoopEnd;

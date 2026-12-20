@@ -389,7 +389,14 @@ class Deck:
             return bytes(f)
         f[9], f[58] = 0xB4, 0x01
         st = self.structure
-        f[11:15] = time_field(st.vers_virtuel(pos) if st else pos)
+        vpos = st.vers_virtuel(pos) if st else pos
+        # diagnostic : saut du temps affiche sur la jog (> 1 s) alors qu'on n'a pas charge de piste
+        ancien = getattr(self, "vpos_envoye", None)
+        if ancien is not None and abs(vpos - ancien) > 1000 and self.loaded:
+            log.info("deck %d : saut du temps jog %d -> %d ms (fichier %d ms, structure %s, lecture %s)",
+                     self.number, ancien, vpos, pos, "oui" if st else "non", "oui" if self.playing else "non")
+        self.vpos_envoye = vpos
+        f[11:15] = time_field(vpos)
         f[15:19] = time_field(st.duree if st else self.duration)
         bpm = round(self.bpm * 10)
         f[21], f[22] = min(bpm // 10, 255), (bpm % 10) << 4
@@ -635,6 +642,8 @@ class Ecrans:
                     data = structure.waveform(data)
                 d = self.decks.get(numero)
                 if d is not None and d.track == cle:
+                    if bool(d.structure) != bool(structure):
+                        log.info("deck %d : version restructuree %s", numero, "active" if structure else "desactivee")
                     d.structure = structure
                     d.cues_changes = True
             except Exception as e:
@@ -647,6 +656,8 @@ class Ecrans:
 
     def envoyer_piste(self, deck):
         n = deck.number
+        if deck.structure:
+            log.info("deck %d : version restructuree remise a zero (envoi de la piste)", n)
         deck.structure = None    # recalculee avec la waveform (voir worker)
         with self.lock:
             self.ondes.pop(n, None)

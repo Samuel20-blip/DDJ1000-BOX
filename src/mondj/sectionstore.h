@@ -66,6 +66,9 @@ class SectionStore : public QObject {
     void forget(const QString& location);
     // resultat brut de l'analyse automatique (temps detectes), sans les corrections
     SectionData loadAnalysis(const QString& location);
+    // MonDJ : copie des sections corrigees a la main, gardee avant qu'on ecrive par-dessus
+    bool hasManualBackup(const QString& location) const;
+    bool restoreManualBackup(const QString& location);
 
   signals:
     void changed(const QString& location);

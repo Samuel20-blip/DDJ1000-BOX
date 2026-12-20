@@ -1,5 +1,7 @@
 #include "waveform/visualsmanager.h"
 
+#include <algorithm>
+
 #include "control/controlobject.h"
 #include "waveform/visualplayposition.h"
 
@@ -15,7 +17,11 @@ DeckVisuals::DeckVisuals(const QString& group)
           m_pVisualKey(std::make_unique<ControlProxy>(ConfigKey(m_group, "visual_key"))),
           m_pTimeElapsed(std::make_unique<ControlProxy>(ConfigKey(m_group, "time_elapsed"))),
           m_pTimeRemaining(std::make_unique<ControlProxy>(ConfigKey(m_group, "time_remaining"))),
-          m_pEndOfTrack(std::make_unique<ControlProxy>(ConfigKey(m_group, "end_of_track"))) {
+          m_pEndOfTrack(std::make_unique<ControlProxy>(ConfigKey(m_group, "end_of_track"))),
+          m_pFlipDecalage(std::make_unique<ControlProxy>(
+                  ConfigKey(m_group, "mondj_flip_decalage"), nullptr, ControlFlag::NoAssertIfMissing)),
+          m_pFlipTotal(std::make_unique<ControlProxy>(
+                  ConfigKey(m_group, "mondj_flip_total"), nullptr, ControlFlag::NoAssertIfMissing)) {
     // Control used to communicate ratio playpos to GUI thread
     m_pVisualPlayPos = VisualPlayPosition::getVisualPlayPosition(m_group);
 }
@@ -32,8 +38,24 @@ void DeckVisuals::process(double remainingTimeTriggerSeconds) {
     }
 
     double timeRemaining = (1.0 - playPosition) * tempoTrackSeconds;
+    double timeElapsed = tempoTrackSeconds - timeRemaining;
+    // MonDJ : chanson restructuree (flip) -> temps de la version restructuree
+    // (les controles sont crees par SectionControl, parfois apres ce DeckVisuals : on
+    // reessaie de s'y brancher environ une fois par seconde tant qu'ils n'existent pas)
+    if (!m_pFlipTotal->valid() && ++m_flipEssai % 60 == 0) {
+        m_pFlipDecalage = std::make_unique<ControlProxy>(
+                ConfigKey(m_group, "mondj_flip_decalage"), nullptr, ControlFlag::NoAssertIfMissing);
+        m_pFlipTotal = std::make_unique<ControlProxy>(
+                ConfigKey(m_group, "mondj_flip_total"), nullptr, ControlFlag::NoAssertIfMissing);
+    }
+    const double flipTotal = m_pFlipTotal->valid() ? m_pFlipTotal->get() : -1.0;
+    if (flipTotal >= 0.0) {
+        const double virtuel = playPosition + m_pFlipDecalage->get();
+        timeElapsed = virtuel * tempoTrackSeconds;
+        timeRemaining = std::max(0.0, (flipTotal - virtuel) * tempoTrackSeconds);
+    }
     m_pTimeRemaining->set(timeRemaining);
-    m_pTimeElapsed->set(tempoTrackSeconds - timeRemaining);
+    m_pTimeElapsed->set(timeElapsed);
 
     if (!m_pPlayButton->toBool() ||                             // not playing
             m_pLoopEnabled->toBool() ||                         // in loop

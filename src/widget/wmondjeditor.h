@@ -246,6 +246,8 @@ class WMondjEditor : public QWidget {
     QLineEdit* m_pName = nullptr;
     std::vector<QPushButton*> m_nudges;
     QPushButton* m_pSnapBeat = nullptr;
+    QPushButton* m_pRestaurer = nullptr; // MonDJ : « Restore my sections »
+    bool confirmerEcrasement();
     QPushButton* m_pGoTo = nullptr;
     QPushButton* m_pDelete = nullptr;
     QPushButton* m_pUndo = nullptr;

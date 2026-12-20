@@ -292,8 +292,19 @@ void WSectionStrip::mouseReleaseEvent(QMouseEvent* e) {
 }
 
 void WSectionStrip::showEditor(const QPoint& pos) {
-    // l'editeur s'ouvre seulement avec le bouton ✎ ÉDITER : le clic droit ne fait rien
-    Q_UNUSED(pos);
+    // l'editeur s'ouvre seulement avec le bouton ✎ ÉDITER. Le clic droit sert seulement a
+    // annuler une restructuration (sections deplacees).
+    mondj::SectionControl* c = mondj::SectionControl::forGroup(m_group);
+    if (!c || !c->isFlipped()) {
+        return;
+    }
+    QMenu menu(this);
+    menu.setStyleSheet(QString::fromLatin1(kMenuStyle));
+    QObject::connect(menu.addAction(tr("Restore original order")),
+            &QAction::triggered,
+            this,
+            [c]() { c->setOrder({}); });
+    menu.exec(mapToGlobal(pos));
 }
 
 // ------------------------------------------------------------------ bouton ✎

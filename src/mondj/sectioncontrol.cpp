@@ -65,6 +65,9 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
     m_pQuantize = std::make_unique<ControlProxy>(group, QStringLiteral("quantize"), this);
     m_pCuesFollow = std::make_unique<ControlObject>(
             ConfigKey(group, QStringLiteral("mondj_cues_follow")), true, false, true, 1.0);
+    m_pFlipDecalage = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_flip_decalage")));
+    m_pFlipTotal = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_flip_total")));
+    m_pFlipTotal->set(-1.0);
     m_pGridSlip = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_grid_slip")));
     connect(m_pGridSlip.get(), &ControlObject::valueChanged, this, [this](double ms) {
         if (ms == 0.0) {
@@ -431,6 +434,25 @@ void SectionControl::jumpToSection(int index) {
 
 void SectionControl::slotTick() {
     checkActiveLoops();
+    // version restructuree : compteurs de temps et alerte de fin de piste sur le temps de la
+    // version restructuree (lus par DeckVisuals)
+    {
+        const double dur = m_data.durationSec;
+        if (m_data.valid && isFlipped() && dur > 0.0 && !m_data.sections.empty()) {
+            const double frac = m_pPlayPos->get();
+            m_pFlipDecalage->set(toDisplay(frac) - frac);
+            const auto pieces = displayPieces();
+            double total = m_data.sections.front().startSec;
+            for (const auto& pc : pieces) {
+                total += pc.srcEnd - pc.srcStart;
+            }
+            total += std::max(0.0, dur - m_data.sections.back().endSec);
+            m_pFlipTotal->set(total / dur);
+        } else if (m_pFlipTotal->get() >= 0.0) {
+            m_pFlipTotal->set(-1.0);
+            m_pFlipDecalage->set(0.0);
+        }
+    }
     if (m_data.valid && m_data.aligned < kAlignVersion && m_pTrack && ++m_alignRetry % 20 == 0) {
         if (alignToMixxxGrid()) {
             rebuildColors();

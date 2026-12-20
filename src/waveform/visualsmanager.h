@@ -47,6 +47,9 @@ class DeckVisuals {
     std::unique_ptr<ControlProxy> m_pTimeElapsed;
     std::unique_ptr<ControlProxy> m_pTimeRemaining;
     std::unique_ptr<ControlProxy> m_pEndOfTrack;
+    std::unique_ptr<ControlProxy> m_pFlipDecalage; // MonDJ : version restructuree (flip)
+    std::unique_ptr<ControlProxy> m_pFlipTotal;
+    int m_flipEssai = 0;
 
     QSharedPointer<VisualPlayPosition> m_pVisualPlayPos;
 };

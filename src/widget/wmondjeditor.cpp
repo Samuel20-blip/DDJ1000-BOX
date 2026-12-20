@@ -18,6 +18,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -41,6 +42,7 @@
 #include "mondj/sectioncontrol.h"
 #include "mondj/services.h"
 #include "moc_wmondjeditor.cpp"
+#include "mondj/sectionstore.h"
 #include "track/cue.h"
 #include "track/track.h"
 #include "util/color/rgbcolor.h"
@@ -1077,6 +1079,19 @@ void MondjEditorView::mousePressEvent(QMouseEvent* e) {
     m_pressT0 = m_t0;
     m_moved = false;
     m_drag = Drag::None;
+    if (e->button() == Qt::RightButton) {
+        // MonDJ : clic droit sur les sections -> annuler une restructuration (flip)
+        mondj::SectionControl* c = m_pSession->sections();
+        if (c && c->isFlipped() && rects().sections.contains(pos)) {
+            QMenu menu(this);
+            connect(menu.addAction(QStringLiteral("Restore original order")),
+                    &QAction::triggered,
+                    this,
+                    [c]() { c->setOrder({}); });
+            menu.exec(mapToGlobal(pos));
+        }
+        return;
+    }
     if (e->button() != Qt::LeftButton) {
         return;
     }
@@ -2018,14 +2033,31 @@ void WMondjEditor::build() {
     auto* reanalyze = makeButton(QStringLiteral("Re-analyze sections"), QStringLiteral("Ghost"));
     reanalyze->setToolTip(tr("Refait l'analyse des sections et des phrases"));
     connect(reanalyze, &QPushButton::clicked, this, [this]() {
+        if (!confirmerEcrasement()) {
+            return;
+        }
         m_pSession->reanalyze();
         m_previewLocation.clear();
     });
     auto* reset = makeButton(QStringLiteral("Reset to analysis"), QStringLiteral("Outline"));
     reset->setToolTip(tr("Remet la grille et la structure comme l'analyse les avait trouvées"));
-    connect(reset, &QPushButton::clicked, this, [this]() { m_pSession->resetToAnalysis(); });
+    connect(reset, &QPushButton::clicked, this, [this]() {
+        if (confirmerEcrasement()) {
+            m_pSession->resetToAnalysis();
+        }
+    });
+    // MonDJ : ravoir ses sections corrigees a la main (copie gardee avant une reanalyse)
+    m_pRestaurer = makeButton(QStringLiteral("Restore my sections"), QStringLiteral("Outline"));
+    m_pRestaurer->setToolTip(tr("Remet les sections que tu avais corrigées à la main avant la dernière réanalyse"));
+    connect(m_pRestaurer, &QPushButton::clicked, this, [this]() {
+        const TrackPointer t = m_pSession->track();
+        if (t && mondj::SectionStore::instance()->restoreManualBackup(t->getLocation())) {
+            refresh();
+        }
+    });
     fl->addWidget(reanalyze);
     fl->addWidget(reset);
+    fl->addWidget(m_pRestaurer);
     root->addWidget(foot);
 
     // ---- zoom
@@ -2101,9 +2133,26 @@ void WMondjEditor::seek(double sec) {
     }
 }
 
+bool WMondjEditor::confirmerEcrasement() {
+    mondj::SectionControl* c = m_pSession->sections();
+    if (!c || !c->data().edited) {
+        return true;
+    }
+    return QMessageBox::question(this,
+                   tr("Sections corrigées à la main"),
+                   tr("Cette chanson a des sections que tu as corrigées à la main.\n\n"
+                      "Elles vont être remplacées, mais une copie est gardée : tu pourras "
+                      "les ravoir avec « Restore my sections ».\n\nContinuer ?"),
+                   QMessageBox::Yes | QMessageBox::No,
+                   QMessageBox::No) == QMessageBox::Yes;
+}
+
 void WMondjEditor::refresh() {
     m_updating = true;
     TrackPointer t = m_pSession->track();
+    if (m_pRestaurer) {
+        m_pRestaurer->setVisible(t && mondj::SectionStore::instance()->hasManualBackup(t->getLocation()));
+    }
     const QFontMetrics fmT(m_pTitle->font());
     m_pTitle->setText(t ? fmT.elidedText(t->getTitle(), Qt::ElideRight, 540) : tr("Aucune piste"));
     if (t) {

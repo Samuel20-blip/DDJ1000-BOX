@@ -182,6 +182,23 @@ void SectionStore::save(const QString& location, const SectionData& data) {
     if (location.isEmpty()) {
         return;
     }
+    // MonDJ : on ne perd jamais des sections corrigees a la main. Si le fichier actuel contient
+    // des corrections et qu'on ecrit par-dessus autre chose (reanalyse, retour a l'analyse...),
+    // on en garde une copie « .manuel », que l'editeur peut restaurer.
+    if (!data.edited) {
+        QFile actuel(fileFor(location));
+        if (actuel.open(QIODevice::ReadOnly)) {
+            const QByteArray contenu = actuel.readAll();
+            actuel.close();
+            if (parse(contenu).edited) {
+                QSaveFile copie(fileFor(location) + QStringLiteral(".manuel"));
+                if (copie.open(QIODevice::WriteOnly)) {
+                    copie.write(contenu);
+                    copie.commit();
+                }
+            }
+        }
+    }
     QSaveFile f(fileFor(location));
     if (f.open(QIODevice::WriteOnly)) {
         f.write(serialize(data));
@@ -242,6 +259,25 @@ void SectionStore::forget(const QString& location) {
         m_cache.remove(location);
     }
     emit changed(location);
+}
+
+bool SectionStore::hasManualBackup(const QString& location) const {
+    return !location.isEmpty() && QFile::exists(fileFor(location) + QStringLiteral(".manuel"));
+}
+
+bool SectionStore::restoreManualBackup(const QString& location) {
+    QFile f(fileFor(location) + QStringLiteral(".manuel"));
+    if (location.isEmpty() || !f.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+    SectionData d = parse(f.readAll());
+    f.close();
+    if (!d.valid) {
+        return false;
+    }
+    d.edited = true;
+    save(location, d);
+    return true;
 }
 
 SectionData SectionStore::loadAnalysis(const QString& location) {
