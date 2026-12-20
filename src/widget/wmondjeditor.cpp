@@ -1836,13 +1836,11 @@ void WMondjEditor::build() {
             QStringLiteral("Hot Cues"),
             QStringLiteral("Loops"),
             QStringLiteral("Sections"),
-            QStringLiteral("Phrases"),
-            QStringLiteral("Downbeats")};
+            QStringLiteral("Downbeats")}; // MonDJ : plus de « Phrases »
     const QStringList chipKeys = {QStringLiteral("all"),
             QStringLiteral("cue"),
             QStringLiteral("loop"),
             QStringLiteral("section"),
-            QStringLiteral("phrase"),
             QStringLiteral("grid")};
     for (int i = 0; i < chipNames.size(); ++i) {
         auto* b = makeButton(chipNames[i], QStringLiteral("Chip"));

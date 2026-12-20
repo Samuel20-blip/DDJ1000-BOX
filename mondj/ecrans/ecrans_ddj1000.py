@@ -213,6 +213,73 @@ def avec_hot_cues(data, cues, duree):
     return bytes(out)
 
 
+class Structure:
+    """Chanson restructuree (flip) : ordre de lecture des sections different de l'ordre du
+    fichier. Convertit le temps du fichier (ms) en temps de la version restructuree, pour que
+    la jog montre une chanson continue : needle, temps, duree, cues et waveform."""
+
+    def __init__(self, sections, ordre, duree_ms):
+        self.duree_fichier = duree_ms
+        secs = [(int(a * 1000), int(b * 1000)) for a, b in sections]
+        debut = secs[0][0] if secs else 0
+        fin = secs[-1][1] if secs else duree_ms
+        self.avant = debut                       # avant la 1re section : inchange
+        self.apres = max(0, duree_ms - fin)      # apres la derniere : a la fin
+        self.fin_sections = fin
+        self.segments = []                       # (debut fichier, fin fichier, debut virtuel)
+        t = self.avant
+        for i in ordre:
+            if 0 <= i < len(secs):
+                a, b = secs[i]
+                self.segments.append((a, b, t))
+                t += b - a
+        self.duree = t + self.apres
+
+    def vers_virtuel(self, ms):
+        if ms < self.avant:
+            return ms
+        if ms >= self.fin_sections:
+            return self.duree - self.apres + (ms - self.fin_sections)
+        for a, b, v in self.segments:
+            if a <= ms < b:
+                return v + (ms - a)
+        return ms  # section absente de l'ordre (rare) : on laisse tel quel
+
+    def vers_fichier(self, vms):
+        if vms < self.avant:
+            return vms
+        for a, b, v in self.segments:
+            if v <= vms < v + (b - a):
+                return a + (vms - v)
+        return self.fin_sections + (vms - (self.duree - self.apres))
+
+    def waveform(self, data):
+        """Remet les colonnes de la waveform dans l'ordre de la version restructuree."""
+        if not data or self.duree <= 0 or self.duree_fichier <= 0:
+            return data
+        out = bytearray(data[:1])
+        for c in range(COLONNES):
+            vms = (c + 0.5) / COLONNES * self.duree
+            src = int(self.vers_fichier(vms) / self.duree_fichier * COLONNES)
+            src = max(0, min(COLONNES - 1, src))
+            out += data[1 + src * 7:1 + (src + 1) * 7]
+        return bytes(out)
+
+
+def lire_structure(location, duree_ms):
+    """Structure si la chanson a un ordre de flip, sinon None."""
+    try:
+        with open(fichier_sections(location), "r", encoding="utf-8") as f:
+            d = json.load(f)
+        ordre = [int(i) for i in d.get("order", [])]
+        sections = [(float(x["debut"]), float(x["fin"])) for x in d.get("sections", [])]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not ordre or not sections or ordre == list(range(len(sections))) or duree_ms <= 0:
+        return None
+    return Structure(sections, ordre, duree_ms)
+
+
 def waveform_cache(path):
     try:
         st = os.stat(path)
@@ -240,6 +307,7 @@ class Deck:
         self.cue = -1
         self.plage = 1           # 0 = ±6 %, 1 = ±10 %, 2 = ±16 %, 3 = WIDE
         self.hotcues = ()
+        self.structure = None    # chanson restructuree (flip) : temps de la version restructuree
         self.cues_changes = False
         self.clock, self.clock_running, self.last_shown, self.track = None, False, None, None
         self.grille_envoyee = False
@@ -320,15 +388,17 @@ class Deck:
             f[9] = 0x10
             return bytes(f)
         f[9], f[58] = 0xB4, 0x01
-        f[11:15] = time_field(pos)
-        f[15:19] = time_field(self.duration)
+        st = self.structure
+        f[11:15] = time_field(st.vers_virtuel(pos) if st else pos)
+        f[15:19] = time_field(st.duree if st else self.duration)
         bpm = round(self.bpm * 10)
         f[21], f[22] = min(bpm // 10, 255), (bpm % 10) << 4
         f[38], f[39] = f[21], f[22]
         f[23:25] = max(-32768, min(32767, round(self.pitch * 100))).to_bytes(2, "little", signed=True)
         if self.cue >= 0:
-            f[29:33] = time_field(self.cue)
-            f[53:57] = time_field(self.cue)
+            cue = st.vers_virtuel(self.cue) if st else self.cue
+            f[29:33] = time_field(cue)
+            f[53:57] = time_field(cue)
         if 0 < self.key < len(KEY_CODES):
             f[60] = 0x80 | KEY_CODES[self.key]
             f[61] = 0x0D + max(-12, min(12, self.shift))
@@ -545,7 +615,8 @@ class Ecrans:
             return (0).to_bytes(2, "little")
         beat = 60000 / deck.file_bpm
         t, n, out = deck.phase, 0, bytearray()
-        while t < deck.duration and n < 4000:
+        duree = deck.structure.duree if deck.structure else deck.duration
+        while t < duree and n < 4000:
             out += bytes([n % 4 + 1]) + int(t).to_bytes(3, "little")
             t += beat
             n += 1
@@ -557,7 +628,15 @@ class Ecrans:
             try:
                 data = waveform_cache(path)
                 # cle = duree de la piste en ms (voir envoyer_piste)
-                data = avec_sections(data, lire_sections(path), cle if isinstance(cle, (int, float)) else 0)
+                duree = cle if isinstance(cle, (int, float)) else 0
+                data = avec_sections(data, lire_sections(path), duree)
+                structure = lire_structure(path, duree)
+                if structure:
+                    data = structure.waveform(data)
+                d = self.decks.get(numero)
+                if d is not None and d.track == cle:
+                    d.structure = structure
+                    d.cues_changes = True
             except Exception as e:
                 log.warning("waveform de %s impossible : %s", path, e)
                 continue
@@ -568,6 +647,7 @@ class Ecrans:
 
     def envoyer_piste(self, deck):
         n = deck.number
+        deck.structure = None    # recalculee avec la waveform (voir worker)
         with self.lock:
             self.ondes.pop(n, None)
         if not deck.loaded:
@@ -679,7 +759,9 @@ class Ecrans:
                     for d in decks:
                         if d.cues_changes and d.loaded:
                             d.cues_changes = False
-                            a_redessiner.append((d.number, liste_cues(d.duration, d.hotcues)))
+                            st = d.structure
+                            cues = tuple((num, int(st.vers_virtuel(ms)), rgb) for num, ms, rgb in d.hotcues) if st else d.hotcues
+                            a_redessiner.append((d.number, liste_cues(st.duree if st else d.duration, cues)))
                 for n, data in prets:
                     self.ecrire(chunked(n, 0x2C, data))
                     log.info("deck %d : waveform envoyee", n)

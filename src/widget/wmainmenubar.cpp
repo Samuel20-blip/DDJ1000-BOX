@@ -359,7 +359,8 @@ void WMainMenuBar::initialize() {
     pViewShowCoverArt->setWhatsThis(buildWhatsThis(showCoverArtTitle, showCoverArtText));
     createVisibilityControl(pViewShowCoverArt,
             ConfigKey(kSkinGroup, QStringLiteral("show_library_coverart")));
-    pViewMenu->addAction(pViewShowCoverArt);
+    // MonDJ : retire (le skin MonDJ affiche toujours la pochette)
+    Q_UNUSED(pViewShowCoverArt);
 
     //: menu title
     QString keywheelTitle = tr("Show Keywheel");

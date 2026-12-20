@@ -108,3 +108,6 @@ Ordre voulu : d'abord l'analyse des phrases (aidée par les stems quand ils sero
 - Phrases retirées : plus calculées ni chargées, règle de l'éditeur sans « PHRASE », snap Off/Beat/Bar, plus d'ajout de phrase.
 - Éditeur : « ZOOM » + snap gardé (faits le 19).
 - Écrans des jogs : 2e réouverture HID à 15 s et renvois jusqu'à 30 s (veille du DDJ) ; waveform à partir du RMS (98e centile, contraste) au lieu des pics ; colorée par sections (fichiers sections/*.json), recolorée si on édite les sections.
+- Écrans des jogs (20 déc., déployé) : chanson restructurée (flip, champ « order » du fichier de sections) → la jog montre le temps de la version restructurée (classe Structure : temps, durée, cue, hot cues, grille et waveform réordonnée).
+- Fait dans le code pour la prochaine compilation : « Afficher la pochette » retiré du menu Affichage ; filtre « Phrases » retiré des marqueurs de l'éditeur.
+- À suivre : jogs au 1er démarrage (attendre 20 s : 2e réouverture à 15 s) ; waveform du haut « plus saccadée » (tout le temps ou après chargement ? piste : calcul de la waveform des écrans / colonne Analyse).
