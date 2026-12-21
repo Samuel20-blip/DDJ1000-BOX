@@ -50,8 +50,7 @@ enum Mode {
     kRoll = 10,
     kMobiusSaw = 11,
     kMobiusTri = 12,
-    kVinyl = 13, // bruit de vinyle (craquements + souffle) qui suit la vitesse du deck
-    kNumModes = 14,
+    kNumModes = 13,
 };
 
 constexpr double kPi = 3.14159265358979323846;
@@ -224,21 +223,11 @@ class BeatFx {
         if (on && !m_wasOn && (mode == kSlipRoll || mode == kRoll)) {
             m_loopBeats = -1; // nouvelle boucle a chaque appui
         }
-        const bool tailMode = mode == kEcho || mode == kLowCutEcho || mode == kSpiral ||
-                mode == kMtDelay || mode == kReverb;
         if (on != m_wasOn) {
             m_wasOn = on;
-            // DDJ-1000BOX (21 dec.) : a l'arret, les echos et la reverb ne coupent plus sec :
-            // la memoire n'est plus nourrie mais ce qui y est deja continue de s'eteindre
-            m_tailActive = !on && tailMode;
-            m_tailQuiet = 0;
-            m_tailTime = 0;
-        }
-        if (!tailMode) {
-            m_tailActive = false;
         }
         // eteint et fondu termine : la memoire enregistre, le son passe tel quel
-        if (!on && m_onGain <= 1e-4 && !m_tailActive) {
+        if (!on && m_onGain <= 1e-4) {
             m_onGain = 0.0;
             const bool history = mode == kEcho || mode == kLowCutEcho || mode == kSpiral || mode == kMtDelay;
             if (beatSec <= 0.01) {
@@ -286,49 +275,6 @@ class BeatFx {
             } else {
                 pos = m_freePos + i / framesPerBeat;
             }
-            if (m_tailActive && !on) {
-                // queue : on fait tourner l'effet sans entree, et on l'ajoute au son
-                double tl = 0.0, tr = 0.0;
-                m_inTail = true;
-                runMode(mode, 0.0, 0.0, tl, tr, L, periodSec, pos, beats);
-                m_inTail = false;
-                double g = 1.0;
-                const double t = m_tailTime / m_sr;
-                if (t > kTailMaxSec) { // a 100 % l'echo est gele : on l'eteint doucement
-                    g = std::max(0.0, 1.0 - (t - kTailMaxSec) / 0.8);
-                }
-                ++m_tailTime;
-                if (std::abs(tl) + std::abs(tr) < 1.0e-5 || g <= 0.0) {
-                    if (++m_tailQuiet > static_cast<int>(0.3 * m_sr)) {
-                        m_tailActive = false;
-                        m_onGain = 0.0;
-                    }
-                } else {
-                    m_tailQuiet = 0;
-                }
-                out[2 * i] = static_cast<float>(xl + tl * g);
-                out[2 * i + 1] = static_cast<float>(xr + tr * g);
-                continue;
-            }
-            runMode(mode, xl, xr, yl, yr, L, periodSec, pos, beats);
-            m_onGain += (onTarget - m_onGain) * onCoef;
-            out[2 * i] = static_cast<float>(xl + (yl - xl) * m_onGain);
-            out[2 * i + 1] = static_cast<float>(xr + (yr - xr) * m_onGain);
-        }
-        m_freePos += frames / framesPerBeat;
-        if (m_freePos > 1e6) {
-            m_freePos = std::fmod(m_freePos, 1024.0);
-        }
-    }
-
-    // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
-    void setSpeed(double speed) {
-        m_speed = std::abs(speed);
-    }
-
-  private:
-    void runMode(int mode, double xl, double xr, double& yl, double& yr, double L,
-            double periodSec, double pos, double beats) {
             switch (mode) {
             case kEcho:
             case kLowCutEcho:
@@ -366,51 +312,17 @@ class BeatFx {
             case kMobiusTri:
                 mobius(mode == kMobiusTri, xl, xr, yl, yr, L);
                 break;
-            case kVinyl:
-                vinyl(xl, xr, yl, yr, L);
-                break;
             default:
                 break;
             }
-    }
-
-    // VINYL : souffle + craquements de disque, ajoutes a la musique. Leur nombre et leur
-    // hauteur suivent la vitesse du deck : au freinage ils ralentissent avec le disque et
-    // se taisent a l'arret.
-    double rnd() { // 0..1
-        m_rng = m_rng * 1664525u + 1013904223u;
-        return (m_rng >> 8) * (1.0 / 16777216.0);
-    }
-    void vinyl(double xl, double xr, double& yl, double& yr, double L) {
-        const double v = std::clamp(m_speed, 0.0, 1.5);
-        const double amt = std::min(1.0, 2.0 * L) * std::min(1.0, v * 1.5);
-        // souffle : bruit blanc adouci (passe-bas qui descend avec la vitesse)
-        const double cut = std::clamp(0.08 + 0.25 * v, 0.02, 0.45);
-        for (int c = 0; c < 2; ++c) {
-            m_hiss[c] += ((rnd() * 2.0 - 1.0) - m_hiss[c]) * cut;
+            m_onGain += (onTarget - m_onGain) * onCoef;
+            out[2 * i] = static_cast<float>(xl + (yl - xl) * m_onGain);
+            out[2 * i + 1] = static_cast<float>(xr + (yr - xr) * m_onGain);
         }
-        // craquements : ~9 par seconde a vitesse normale
-        if (rnd() < 9.0 * v / m_sr) {
-            m_crackAmp = (0.06 + 0.26 * rnd() * rnd()) * (rnd() < 0.5 ? -1.0 : 1.0);
-            m_crackLen = std::max(8, static_cast<int>((0.0004 + 0.0012 * rnd()) * m_sr / std::max(0.25, v)));
-            m_crackPos = 0;
-            m_crackSide = rnd();
+        m_freePos += frames / framesPerBeat;
+        if (m_freePos > 1e6) {
+            m_freePos = std::fmod(m_freePos, 1024.0);
         }
-        double crack = 0.0;
-        if (m_crackPos < m_crackLen) {
-            const double t = static_cast<double>(m_crackPos) / m_crackLen;
-            crack = m_crackAmp * (1.0 - t) * (1.0 - t) * (rnd() * 2.0 - 1.0);
-            ++m_crackPos;
-        }
-        // grondement leger (tour du disque a 33 tours)
-        m_rumblePhase += 0.55 * v / m_sr;
-        if (m_rumblePhase > 1.0) {
-            m_rumblePhase -= 1.0;
-        }
-        const double rumble = 0.004 * std::sin(2.0 * kPi * m_rumblePhase) * v;
-        const double hissGain = 0.02;
-        yl = xl + amt * (m_hiss[0] * hissGain + crack * (0.6 + 0.4 * m_crackSide) + rumble);
-        yr = xr + amt * (m_hiss[1] * hissGain + crack * (1.0 - 0.4 * m_crackSide) + rumble);
     }
 
   private:
@@ -539,9 +451,7 @@ class BeatFx {
             for (int k = 0; k < 7; ++k) {
                 acc += m_delay[c].read(step * (k + 1)) * dbToGain(kTapDb[k]);
             }
-            // queue apres l'arret (21 dec. : finissait sec) : les repetitions se renourrissent
-            // et s'eteignent en ~2 s
-            m_delay[c].write(in[c] + (m_inTail ? acc * kMtTailFb : 0.0));
+            m_delay[c].write(in[c]);
             outv[c] = (in[c] * dry + acc * wet) * mute;
         }
         yl = outv[0];
@@ -785,8 +695,8 @@ class BeatFx {
     // MOBIUS (mesure sur Virtual DJ)
     double kMobiusSawSec = 5.0;
     double kMobiusTriSec = 2.5;
-    double kMobCentreOct = 4.3;   // 75 Hz * 2^4.3 ~ 1,5 kHz (21 dec. : trop etouffe a 800 Hz)
-    double kMobLargeurOct = 1.4;
+    double kMobCentreOct = 3.4;   // 75 Hz * 2^3.4 ~ 800 Hz
+    double kMobLargeurOct = 1.1;
     double kMobiusGain = 0.03;
     // reglages calibres hors ligne contre Virtual DJ
     double kReverbWet = 0.25;
@@ -842,22 +752,6 @@ class BeatFx {
     double m_levelSmooth = -1;
     bool m_wasOn = false;
     double m_onGain = 0.0;
-    // queue des echos / reverb apres l'arret
-    bool m_tailActive = false;
-    bool m_inTail = false;
-    static constexpr double kMtTailFb = 0.3; // 7 prises (~2,4 au total) x 0,3 : gain de boucle ~0,7, stable
-    int m_tailQuiet = 0;
-    long m_tailTime = 0;
-    static constexpr double kTailMaxSec = 6.0;
-    // vinyle
-    double m_speed = 1.0;
-    unsigned m_rng = 22222u;
-    double m_hiss[2] = {0, 0};
-    double m_crackAmp = 0;
-    int m_crackLen = 0;
-    int m_crackPos = 0;
-    double m_crackSide = 0.5;
-    double m_rumblePhase = 0;
 };
 
 } // namespace mondjfx
