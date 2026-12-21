@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDateTime>
+#include <QList>
+#include <QStringList>
 #include <QHash>
 #include <QMutex>
 #include <QObject>
@@ -69,6 +72,9 @@ class SectionStore : public QObject {
     // MonDJ : copie des sections corrigees a la main, gardee avant qu'on ecrive par-dessus
     bool hasManualBackup(const QString& location) const;
     bool restoreManualBackup(const QString& location);
+    // les 3 dernieres versions corrigees (date de chaque copie, la plus recente d'abord)
+    QList<QDateTime> history(const QString& location) const;
+    bool restoreVersion(const QString& location, int index);
 
   signals:
     void changed(const QString& location);
@@ -76,6 +82,9 @@ class SectionStore : public QObject {
   private:
     SectionStore() = default;
     QString fileFor(const QString& location) const;
+    QStringList historyFiles(const QString& location) const;
+    void pushHistory(const QString& location, const QByteArray& contenu);
+    static constexpr int kHistory = 3;
     SectionData parse(const QByteArray& json) const;
     QByteArray serialize(const SectionData& data) const;
 

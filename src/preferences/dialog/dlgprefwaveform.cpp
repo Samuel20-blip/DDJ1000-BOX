@@ -54,6 +54,19 @@ DlgPrefWaveform::DlgPrefWaveform(
     }
     // Set the control used by WOverview
     m_pTypeControl->forceSet(cfgTypeIndex);
+    // DDJ-1000BOX (21 dec.) : la vue d'ensemble est toujours coloree par sections ; le choix
+    // Filtered / HSV / RGB ne changeait presque rien : on le cache. Idem pour les reglages
+    // Stem (grises : nos waveforms n'affichent pas les stems).
+    waveformOverviewLabel->hide();
+    waveformOverviewComboBox->hide();
+    stemOpacityLabel->hide();
+    stemOpacityMainLabel->hide();
+    stemOpacityOutlineLabel->hide();
+    stemDisplayModeLabel->hide();
+    stemOpacitySpinBox->hide();
+    stemOutlineOpacitySpinBox->hide();
+    stemDisplayModeComboBox->hide();
+    stemReorderLayerOnChangedCheckBox->hide();
 
     // Populate waveform options.
     auto* pFactory = WaveformWidgetFactory::instance();
@@ -639,7 +652,7 @@ void DlgPrefWaveform::updateStemOptionsEnabled() {
     stemOpacitySpinBox->setEnabled(stemsSupported && enabled);
     stemOutlineOpacitySpinBox->setEnabled(stemsSupported && enabled);
     stemDisplayModeComboBox->setEnabled(stemsSupported && enabled);
-    requiresGLSLLabel2->setVisible(!stemsSupported && enabled);
+    requiresGLSLLabel2->setVisible(false); // DDJ-1000BOX : section Stem cachee
 #endif
 }
 

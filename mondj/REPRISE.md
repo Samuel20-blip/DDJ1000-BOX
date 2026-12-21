@@ -133,3 +133,28 @@ Ordre voulu : d'abord l'analyse des phrases (aidée par les stems quand ils sero
   * PITCH : bouton « PITCH ± / PITCH + » dans le panneau BEAT FX ([Skin],mondj_pitch_haut, mémorisé). ± = actuel (±12 demi-tons) ; + = monte seulement 0…+7 demi-tons (≈ VDJ). L'écran montre 0…100 % en mode +.
   * ROLL : côté mapping tout est envoyé correctement (mode 9/10, ON, BEAT, LEVEL, routage) et le DSP boucle hors ligne ; cause du silence dans le banc inconnue → test au DDJ demandé.
   * STEMS (plan, rien de codé) : le GTX 1060 (Pascal, sm_61) n'est plus pris en charge par PyTorch CUDA 12.8+ ; possible avec les roues cu126 (jusqu'à PyTorch 2.14) ou, mieux pour un logiciel livré, Demucs (htdemucs) exporté en ONNX + ONNX Runtime DirectML (toute carte DirectX 12, sans CUDA). Séparation faite une fois à l'analyse (processus à part, en arrière-plan), stems gardés en cache (.stem.mp4 que Mixxx 2.6 sait lire → les boutons DRUMS/BASS/OTHER/VOCALS de la skin marchent) ; l'analyse des sections utilise l'énergie voix/batterie (entrée/sortie de la voix, drum in, outro).
+
+## Version du 21 déc. au soir (build 604+) — retours du test de 17 h 52
+Diagnostic enregistré dans Mixxx (banc 3, piste Animals 130 BPM) : l'écho Pad 1/2 répète bien à 231 ms,
+le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes trouvées et corrigées :
+- **Beat FX qui reste à 120 BPM** : sur MASTER, l'effet MonDJ n'avait pas la grille ; il prenait le BPM du
+  mapping, fixé au moment du choix de l'effet (120 si rien ne jouait). Le moteur donne maintenant au
+  MASTER le tempo ET la phase du deck qui joue (enginemixer.cpp applyMainEffects) ; le mapping
+  rafraîchit aussi le BPM de secours toutes les 500 ms.
+- **Temps figé à -0:00 et piste qui flashe rouge** : la position slip restait à l'ancien endroit (fin de
+  piste) après un CUE / clic / chargement / hot cue avec SLIP allumé. EngineBuffer::setNewPlaypos
+  déplace maintenant la position slip (sauf pendant une boucle ou un roll) ; les sauts du flip la font
+  suivre aussi (LoopingControl::mondjTriggerReached) ; garde-fou dans VisualPlayPosition.
+- **Echo / MT Delay / Spiral / Reverb (Beat FX) finissaient sec** : queue après OFF dans le DSP
+  (MT Delay se renourrit, ~2 s ; arrêt doux après 6 s si gelé à 100 %).
+- **Pad Echo** : queue au relâchement (comme la reverb). **Echo Out** : moins mince/métallique.
+- **Pad Flanger « comme un trans »** : balayage lent (16 temps), plus doux.
+- **Pad Reverb** : retour aux anciens réglages, queue gardée.
+- **UNIT 4** : plus de Beat Crusher (case 2 vide). **VINYL BRAKE** : freinage + craquements/souffle
+  (effet MonDJ mode 13) qui ralentissent avec le disque.
+- **Pitch** : courbe douce, ±5 demi-tons max (mode ±), +5 max (mode +).
+- **Mobius** : plus brillant (centre ~1,5 kHz).
+- Éditeur : lecture en vue restructurée qui suit le nouvel ordre ; Re-analyze avertit que les
+  corrections sont remplacées ; « Restore my sections ▾ » = menu des 3 dernières versions datées ;
+  cadres SNAP/Slip/ANALYZE/VIEW moins hauts ; icône pause fine.
+- Préférences : choix de la vue d'ensemble et section Stem cachés.

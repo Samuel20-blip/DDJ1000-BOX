@@ -17,6 +17,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -47,6 +48,37 @@
 #include "track/track.h"
 #include "util/color/rgbcolor.h"
 #include "waveform/waveform.h"
+
+
+namespace {
+// MonDJ : icones du bouton lecture dessinees (le ❚❚ du texte etait trop gras et trop ecarte)
+QIcon iconePlayPause(bool pause) {
+    QIcon icon;
+    for (int etat = 0; etat < 2; ++etat) { // 0 = bouton normal (clair), 1 = coche (fond vert)
+        const QColor col = etat ? QColor(0x0d, 0x0d, 0x10) : QColor(0xe9, 0xea, 0xee);
+        QPixmap pm(48, 48);
+        pm.fill(Qt::transparent);
+        QPainter p(&pm);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(Qt::NoPen);
+        p.setBrush(col);
+        if (pause) {
+            p.drawRoundedRect(QRectF(12, 6, 8, 36), 1.5, 1.5);
+            p.drawRoundedRect(QRectF(28, 6, 8, 36), 1.5, 1.5);
+        } else {
+            QPainterPath tri;
+            tri.moveTo(10, 5);
+            tri.lineTo(42, 24);
+            tri.lineTo(10, 43);
+            tri.closeSubpath();
+            p.drawPath(tri);
+        }
+        p.end();
+        icon.addPixmap(pm, QIcon::Normal, etat ? QIcon::On : QIcon::Off);
+    }
+    return icon;
+}
+} // namespace
 
 namespace {
 
@@ -1440,7 +1472,7 @@ QPushButton { background-color: #26272c; border: 0; border-radius: 6px; padding:
 QPushButton:hover { background-color: #303137; }
 QPushButton:disabled { color: #55575f; }
 QPushButton:checked { background-color: #e9eaee; color: #0d0d10; }
-QPushButton#Seg { background-color: transparent; padding: 3px 8px; border-radius: 4px; }
+QPushButton#Seg { background-color: transparent; padding: 1px 7px; border-radius: 4px; }
 QPushButton#Seg:hover { background-color: #2a2b30; }
 QPushButton#Seg:checked { background-color: #e9eaee; color: #0d0d10; }
 QPushButton#Chip { background-color: transparent; border: 1px solid #3a3b42; border-radius: 11px; padding: 2px 6px; }
@@ -1455,7 +1487,7 @@ QPushButton#Delete { background-color: #3a1d1f; color: #ff7a7a; }
 QPushButton#Ghost { background-color: transparent; color: #c9ccd3; }
 QPushButton#Outline { background-color: transparent; border: 1px solid #3a3b42; color: #c9ccd3; }
 QPushButton#Help { border-radius: 12px; padding: 0; }
-QWidget#SegBox { background-color: #1d1e23; border-radius: 6px; }
+QWidget#SegBox { background-color: #1d1e23; border-radius: 6px; max-height: 26px; }
 QPushButton#Seg:checked:disabled { background-color: #2a2b30; color: #55575f; }
 QDoubleSpinBox { background-color: #1d1e23; border: 0; border-radius: 6px; padding: 3px 6px; font-size: 13px; font-weight: 600; }
 QLineEdit { background-color: #26272c; border: 0; border-radius: 6px; padding: 4px 8px; }
@@ -1560,7 +1592,9 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
           m_pPrevDuration(std::make_unique<ControlProxy>(kPreview, QStringLiteral("duration"), this)),
           m_pPrevEject(std::make_unique<ControlProxy>(kPreview, QStringLiteral("eject"), this)),
           m_pPrevLoop(std::make_unique<ControlProxy>(kPreview, QStringLiteral("beatloop_4_toggle"), this)),
-          m_pPrevLoopOn(std::make_unique<ControlProxy>(kPreview, QStringLiteral("loop_enabled"), this)) {
+          m_pPrevLoopOn(std::make_unique<ControlProxy>(kPreview, QStringLiteral("loop_enabled"), this)),
+          m_pPrevJumpFrom(std::make_unique<ControlProxy>(kPreview, QStringLiteral("mondj_jump_from"), this, ControlFlag::NoAssertIfMissing)),
+          m_pPrevJumpTo(std::make_unique<ControlProxy>(kPreview, QStringLiteral("mondj_jump_to"), this, ControlFlag::NoAssertIfMissing)) {
     setAttribute(Qt::WA_DeleteOnClose);
     setObjectName(QStringLiteral("MondjEditor"));
     setStyleSheet(QString::fromLatin1(kWindowStyle));
@@ -1582,6 +1616,7 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
         }
         const double t = playheadSec();
         const bool playing = m_pPrevPlay->get() > 0.0;
+        suivreRestructure(t, playing);
         // rien n'a bouge : on ne refait rien (l'editeur ne doit pas accaparer le logiciel)
         {
             // MonDJ : VIEW grise si la chanson n'est pas restructuree
@@ -1593,11 +1628,12 @@ WMondjEditor::WMondjEditor(const QString& group, QWidget* pParent)
                 m_pView->update();
             }
         }
-        // MonDJ : ▶ a l'arret, ❚❚ pendant la lecture (le bouton reste vert)
+        // MonDJ : ▶ a l'arret, pause (deux barres fines et rapprochees) pendant la lecture
         {
-            const QString icone = playing ? QStringLiteral("❚❚") : QStringLiteral("▶");
-            if (m_pPlay->text() != icone) {
-                m_pPlay->setText(icone);
+            const int icone = playing ? 2 : 1;
+            if (m_pPlay->property("icone").toInt() != icone) {
+                m_pPlay->setProperty("icone", icone);
+                m_pPlay->setIcon(iconePlayPause(playing));
             }
         }
         if (!playing && std::abs(t - m_lastTickT) < 0.0005 && !m_tickDirty) {
@@ -1926,8 +1962,11 @@ void WMondjEditor::build() {
     trl->setSpacing(8);
     auto* prev = makeButton(QStringLiteral("⏮"));
     prev->setToolTip(tr("Repère précédent"));
-    m_pPlay = makeButton(QStringLiteral("▶"), QStringLiteral("Play"));
+    m_pPlay = makeButton(QString(), QStringLiteral("Play"));
     m_pPlay->setCheckable(true);
+    m_pPlay->setIconSize(QSize(12, 12));
+    m_pPlay->setIcon(iconePlayPause(false));
+    m_pPlay->setProperty("icone", 1);
     m_pPlay->setFixedWidth(48);
     auto* next = makeButton(QStringLiteral("⏭"));
     next->setToolTip(tr("Repère suivant"));
@@ -2203,9 +2242,9 @@ void WMondjEditor::build() {
     fl->addWidget(m_pRedo);
     fl->addStretch(1);
     auto* reanalyze = makeButton(QStringLiteral("Re-analyze sections"), QStringLiteral("Ghost"));
-    reanalyze->setToolTip(tr("Refait l'analyse des sections et des phrases"));
+    reanalyze->setToolTip(tr("Refait l'analyse des sections et des phrases (nouvelle analyse, tes corrections sont remplacées)"));
     connect(reanalyze, &QPushButton::clicked, this, [this]() {
-        if (!confirmerEcrasement()) {
+        if (!confirmerEcrasement(true)) {
             return;
         }
         m_pSession->reanalyze();
@@ -2214,18 +2253,39 @@ void WMondjEditor::build() {
     auto* reset = makeButton(QStringLiteral("Reset to analysis"), QStringLiteral("Outline"));
     reset->setToolTip(tr("Remet la grille et la structure comme l'analyse les avait trouvées"));
     connect(reset, &QPushButton::clicked, this, [this]() {
-        if (confirmerEcrasement()) {
+        if (confirmerEcrasement(false)) {
             m_pSession->resetToAnalysis();
         }
     });
     // MonDJ : ravoir ses sections corrigees a la main (copie gardee avant une reanalyse)
-    m_pRestaurer = makeButton(QStringLiteral("Restore my sections"), QStringLiteral("Outline"));
-    m_pRestaurer->setToolTip(tr("Remet les sections que tu avais corrigées à la main avant la dernière réanalyse"));
+    // (21 dec. soir) menu des 3 dernieres versions corrigees, datees
+    m_pRestaurer = makeButton(QStringLiteral("Restore my sections ▾"), QStringLiteral("Outline"));
+    m_pRestaurer->setToolTip(tr("Ravoir une des 3 dernières versions de tes sections corrigées à la main"));
     connect(m_pRestaurer, &QPushButton::clicked, this, [this]() {
         const TrackPointer t = m_pSession->track();
-        if (t && mondj::SectionStore::instance()->restoreManualBackup(t->getLocation())) {
-            refresh();
+        if (!t) {
+            return;
         }
+        const QString loc = t->getLocation();
+        const QList<QDateTime> versions = mondj::SectionStore::instance()->history(loc);
+        if (versions.isEmpty()) {
+            return;
+        }
+        QMenu menu(this);
+        const QLocale fr(QLocale::French, QLocale::Canada);
+        for (int i = 0; i < versions.size(); ++i) {
+            QString nom = fr.toString(versions.at(i), QStringLiteral("d MMMM yyyy, HH:mm"));
+            if (i == 0) {
+                nom += tr("  (la plus récente)");
+            }
+            QAction* a = menu.addAction(nom);
+            connect(a, &QAction::triggered, this, [this, loc, i]() {
+                if (mondj::SectionStore::instance()->restoreVersion(loc, i)) {
+                    refresh();
+                }
+            });
+        }
+        menu.exec(m_pRestaurer->mapToGlobal(QPoint(0, -static_cast<int>(menu.sizeHint().height()) - 4)));
     });
     fl->addWidget(reanalyze);
     fl->addWidget(reset);
@@ -2305,16 +2365,72 @@ void WMondjEditor::seek(double sec) {
     }
 }
 
-bool WMondjEditor::confirmerEcrasement() {
+// MonDJ (21 dec. soir) : en vue restructuree, la lecture de l'editeur suit le nouvel ordre
+// (avant : elle jouait le fichier dans l'ordre). Meme principe que la platine : a la fin
+// de la section en cours, saut programme a l'echantillon pres vers la suivante de l'ordre.
+void WMondjEditor::suivreRestructure(double t, bool playing) {
+    if (!m_pPrevJumpFrom->valid() || !m_pPrevJumpTo->valid()) {
+        return;
+    }
+    const mondj::SectionControl* c = m_pSession->sections();
+    const TrackPointer pTrk = m_pSession->track();
+    const bool actif = playing && c && pTrk && m_pView->restructuredActive();
+    if (!actif) {
+        if (m_prevArmedFrom >= 0) {
+            m_pPrevJumpFrom->set(-1.0);
+            m_pPrevJumpTo->set(-1.0);
+            m_prevArmedFrom = -1;
+        }
+        return;
+    }
+    const mondj::SectionData& d = c->data();
+    if (!d.valid || d.order.empty()) {
+        return;
+    }
+    const int cur = d.sectionAt(t + 0.05);
+    if (cur < 0) {
+        return;
+    }
+    const auto it = std::find(d.order.begin(), d.order.end(), cur);
+    int next = -1;
+    if (it != d.order.end() && it + 1 != d.order.end()) {
+        next = *(it + 1);
+    }
+    if (next < 0 || next == cur + 1) {
+        if (m_prevArmedFrom >= 0) {
+            m_pPrevJumpFrom->set(-1.0);
+            m_pPrevJumpTo->set(-1.0);
+            m_prevArmedFrom = -1;
+        }
+        return;
+    }
+    if (m_prevArmedFrom != cur || m_pPrevJumpFrom->get() < 0.0) {
+        const auto& s = d.sections[static_cast<size_t>(cur)];
+        if (t < s.endSec - 0.08) {
+            const double sr = pTrk->getSampleRate().isValid() ? pTrk->getSampleRate().toDouble() : 44100.0;
+            m_pPrevJumpTo->set(d.sections[static_cast<size_t>(next)].startSec * sr);
+            m_pPrevJumpFrom->set(s.endSec * sr);
+            m_prevArmedFrom = cur;
+        }
+    }
+}
+
+bool WMondjEditor::confirmerEcrasement(bool reanalyse) {
     mondj::SectionControl* c = m_pSession->sections();
     if (!c || !c->data().edited) {
         return true;
     }
+    const QString texte = reanalyse
+            ? tr("Réanalyser refait une analyse toute neuve de la chanson.\n\n"
+                 "Tes corrections (sections, noms, flip) vont être PERDUES dans la version "
+                 "actuelle. Les 3 dernières versions corrigées restent dans "
+                 "« Restore my sections ▾ », datées.\n\nRéanalyser ?")
+            : tr("Revenir à l'analyse remplace tes corrections par l'analyse d'origine.\n\n"
+                 "Tu pourras les ravoir avec « Restore my sections ▾ » "
+                 "(les 3 dernières versions, datées).\n\nContinuer ?");
     return QMessageBox::question(this,
                    tr("Sections corrigées à la main"),
-                   tr("Cette chanson a des sections que tu as corrigées à la main.\n\n"
-                      "Elles vont être remplacées, mais une copie est gardée : tu pourras "
-                      "les ravoir avec « Restore my sections ».\n\nContinuer ?"),
+                   texte,
                    QMessageBox::Yes | QMessageBox::No,
                    QMessageBox::No) == QMessageBox::Yes;
 }

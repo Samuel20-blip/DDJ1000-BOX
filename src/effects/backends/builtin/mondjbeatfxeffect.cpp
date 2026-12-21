@@ -116,6 +116,9 @@ void MondjBeatFxEffect::processChannel(
         beatPos = std::max(0.0, pState->beatCount + frac - frames / (beatSec * sr));
     }
     const int mode = static_cast<int>(std::lround(m_pMode ? m_pMode->value() : 1.0));
+    pState->fx.setSpeed(groupFeatures.beat_length.has_value()
+                    ? groupFeatures.beat_length->scratch_rate
+                    : 1.0);
     pState->fx.process(pInput,
             pOutput,
             frames,

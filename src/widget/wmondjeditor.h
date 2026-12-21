@@ -267,7 +267,7 @@ class WMondjEditor : public QWidget {
     std::vector<QPushButton*> m_nudges;
     QPushButton* m_pSnapBeat = nullptr;
     QPushButton* m_pRestaurer = nullptr; // MonDJ : « Restore my sections »
-    bool confirmerEcrasement();
+    bool confirmerEcrasement(bool reanalyse);
     QPushButton* m_pGoTo = nullptr;
     QPushButton* m_pDelete = nullptr;
     QPushButton* m_pUndo = nullptr;
@@ -283,4 +283,9 @@ class WMondjEditor : public QWidget {
     std::unique_ptr<ControlProxy> m_pPrevEject;
     std::unique_ptr<ControlProxy> m_pPrevLoop;
     std::unique_ptr<ControlProxy> m_pPrevLoopOn;
+    // MonDJ : lecture de la version restructuree dans l'editeur (sauts programmes)
+    std::unique_ptr<ControlProxy> m_pPrevJumpFrom;
+    std::unique_ptr<ControlProxy> m_pPrevJumpTo;
+    int m_prevArmedFrom = -1;
+    void suivreRestructure(double t, bool playing);
 };

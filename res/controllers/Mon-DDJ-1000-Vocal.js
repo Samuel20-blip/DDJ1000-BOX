@@ -53,7 +53,10 @@
     };
     var EST_ROLL = {"SLIP ROLL": true, "ROLL": true};
     // (le Beat Crusher est retire : son pad devient un VINYL BRAKE, voir plus bas)
-    var PAD_UNITE = {3: [E.echo, E.reverb, E.flanger], 4: [E.phaser, E.bitcrusher, E.tremolo]};
+    // (21 dec. : la case 2 de l'unite 4 est vide ; le pad VINYL BRAKE y charge le bruit de
+    // vinyle de l'effet MonDJ pendant qu'il est tenu. Le pad « toute l'unite 4 » n'a donc
+    // plus de Beat Crusher.)
+    var PAD_UNITE = {3: [E.echo, E.reverb, E.flanger], 4: [E.phaser, 0, E.tremolo]};
     // Bouton "meta" de chaque effet. Il pilote le parametre principal (envoi de l'echo et
     // de la reverb, mix du flanger, profondeur du tremolo...). A 0, l'effet ne fait rien :
     // c'etait la cause des effets muets en v4. null = ne pas toucher (le filtre est regle a part).
@@ -69,12 +72,18 @@
     var REGLAGES = {};
     REGLAGES[E.echo] = {parameter2: 0.55, parameter3: 0, parameter4: 1};                       // retour, envoi
     // REVERB (Pad FX) : plus forte, comme Virtual DJ (mesure 21 dec. : +5 dB, graves et aigus)
-    REGLAGES[E.reverb] = {parameter1: 0.55, parameter2: 0.8, parameter3: 0.35, parameter4: 0.85}; // duree, bande, amorti, envoi
-    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
+    // (21 dec. soir : la version « plus forte » etait trop agressive, trop d'attaques :
+    // retour aux reglages d'avant ; la queue au relachement est gardee)
+    REGLAGES[E.reverb] = {parameter1: 0.45, parameter2: 0.7, parameter3: 0.45, parameter4: 0.55}; // duree, bande, amorti, envoi
+    // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
+    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.3, parameter5: 0.5, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
     REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
     REGLAGES[E.tremolo] = {parameter1: 1, parameter4: 0.7};                                     // profondeur
     REGLAGES[E.bitcrusher] = {parameter1: 0.35, parameter2: 0.35};
     REGLAGES[E.autopan] = {parameter3: 1};                                      // largeur
+    // Valeurs reelles (pas normalisees) fixees au chargement : vitesse du flanger en temps
+    var VALEURS = {};
+    VALEURS[E.flanger] = {parameter1: 16};      // un balayage complet sur 4 mesures
     var TEMPS = {};
     TEMPS[E.echo] = 1; TEMPS[E.flanger] = 1; TEMPS[E.phaser] = 1; TEMPS[E.autopan] = 1;
     var PAGES_SAUT = [1, 4, 16];    // BEAT JUMP : 1-8, puis 4-32, puis 16-128 temps
@@ -227,8 +236,22 @@
                 return engine.getValue(groupe(d), "bpm");
             }
         }
+        // aucun deck ne joue : le tempo d'un deck charge plutot qu'un 120 fixe
+        for (var e = 1; e <= 4; e++) {
+            if (engine.getValue(groupe(e), "bpm") > 0) { return engine.getValue(groupe(e), "bpm"); }
+        }
         return 120;
     }
+    // Le tempo de secours de l'effet MonDJ suit la musique en continu (21 dec. : l'echo et
+    // le roll restaient a 120 BPM quand l'effet etait choisi avant de lancer la piste).
+    // (Le moteur donne maintenant aussi le vrai tempo du deck qui joue au MASTER.)
+    engine.beginTimer(500, function() {
+        if (P.beatFx.position === null || !estMondj()) { return; }
+        var b = Math.max(40, Math.min(250, bpmCible()));
+        if (Math.abs(engine.getValue(SLOT_BFX, "parameter4") - b) > 0.05) {
+            engine.setValue(SLOT_BFX, "parameter4", b);
+        }
+    });
     // ---- Effet MonDJ (roulette mesuree sur Virtual DJ) ----
     // Parametres : 1 mode, 2 BEAT (temps), 3 LEVEL/DEPTH, 4 BPM (source sans grille) ;
     // bouton 1 = ON.
@@ -348,7 +371,7 @@
         queueReverb.tenue[unite] = slot;           // apres : la base peut relacher l'ancien pad
     };
 
-    // PAD REVERB : quand on lache le pad, la reverb n'est plus nourrie mais sa queue continue
+    // PAD REVERB et PAD ECHO : quand on lache le pad, la reverb (ou l echo) n'est plus nourrie mais sa queue continue
     // de s'eteindre doucement (~2,5 s) au lieu de s'arreter sec ; ensuite l'unite est rendue.
     var QUEUE_REVERB_MS = 2500;
     var queueReverb = {timer: 0, unite: 0, groupe: "", envoi: 0, tenue: {}};
@@ -363,7 +386,8 @@
         var slot = queueReverb.tenue[unite];
         delete queueReverb.tenue[unite];
         var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + slot + "]";
-        if (slot && P.heldUnits[unite] && engine.getValue(g, "loaded_effect") === E.reverb) {
+        var effetQueue = engine.getValue(g, "loaded_effect");
+        if (slot && P.heldUnits[unite] && (effetQueue === E.reverb || effetQueue === E.echo)) {
             if (queueReverb.timer) { finirQueue(); }
             queueReverb.unite = unite;
             queueReverb.groupe = g;
@@ -557,6 +581,9 @@
                     engine.setParameter(g, k, reglages[k]);
                 });
             }
+            if (VALEURS[voulu] && unite !== 1) {    // (unite 1 : le BEAT regle le temps)
+                Object.keys(VALEURS[voulu]).forEach(function(k) { engine.setValue(g, k, VALEURS[voulu][k]); });
+            }
             if (item && item.length) {
                 var params = item[1];
                 Object.keys(params).forEach(function(k) { engine.setParameter(g, k, params[k]); });
@@ -661,18 +688,22 @@
         engine.setParameter(P.beatFxUnit, "mix", 1);
         engine.setValue(SLOT_BFX, "parameter2", 1);            // plage : 1 octave
         engine.setValue(SLOT_BFX, "parameter3", 0);            // glissement continu
+        // courbe douce (21 dec., retour : trop sensible) : presque rien autour de la
+        // position de depart, la hauteur monte surtout dans le dernier tiers du knob
         if (pitchMontant()) {
-            // MODE « MONTE SEULEMENT » (mesure sur Virtual DJ le 21 dec.) : 0 % = hauteur
-            // normale, 100 % = +7 demi-tons environ (50 % ~ +3,5)
-            engine.setValue(SLOT_BFX, "parameter1", pitchFx.niveau * PITCH_HAUT_MAX / 12);
+            // MODE « MONTE SEULEMENT » : 0 % = hauteur normale, 100 % = +5 demi-tons
+            engine.setValue(SLOT_BFX, "parameter1", courbePitch(pitchFx.niveau) * PITCH_HAUT_MAX / 12);
             return;
         }
-        // glissement continu, midi = hauteur normale, fond = +1 octave, zero = -1 octave
-        engine.setValue(SLOT_BFX, "parameter1", Math.max(-1, Math.min(1, (pitchFx.niveau - 0.5) * 2)));
+        // MODE ± : midi = hauteur normale, extremes = +/- 5 demi-tons
+        var d = Math.max(-1, Math.min(1, (pitchFx.niveau - 0.5) * 2));
+        engine.setValue(SLOT_BFX, "parameter1", (d < 0 ? -1 : 1) * courbePitch(Math.abs(d)) * PITCH_MAX / 12);
     }
     // Deux facons de jouer le PITCH, choisies dans la skin (bouton « PITCH ± / PITCH + » du
     // panneau BEAT FX) : [Skin],mondj_pitch_haut = 0 monte et descend, 1 monte seulement
-    var PITCH_HAUT_MAX = 7;
+    var PITCH_HAUT_MAX = 5;     // demi-tons au maximum (mode +)
+    var PITCH_MAX = 5;          // demi-tons au maximum de chaque cote (mode ±)
+    function courbePitch(x) { return Math.pow(Math.max(0, Math.min(1, x)), 2); }
     function pitchMontant() { return engine.getValue("[Skin]", "mondj_pitch_haut") > 0; }
     engine.makeConnection("[Skin]", "mondj_pitch_haut", function() {
         if (P.beatFx.position !== null && positionNom() === "PITCH") {
@@ -884,7 +915,9 @@
             if (echoOut.deck !== deck) {
                 finEchoOut();
                 // Dry+Wet : seul le son qui part dans l'echo passe par le filtre, la musique reste entiere.
-                chargerSlots(2, [[E.filtre, {parameter1: 1, parameter3: 0.3}], [E.echo, {parameter2: 0.5, parameter3: 0}]]);
+                // (21 dec. soir : l'echo sortait mince et metallique, « comme un beat crusher » :
+                // on garde plus de bas-medium et on adoucit les aigus qui se repetent)
+                chargerSlots(2, [[E.filtre, {parameter1: 0.8, parameter3: 0.15}], [E.echo, {parameter2: 0.5, parameter3: 0}]]);
                 echoOut = {deck: deck, routage: {}, mode: engine.getValue(UNITE_ECHO, "mix_mode"),
                     mix: engine.getParameter(UNITE_ECHO, "mix")};
                 P.routingGroups().forEach(function(grp) {
@@ -961,6 +994,7 @@
                     delete entree.unit;
                     delete entree.slot;
                     entree.brake = true;
+                    entree.vinyle = true;
                 }
             });
         });
@@ -983,8 +1017,45 @@
             padEchoOut(deck, value);
             return;
         }
+        if (entree.vinyle) {
+            padVinyle(deck, value);
+        }
         padEffectDeBase.call(P, deck, entree, value);
     };
+    // VINYL BRAKE : freinage + bruit de vinyle (craquements, souffle) qui ralentit avec le
+    // disque. Le bruit vient de l'effet MonDJ (mode 13) charge dans la case 2 de l'unite 4.
+    var MONDJ_VINYLE = 13;
+    var SLOT_VINYLE = "[EffectRack1_EffectUnit4_Effect2]";
+    var vinyleDeck = 0, vinyleUnite = null;
+    function padVinyle(deck, value) {
+        if (value) {
+            var idx = indexMondj();
+            if (!idx) { return; }
+            if (engine.getValue(SLOT_VINYLE, "loaded_effect") !== idx) {
+                engine.setValue(SLOT_VINYLE, "loaded_effect", idx);
+            }
+            engine.setValue(SLOT_VINYLE, "parameter1", MONDJ_VINYLE);
+            engine.setValue(SLOT_VINYLE, "parameter3", 0.7);
+            engine.setValue(SLOT_VINYLE, "button_parameter1", 1);
+            // l'effet MonDJ rend lui-meme son + bruit : unite en sec/humide a 100 % pendant
+            // l'appui (rendu tel quel au relachement, pour le phaser et le tremolo)
+            vinyleUnite = {mix: engine.getParameter("[EffectRack1_EffectUnit4]", "mix"),
+                mode: engine.getValue("[EffectRack1_EffectUnit4]", "mix_mode")};
+            engine.setValue("[EffectRack1_EffectUnit4]", "mix_mode", 0);
+            engine.setParameter("[EffectRack1_EffectUnit4]", "mix", 1);
+            P.holdUnit(deck, 4, 2);
+            vinyleDeck = deck;
+        } else if (vinyleDeck === deck) {
+            vinyleDeck = 0;
+            P.releaseUnit(4);
+            engine.setValue(SLOT_VINYLE, "enabled", 0);
+            if (vinyleUnite) {
+                engine.setValue("[EffectRack1_EffectUnit4]", "mix_mode", vinyleUnite.mode);
+                engine.setParameter("[EffectRack1_EffectUnit4]", "mix", vinyleUnite.mix);
+                vinyleUnite = null;
+            }
+        }
+    }
 
     // ---- Connexion rekordbox (SysEx) --------------------------------------------
     var PFX = [0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x02, 0x00, 0x00];

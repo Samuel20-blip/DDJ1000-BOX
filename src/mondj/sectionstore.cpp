@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -191,11 +192,7 @@ void SectionStore::save(const QString& location, const SectionData& data) {
             const QByteArray contenu = actuel.readAll();
             actuel.close();
             if (parse(contenu).edited) {
-                QSaveFile copie(fileFor(location) + QStringLiteral(".manuel"));
-                if (copie.open(QIODevice::WriteOnly)) {
-                    copie.write(contenu);
-                    copie.commit();
-                }
+                pushHistory(location, contenu);
             }
         }
     }
@@ -261,12 +258,69 @@ void SectionStore::forget(const QString& location) {
     emit changed(location);
 }
 
+// MonDJ : historique des 3 dernieres versions corrigees a la main (.h1 = la plus recente).
+// L'ancienne copie unique « .manuel » compte comme la plus ancienne.
+QStringList SectionStore::historyFiles(const QString& location) const {
+    QStringList out;
+    if (location.isEmpty()) {
+        return out;
+    }
+    for (int i = 1; i <= kHistory; ++i) {
+        const QString f = fileFor(location) + QStringLiteral(".h%1").arg(i);
+        if (QFile::exists(f)) {
+            out << f;
+        }
+    }
+    const QString ancien = fileFor(location) + QStringLiteral(".manuel");
+    if (out.size() < kHistory && QFile::exists(ancien)) {
+        out << ancien;
+    }
+    return out;
+}
+
+void SectionStore::pushHistory(const QString& location, const QByteArray& contenu) {
+    const QString base = fileFor(location);
+    // meme contenu que la plus recente : rien a faire
+    {
+        QFile h1(base + QStringLiteral(".h1"));
+        if (h1.open(QIODevice::ReadOnly) && h1.readAll() == contenu) {
+            return;
+        }
+    }
+    QFile::remove(base + QStringLiteral(".h%1").arg(kHistory));
+    for (int i = kHistory - 1; i >= 1; --i) {
+        QFile::rename(base + QStringLiteral(".h%1").arg(i), base + QStringLiteral(".h%1").arg(i + 1));
+    }
+    QSaveFile copie(base + QStringLiteral(".h1"));
+    if (copie.open(QIODevice::WriteOnly)) {
+        copie.write(contenu);
+        copie.commit();
+    }
+}
+
+QList<QDateTime> SectionStore::history(const QString& location) const {
+    QList<QDateTime> out;
+    const QStringList files = historyFiles(location);
+    for (const QString& f : files) {
+        out << QFileInfo(f).lastModified();
+    }
+    return out;
+}
+
 bool SectionStore::hasManualBackup(const QString& location) const {
-    return !location.isEmpty() && QFile::exists(fileFor(location) + QStringLiteral(".manuel"));
+    return !historyFiles(location).isEmpty();
 }
 
 bool SectionStore::restoreManualBackup(const QString& location) {
-    QFile f(fileFor(location) + QStringLiteral(".manuel"));
+    return restoreVersion(location, 0);
+}
+
+bool SectionStore::restoreVersion(const QString& location, int index) {
+    const QStringList files = historyFiles(location);
+    if (index < 0 || index >= files.size()) {
+        return false;
+    }
+    QFile f(files.at(index));
     if (location.isEmpty() || !f.open(QIODevice::ReadOnly)) {
         return false;
     }

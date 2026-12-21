@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <atomic>
 #include <QStack>
 
 #include "control/controlvalue.h"
@@ -104,6 +105,15 @@ class LoopingControl : public EngineControl {
     void trackBeatsUpdated(mixxx::BeatsPointer pBeats) override;
 
     mixxx::audio::FramePos getTrackFrame() const;
+
+    // DDJ-1000BOX : appele par le ReadAheadManager quand un saut est atteint ; si c'est le
+    // saut programme du flip, l'ecart (en trames) est garde pour que la position slip suive
+    // la version restructuree.
+    void mondjTriggerReached(mixxx::audio::FramePos trigger, mixxx::audio::FramePos target);
+    // ecart accumule depuis le dernier appel (remis a zero)
+    double takeMondjSlipShift() {
+        return m_mondjSlipShift.exchange(0.0);
+    }
 
   signals:
     void loopReset();
@@ -228,6 +238,7 @@ class LoopingControl : public EngineControl {
     // DDJ-1000BOX : saut programme (sections, flip) : quand la lecture atteint
     // mondj_jump_from (en trames), elle saute a mondj_jump_to, a l'echantillon pres.
     ControlObject* m_pMondjJumpFrom;
+    std::atomic<double> m_mondjSlipShift{0.0};
     ControlObject* m_pMondjJumpTo;
 
     bool m_bLoopingEnabled;

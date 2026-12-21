@@ -195,6 +195,10 @@ void VisualPlayPosition::getTrackTime(double* pPlayPosition, double* pTempoTrack
         // MonDJ : en mode slip, les compteurs de temps montrent ou la chanson est reellement
         // rendue (position slip), meme pendant un scratch, une boucle ou un backspin
         *pPlayPosition = data.m_slipModeState == SlipModeState::Running ? data.m_slipPos : data.m_playPos;
+        // garde-fou : une position slip hors piste ne doit jamais faire croire a une fin
+        if (*pPlayPosition < 0.0 || *pPlayPosition >= 1.0) {
+            *pPlayPosition = data.m_playPos;
+        }
         *pTempoTrackSeconds = data.m_tempoTrackSeconds;
     } else {
         *pPlayPosition = 0;

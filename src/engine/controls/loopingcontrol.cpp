@@ -563,6 +563,16 @@ mixxx::audio::FramePos LoopingControl::nextTrigger(bool reverse,
     return mixxx::audio::kInvalidFramePos;
 }
 
+void LoopingControl::mondjTriggerReached(
+        mixxx::audio::FramePos trigger, mixxx::audio::FramePos target) {
+    const double jumpFrom = m_pMondjJumpFrom->get();
+    const double jumpTo = m_pMondjJumpTo->get();
+    if (jumpFrom >= 0.0 && jumpTo >= 0.0 && trigger.isValid() && target.isValid() &&
+            std::abs(trigger.value() - jumpFrom) < 2.0 && std::abs(target.value() - jumpTo) < 2.0) {
+        m_mondjSlipShift.store(m_mondjSlipShift.load() + (jumpTo - jumpFrom));
+    }
+}
+
 mixxx::audio::FramePos LoopingControl::getTrackFrame() const {
     const FrameInfo info = frameInfo();
     return info.trackEndPosition;
