@@ -770,10 +770,32 @@ void WSectionScroll::paintEvent(QPaintEvent*) {
     p.setFont(f);
     const QFontMetricsF fm(f);
     const double baseline = (height() + fm.ascent() - fm.descent()) / 2.0;
-    for (size_t i = 0; i < d.sections.size(); ++i) {
+    // DDJ-1000BOX : chanson restructuree -> les cases suivent l'ordre de la version
+    // restructuree, comme la waveform du dessous
+    struct Case {
+        size_t i;
+        double debut;
+        double fin;
+    };
+    std::vector<Case> cases;
+    if (c->isFlipped()) {
+        for (const auto& pc : c->displayPieces()) {
+            if (pc.section >= 0 && static_cast<size_t>(pc.section) < d.sections.size()) {
+                cases.push_back({static_cast<size_t>(pc.section),
+                        pc.dstStart,
+                        pc.dstStart + pc.srcEnd - pc.srcStart});
+            }
+        }
+    } else {
+        for (size_t i = 0; i < d.sections.size(); ++i) {
+            cases.push_back({i, d.sections[i].startSec, d.sections[i].endSec});
+        }
+    }
+    for (const auto& ca : cases) {
+        const size_t i = ca.i;
         const auto& s = d.sections[i];
-        const double x0 = (s.startSec / dur - first) / span * W;
-        const double x1 = (s.endSec / dur - first) / span * W;
+        const double x0 = (ca.debut / dur - first) / span * W;
+        const double x1 = (ca.fin / dur - first) / span * W;
         if (x1 < 0 || x0 > W) {
             continue;
         }

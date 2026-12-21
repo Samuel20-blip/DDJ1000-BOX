@@ -1,5 +1,7 @@
 #include "mixxxmainwindow.h"
 
+#include <QApplication>
+
 #include "mondj/sectioncontrol.h"
 
 #include <QThread>
@@ -368,6 +370,19 @@ void MixxxMainWindow::initialize() {
     mondj::SectionControl::forGroup(QStringLiteral("[Channel2]"));
 
     tryParseAndSetDefaultStyleSheet();
+
+    // DDJ-1000BOX : fenetres de confirmation / messages au look du logiciel (fond noir,
+    // texte gris clair, boutons sombres) au lieu du style blanc de Windows
+    qApp->setStyleSheet(qApp->styleSheet() + QStringLiteral(
+            "QMessageBox { background-color: #141417; }"
+            "QMessageBox QLabel { color: #c9ccd3; font-size: 12px; background: transparent; }"
+            "QMessageBox QPushButton { background-color: #26272c; color: #e9eaee; border: 1px solid #3a3b42;"
+            " border-radius: 6px; padding: 5px 16px; min-width: 64px; font-weight: 600; }"
+            "QMessageBox QPushButton:hover { background-color: #303137; }"
+            "QMessageBox QPushButton:pressed { background-color: #3a3b42; }"
+            "QMessageBox QPushButton:default { border: 1px solid #8b8e97; }"
+            "QMessageBox QCheckBox { color: #c9ccd3; }"
+            "QMessageBox QTextEdit { background-color: #0d0d10; color: #c9ccd3; border: 1px solid #2a2b30; }"));
 
     if (!loadConfiguredSkin()) {
         reportCriticalErrorAndQuit(

@@ -71,10 +71,19 @@ void WaveformRenderBeat::draw(QPainter* painter, QPaintEvent* /*event*/) {
             firstDisplayedPosition * trackSamples);
     const auto endPosition = mixxx::audio::FramePos::fromEngineSamplePos(
             lastDisplayedPosition * trackSamples);
-    auto it = trackBeats->iteratorFrom(startPosition);
+    // DDJ-1000BOX : vue restructuree -> les temps affiches viennent de partout dans le
+    // fichier ; on parcourt toute la piste et on garde ceux qui tombent dans la fenetre
+    const bool mondjFlip = m_pWaveformRenderer->isMondjFlip();
+    const auto parcoursDebut = mondjFlip
+            ? mixxx::audio::FramePos::fromEngineSamplePos(0.0)
+            : startPosition;
+    const auto parcoursFin = mondjFlip
+            ? mixxx::audio::FramePos::fromEngineSamplePos(trackSamples)
+            : endPosition;
+    auto it = trackBeats->iteratorFrom(parcoursDebut);
 
     // if no beat do not waste time saving/restoring painter
-    if (it == trackBeats->cend() || *it > endPosition) {
+    if (it == trackBeats->cend() || *it > parcoursFin) {
         return;
     }
 
@@ -93,10 +102,13 @@ void WaveformRenderBeat::draw(QPainter* painter, QPaintEvent* /*event*/) {
 
     int beatCount = 0;
 
-    for (; it != trackBeats->cend() && *it <= endPosition; ++it) {
+    for (; it != trackBeats->cend() && *it <= parcoursFin; ++it) {
         double beatPosition = it->toEngineSamplePos();
         double xBeatPoint =
                 m_pWaveformRenderer->transformSamplePositionInRendererWorld(beatPosition);
+        if (mondjFlip && (xBeatPoint < -1.0 || xBeatPoint > m_pWaveformRenderer->getLength() + 1.0)) {
+            continue;
+        }
 
         xBeatPoint = qRound(xBeatPoint * devicePixelRatio) / devicePixelRatio;
 

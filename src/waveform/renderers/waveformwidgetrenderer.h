@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "track/track_decl.h"
 #include "util/class.h"
 #include "waveform/renderers/waveformmark.h"
@@ -94,6 +96,15 @@ class WaveformWidgetRenderer {
     void setDisplayBeatGrid(bool set);
     void setDisplayBeatGridAlpha(int alpha);
 
+    // DDJ-1000BOX : vue restructuree (flip des sections). Les positions affichees
+    // (first/last displayed, play) sont alors dans l'ordre de la version restructuree ;
+    // ces fonctions convertissent un echantillon du fichier <-> echantillon affiche.
+    bool isMondjFlip() const {
+        return m_mondjFlip;
+    }
+    double mondjToDisplaySample(double fileSample) const;
+    double mondjFromDisplaySample(double displaySample) const;
+
     double getVisualSamplePerPixel() const {
         return m_visualSamplePerPixel;
     }
@@ -107,6 +118,10 @@ class WaveformWidgetRenderer {
     inline double transformSamplePositionInRendererWorld(double samplePosition,
             ::WaveformRendererAbstract::PositionSource type =
                     ::WaveformRendererAbstract::Play) const {
+        // DDJ-1000BOX : chanson restructuree -> position du fichier vers position affichee
+        if (m_mondjFlip) {
+            samplePosition = mondjToDisplaySample(samplePosition);
+        }
         if (std::abs(samplePosition - m_truePosSample[type]) < 1.f) {
             // When asked for the sample position that corresponds with the play
             // marker, return the play market pixel position. This avoids a rare
@@ -213,6 +228,14 @@ class WaveformWidgetRenderer {
 
   protected:
     QString m_group;
+    struct MondjPiece {
+        double srcStart; // echantillons du fichier
+        double srcEnd;
+        double dstStart; // echantillons affiches
+    };
+    bool m_mondjFlip = false;
+    std::vector<MondjPiece> m_mondjPieces;
+    void updateMondjFlip();
     TrackPointer m_pTrack;
 #ifdef __STEM__
     uint m_selectedStems;

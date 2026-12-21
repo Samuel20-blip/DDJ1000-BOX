@@ -4,6 +4,7 @@
 #include <QPainterPath>
 
 #include "control/controlproxy.h"
+#include "mondj/sectioncontrol.h"
 #include "track/track.h"
 #include "util/assert.h"
 #include "util/math.h"
@@ -154,6 +155,8 @@ void WaveformWidgetRenderer::onPreRender() {
         return;
     }
 
+    updateMondjFlip();
+
     // Fetch parameters before rendering in order to display all sub-renderers with the same values
     double rateRatio = m_pRateRatioCO->get();
     m_gain = m_pGainControlObject->get();
@@ -198,9 +201,15 @@ void WaveformWidgetRenderer::onPreRender() {
             // pixel. Use device pixels, so that the waveform only moves by whole
             // device pixels also with a fractional device pixel ratio.
             const double trackDevicePixelCount = m_trackPixelCount * m_devicePixelRatio;
-            m_pos[type] = round(m_truePos[type] * trackDevicePixelCount) / trackDevicePixelCount;
+            // DDJ-1000BOX : en vue restructuree, la position de lecture affichee est celle
+            // de la version restructuree (la waveform montre ce qui va vraiment jouer)
+            double truePos = m_truePos[type];
+            if (m_mondjFlip) {
+                truePos = mondjToDisplaySample(truePos * m_trackSamples) / m_trackSamples;
+            }
+            m_pos[type] = round(truePos * trackDevicePixelCount) / trackDevicePixelCount;
             m_posVSample[type] = static_cast<int>(m_pos[type] * m_totalVSamples);
-            m_truePosSample[type] = m_truePos[type] * m_trackSamples;
+            m_truePosSample[type] = truePos * m_trackSamples;
             m_firstDisplayedPosition[type] = m_pos[type] - displayedLengthLeft;
             m_lastDisplayedPosition[type] = m_pos[type] + displayedLengthRight;
         }
@@ -524,4 +533,41 @@ CuePointer WaveformWidgetRenderer::getCuePointerFromIndex(int cueIndex) const {
         }
     }
     return {};
+}
+
+// DDJ-1000BOX : vue restructuree
+void WaveformWidgetRenderer::updateMondjFlip() {
+    m_mondjFlip = false;
+    m_mondjPieces.clear();
+    const mondj::SectionControl* pSections = mondj::SectionControl::forGroup(m_group);
+    if (!pSections || !pSections->isFlipped() || m_trackSamples <= 0) {
+        return;
+    }
+    const double dur = pSections->data().durationSec;
+    if (dur <= 0.0) {
+        return;
+    }
+    const double k = m_trackSamples / dur; // echantillons par seconde de la piste
+    for (const auto& p : pSections->displayPieces()) {
+        m_mondjPieces.push_back({p.srcStart * k, p.srcEnd * k, p.dstStart * k});
+    }
+    m_mondjFlip = !m_mondjPieces.empty();
+}
+
+double WaveformWidgetRenderer::mondjToDisplaySample(double fileSample) const {
+    for (const auto& p : m_mondjPieces) {
+        if (fileSample >= p.srcStart && fileSample < p.srcEnd) {
+            return p.dstStart + fileSample - p.srcStart;
+        }
+    }
+    return fileSample; // avant la premiere / apres la derniere section : inchange
+}
+
+double WaveformWidgetRenderer::mondjFromDisplaySample(double displaySample) const {
+    for (const auto& p : m_mondjPieces) {
+        if (displaySample >= p.dstStart && displaySample < p.dstStart + (p.srcEnd - p.srcStart)) {
+            return p.srcStart + displaySample - p.dstStart;
+        }
+    }
+    return displaySample;
 }

@@ -108,12 +108,20 @@ void WaveformRendererRGB::draw(
             mondj::SectionControl::forGroup(m_pWaveformRenderer->getGroup());
     const double sectionDur = pSections ? pSections->data().durationSec : 0.0;
 
+    const bool mondjFlip = m_pWaveformRenderer->isMondjFlip();
+
     for (int x = 0; x < static_cast<int>(length); ++x) {
         // Width of the x position in visual indices.
         const double xSampleWidth = gain * x;
 
         // Effective visual index of x
-        const double xVisualSampleIndex = xSampleWidth + offset;
+        double xVisualSampleIndex = xSampleWidth + offset;
+        // DDJ-1000BOX : vue restructuree -> on va chercher le morceau du fichier qui joue ici
+        if (mondjFlip) {
+            xVisualSampleIndex = m_pWaveformRenderer->mondjFromDisplaySample(
+                                         xVisualSampleIndex * audioVisualRatio) /
+                    audioVisualRatio;
+        }
 
         // Our current pixel (x) corresponds to a number of visual samples
         // (visualSamplerPerPixel) in our waveform object. We take the max of
