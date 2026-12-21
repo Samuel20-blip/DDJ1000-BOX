@@ -236,7 +236,10 @@ def centre():
     beat = stack("[Skin],ddj_fx_beat", [(None, label(n, "FxBeat", "56f,18f")) for n in BEATS], "FxStack", "min,min")
     canal = stack("[Skin],ddj_fx_ch", [(None, label("CH : " + n, "FxSmall", "0me,12f")) for n in FX_CH], "FxStack", "me,min")
     on = stack("[Skin],ddj_fx_on", [(None, label("OFF", "FxOff", "30f,13f")), (None, label("ON", "FxOn", "30f,13f"))], "FxStack", "min,min")
-    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
+    # PITCH : monte et descend (±) ou monte seulement (+), comme Virtual DJ
+    ptog = button("PITCH ±", "[Skin],mondj_pitch_haut", "FxMode", "48f,13f", states=2).replace(
+        "<State><Number>1</Number><Text>PITCH ±</Text></State>", "<State><Number>1</Number><Text>PITCH +</Text></State>")
+    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + ptog + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
                obj="FxCard", policy="me,me")
     cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,18f")) for n in COLORFX], "FxStack", "me,min")
     colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("", "Gap", "0me,12f"),
@@ -459,6 +462,7 @@ def skin():
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
               '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_pitch_haut">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echo">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_1">0</attribute>'
@@ -581,6 +585,8 @@ WPushButton#ViewBtn:hover { background-color: #33353c; }
 #FxSmall { font-size: 9px; color: #a4a7b0; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
+#FxMode { font-size: 9px; font-weight: bold; color: #a4a7b0; background-color: #1d1e23; border: 1px solid #2a2b30; border-radius: 3px; margin-right: 4px; padding: 0px; }
+#FxMode[displayValue="1"] { color: #e8a317; border-color: #e8a317; }
 #Deck1, #Deck2, #Deck3, #Deck4 { background-color: #141417; }
 #TempoBox { padding-top: 8px; }
 #Sync { font-size: 13px; font-weight: bold; border-radius: 6px; border: 1px solid #3a3b42; background-color: #1f2024; }

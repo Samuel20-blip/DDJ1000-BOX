@@ -661,13 +661,32 @@
         engine.setParameter(P.beatFxUnit, "mix", 1);
         engine.setValue(SLOT_BFX, "parameter2", 1);            // plage : 1 octave
         engine.setValue(SLOT_BFX, "parameter3", 0);            // glissement continu
-        // comme Virtual DJ : glissement continu, midi = hauteur normale, fond = +1 octave,
-        // zero = -1 octave
+        if (pitchMontant()) {
+            // MODE « MONTE SEULEMENT » (mesure sur Virtual DJ le 21 dec.) : 0 % = hauteur
+            // normale, 100 % = +7 demi-tons environ (50 % ~ +3,5)
+            engine.setValue(SLOT_BFX, "parameter1", pitchFx.niveau * PITCH_HAUT_MAX / 12);
+            return;
+        }
+        // glissement continu, midi = hauteur normale, fond = +1 octave, zero = -1 octave
         engine.setValue(SLOT_BFX, "parameter1", Math.max(-1, Math.min(1, (pitchFx.niveau - 0.5) * 2)));
     }
-    // PITCH comme Virtual DJ : l'ecran montre le pourcentage (-100 ... +100), centre = 0
-    function pourcentPitch() { return Math.round((pitchFx.niveau - 0.5) * 200); }
-    function pagePitch() { return Math.round((pitchFx.niveau - 0.5) * 40); }   // pas de 5 %
+    // Deux facons de jouer le PITCH, choisies dans la skin (bouton « PITCH ± / PITCH + » du
+    // panneau BEAT FX) : [Skin],mondj_pitch_haut = 0 monte et descend, 1 monte seulement
+    var PITCH_HAUT_MAX = 7;
+    function pitchMontant() { return engine.getValue("[Skin]", "mondj_pitch_haut") > 0; }
+    engine.makeConnection("[Skin]", "mondj_pitch_haut", function() {
+        if (P.beatFx.position !== null && positionNom() === "PITCH") {
+            appliquerPitch();
+            afficherBeat();
+        }
+    });
+    // l'ecran montre le pourcentage (-100 ... +100, centre = 0 ; ou 0 ... 100 en mode montant)
+    function pourcentPitch() {
+        return pitchMontant() ? Math.round(pitchFx.niveau * 100) : Math.round((pitchFx.niveau - 0.5) * 200);
+    }
+    function pagePitch() {      // pas de 5 %
+        return pitchMontant() ? Math.round(pitchFx.niveau * 20) : Math.round((pitchFx.niveau - 0.5) * 40);
+    }
     function afficherBeat() {
         engine.setValue("[Skin]", "ddj_fx_beat",
             positionNom() === "PITCH" ? NB_BEATS_SKIN + 20 + pagePitch() : P.beatFx.beatIndex);

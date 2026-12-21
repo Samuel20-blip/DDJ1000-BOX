@@ -291,12 +291,15 @@ class BeatFx {
                 break;
             case kTrans:
                 trans(xl, xr, yl, yr, L, pos, beats);
+                trim(yl, yr, L, kTransTrimDb);
                 break;
             case kFlanger:
                 flanger(xl, xr, yl, yr, L, pos, beats);
+                trim(yl, yr, L, kFlangerTrimDb);
                 break;
             case kPhaser:
                 phaser(xl, xr, yl, yr, L, pos, beats);
+                trim(yl, yr, L, kPhaserTrimDb);
                 break;
             case kEnigmaJet:
                 enigma(xl, xr, yl, yr, L, pos, beats);
@@ -644,6 +647,14 @@ class BeatFx {
         yr = outv[1];
     }
 
+    // DDJ-1000BOX (mesure 21 dec.) : Virtual DJ sort Trans, Flanger et Phaser un peu plus bas
+    // que le son sec ; on applique le meme ecart, en proportion du LEVEL (rien a 0 %)
+    void trim(double& yl, double& yr, double L, double db) {
+        const double g = dbToGain(db * std::min(1.0, 2.0 * L));
+        yl *= g;
+        yr *= g;
+    }
+
     // MOBIUS : ton de Shepard. 8 partiels a l'octave au-dessus de 75 Hz qui montent ensemble ;
     // a la fin d'une octave chaque partiel reprend la place de celui du dessus (pas de saut).
     // Volume des partiels : cloche sur l'echelle des octaves, centree vers 800 Hz.
@@ -693,6 +704,9 @@ class BeatFx {
     double kPhaserGain = 1.1;
     double kEnigmaGain = 2.5;
     double kSpiralBoost = 2.2;
+    double kTransTrimDb = -1.6;
+    double kFlangerTrimDb = -2.2;
+    double kPhaserTrimDb = -1.0;
     double kFlangerMinMs = 0.05;
     double kFlangerMaxMs = 2.6;
     double kPhaserLo = 480.0;
