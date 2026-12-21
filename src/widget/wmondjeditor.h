@@ -172,7 +172,7 @@ class MondjEditorView : public QWidget {
     double m_accuracyMs = 0.0;
     int m_accuracyKey = 0;
     QPixmap m_cache;
-    std::array<double, 11> m_cacheKey{};
+    std::array<double, 13> m_cacheKey{};
     int m_staticRev = 0;
     double m_rangeA = -1.0;
     double m_rangeB = -1.0;
