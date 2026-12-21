@@ -99,6 +99,13 @@ class MondjEditorView : public QWidget {
     void clearRange();
     // court message affiche dans la waveform (2,5 s)
     void flash(const QString& text);
+    // MonDJ : vue de la version restructuree (flip) au lieu de l'ordre du fichier
+    void setRestructured(bool on);
+    bool restructured() const {
+        return m_restructured;
+    }
+    // vraie seulement si la vue restructuree est choisie ET que la chanson est flippee
+    bool restructuredActive() const;
 
   signals:
     void selected(const MondjSelection& sel);
@@ -125,6 +132,12 @@ class MondjEditorView : public QWidget {
     Rects rects() const;
     double secAtX(double x) const;
     double xAtSec(double sec) const;
+    // MonDJ : temps du fichier <-> temps de la vue (identiques sauf en vue restructuree)
+    double toView(double fileSec) const;
+    double toFile(double viewSec) const;
+    // fin d'un morceau continu [start, end[ du fichier (reste colle a son debut dans la vue)
+    double xAtEnd(double start, double end) const;
+    bool m_restructured = false;
     double playheadSec() const;
     double durationSec() const;
     void ensureView();
@@ -227,6 +240,13 @@ class WMondjEditor : public QWidget {
     QLabel* m_pDeckTag = nullptr;
     QLabel* m_pSaved = nullptr;
     QButtonGroup* m_pSnapGroup = nullptr;
+    // MonDJ : VIEW Original | Restructured
+    QButtonGroup* m_pVueGroup = nullptr;
+    QWidget* m_pVueBox = nullptr;
+    int m_vueEtat = -1; // -1 inconnu, 0 pas de flip (grise), 1 flip
+    // en vue restructuree, la grille et les limites des sections ne se modifient pas :
+    // petit message et rien ne se passe
+    bool bloqueEnRestructure();
     QDoubleSpinBox* m_pBpm = nullptr;
     QLabel* m_pZoomLabel = nullptr;
     QLabel* m_pPosition = nullptr;

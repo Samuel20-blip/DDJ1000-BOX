@@ -62,13 +62,18 @@ DlgPrefWaveform::DlgPrefWaveform(
     // update the combobox.
     QVector<WaveformWidgetAbstractHandle> types = pFactory->getAvailableTypes();
     for (int i = 0; i < types.size(); ++i) {
-        if (types[i].getType() == WaveformWidgetType::Empty) {
+        // DDJ-1000BOX : une seule waveform, RGB sans OpenGL
+        if (types[i].getType() != WaveformWidgetType::RGB) {
             continue;
         }
         waveformTypeComboBox->addItem(types[i].getDisplayName(), types[i].getType());
     }
     // Sort the combobox items alphabetically
     waveformTypeComboBox->model()->sort(0);
+    // DDJ-1000BOX : plus de choix de type ni d'acceleration (toujours RGB sans OpenGL)
+    waveformTypeLabel->setVisible(false);
+    waveformTypeComboBox->setVisible(false);
+    useAccelerationCheckBox->setVisible(false);
 
     // Populate zoom options.
     for (int i = static_cast<int>(WaveformWidgetRenderer::s_waveformMinZoom);

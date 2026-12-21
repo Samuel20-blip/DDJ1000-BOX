@@ -417,6 +417,11 @@ bool WaveformWidgetFactory::setConfig(UserSettingsPointer config) {
 
     WaveformWidgetType::Type type = static_cast<WaveformWidgetType::Type>(
             m_config->getValueString(kWaveformTypeKey).toInt(&ok));
+    // DDJ-1000BOX : une seule waveform offerte, RGB sans OpenGL (meme si la config dit autre chose)
+    if (type != WaveformWidgetType::Empty) {
+        type = WaveformWidgetType::RGB;
+        ok = true;
+    }
     // Store the widget type on m_configType for later initialization.
     // We will initialize the objects later because of a problem with GL on QT 5.14.2 on Windows
     if (!ok || !setWidgetType(type, &m_configType)) {
@@ -1382,6 +1387,8 @@ WaveformWidgetBackend WaveformWidgetFactory::getBackendFromConfig() const {
     WaveformWidgetBackend backend = m_config->getValue(
             kHardwareAccelerationKey,
             preferredBackend());
+    // DDJ-1000BOX : jamais d'OpenGL pour les waveforms (ecrans noirs) : rendu logiciel seulement
+    backend = WaveformWidgetBackend::None;
 
     // Validate and reset an unsupported backend (from config)
     switch (backend) {
