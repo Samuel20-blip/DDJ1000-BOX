@@ -22,7 +22,7 @@ int main(int argc,char**argv){
   int sr; auto x=readWav(argv[1],sr); int mode=atoi(argv[3]); double beats=atof(argv[4]); double level=atof(argv[5]);
   double on= argc>6?atof(argv[6]):0, off= argc>7?atof(argv[7]):1e9;
   double r0=-1,r1=-1,l0=0,l1=0; if(argc>8) sscanf(argv[8],"%lf:%lf:%lf:%lf",&r0,&r1,&l0,&l1);
-  mondjfx::BeatFx fx; fx.init(sr);
+  mondjfx::BeatFx fx; fx.init(sr); if(getenv("EG")) fx.kEnigmaGain=atof(getenv("EG")); if(getenv("SB")) fx.kSpiralBoost=atof(getenv("SB"));
   const double beatSec=60.0/128.0; std::vector<float> y(x.size());
   const int B=512; size_t frames=x.size()/2; bool active=false;
   for(size_t f0=0;f0<frames;f0+=B){ int n=std::min<size_t>(B,frames-f0); double t=f0/(double)sr;

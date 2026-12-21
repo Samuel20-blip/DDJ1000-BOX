@@ -20,6 +20,9 @@
 //  PHASER       un balayage par BEAT, creux de 0,5 a 9 kHz, -22 dB, pics +6 dB.
 //  ENIGMA JET   resonance etroite qui balaie 0,6-2 kHz (un cycle = BEAT/4), le reste atteint.
 //  ROLL / SLIP ROLL  vraie boucle exacte de la longueur du BEAT, captee a l'appui.
+//  MOBIUS SAW/TRI  (mesure 21 dec.) : un son qui monte sans fin (ton de Shepard) AJOUTE a la
+//               musique, partiels a l'octave (~300/600/1200/2400 Hz), une octave en 5 s (SAW)
+//               ou 2,5 s (TRI) ; a 50 % environ -10 dB sous la musique.
 
 #include <algorithm>
 #include <array>
@@ -27,6 +30,11 @@
 #include <vector>
 
 namespace mondjfx {
+
+#ifndef MONDJ_ENIGMA_DRYPOW
+#define MONDJ_ENIGMA_DRYPOW 5.0
+#endif
+constexpr double kEnigmaDryPow = MONDJ_ENIGMA_DRYPOW;
 
 enum Mode {
     kLowCutEcho = 0,
@@ -40,7 +48,9 @@ enum Mode {
     kPhaser = 8,
     kSlipRoll = 9,
     kRoll = 10,
-    kNumModes = 11,
+    kMobiusSaw = 11,
+    kMobiusTri = 12,
+    kNumModes = 13,
 };
 
 constexpr double kPi = 3.14159265358979323846;
@@ -295,6 +305,10 @@ class BeatFx {
             case kRoll:
                 roll(xl, xr, yl, yr, L, periodSec, beats);
                 break;
+            case kMobiusSaw:
+            case kMobiusTri:
+                mobius(mode == kMobiusTri, xl, xr, yl, yr, L);
+                break;
             default:
                 break;
             }
@@ -405,8 +419,9 @@ class BeatFx {
             const double r = m_diff1[c].read(0.032 * m_sr);
             m_diff1[c].write(v);
             // (la couleur ajoute ~6 dB sur un son percussif : gains d'avant-couleur)
-            const double w = e1 * dbToGain(-20.0) + e2 * dbToGain(-30.0) +
-                    v * dbToGain(-21.0) + r * dbToGain(-31.0);
+            // DDJ-1000BOX (mesure 21 dec.) : +3 dB de plus dans les medium, comme Virtual DJ
+            const double w = (e1 * dbToGain(-20.0) + e2 * dbToGain(-30.0) +
+                    v * dbToGain(-21.0) + r * dbToGain(-31.0)) * kSpiralBoost;
             outv[c] = in[c] * dry + m_bp2[c].process(m_peak[c].process(w)) * wet;
         }
         yl = outv[0];
@@ -576,7 +591,11 @@ class BeatFx {
             const double v = m_comb[c].read(std::max(1.0, dMs * 0.001 * m_sr));
             m_comb[c].write(band + 0.6 * v);
             const double wetv = kEnigmaGain * (band + 0.5 * v) + 0.03 * in[c];
-            outv[c] = in[c] * (1.0 - L) + wetv * L;
+            // DDJ-1000BOX (mesure 21 dec.) : a 50 % Virtual DJ ne garde presque plus rien hors
+            // de la resonance (-20 dB) ; le sec part vite, la resonance prend la place
+            const double dry = std::pow(1.0 - L, kEnigmaDryPow);
+            const double wl = std::min(1.0, 2.0 * L);
+            outv[c] = in[c] * dry + wetv * wl;
         }
         yl = outv[0];
         yr = outv[1];
@@ -625,12 +644,55 @@ class BeatFx {
         yr = outv[1];
     }
 
+    // MOBIUS : ton de Shepard. 8 partiels a l'octave au-dessus de 75 Hz qui montent ensemble ;
+    // a la fin d'une octave chaque partiel reprend la place de celui du dessus (pas de saut).
+    // Volume des partiels : cloche sur l'echelle des octaves, centree vers 800 Hz.
+    void mobius(bool tri, double xl, double xr, double& yl, double& yr, double L) {
+        const double periode = tri ? kMobiusTriSec : kMobiusSawSec;
+        m_mobPhase += 1.0 / (periode * m_sr);
+        if (m_mobPhase >= 1.0) {
+            m_mobPhase -= 1.0;
+            for (int k = kMobPartials - 1; k > 0; --k) {
+                m_mobOsc[k] = m_mobOsc[k - 1];
+            }
+            m_mobOsc[0] = 0.0;
+        }
+        double s = 0.0;
+        for (int k = 0; k < kMobPartials; ++k) {
+            const double oct = k + m_mobPhase;                 // octaves au-dessus de 75 Hz
+            const double f = 75.0 * std::pow(2.0, oct);
+            m_mobOsc[k] += f / m_sr;
+            m_mobOsc[k] -= std::floor(m_mobOsc[k]);
+            const double d = (oct - kMobCentreOct) / kMobLargeurOct;
+            const double a = std::exp(-0.5 * d * d);
+            double w = std::sin(2.0 * kPi * m_mobOsc[k]);
+            if (tri) {
+                // un peu plus brillant (onde plus triangulaire)
+                w += 0.11 * std::sin(6.0 * kPi * m_mobOsc[k]);
+            }
+            s += a * w;
+        }
+        const double g = kMobiusGain * 2.0 * L;    // 50 % = niveau mesure, 100 % = +6 dB
+        yl = xl + g * s;
+        yr = xr + g * s;
+    }
+    static constexpr int kMobPartials = 8;
+    double m_mobPhase = 0.0;
+    double m_mobOsc[kMobPartials] = {};
+
   public:
+    // MOBIUS (mesure sur Virtual DJ)
+    double kMobiusSawSec = 5.0;
+    double kMobiusTriSec = 2.5;
+    double kMobCentreOct = 3.4;   // 75 Hz * 2^3.4 ~ 800 Hz
+    double kMobLargeurOct = 1.1;
+    double kMobiusGain = 0.03;
     // reglages calibres hors ligne contre Virtual DJ
     double kReverbWet = 0.25;
     double kPhaserFb = 0.5;
     double kPhaserGain = 1.1;
     double kEnigmaGain = 2.5;
+    double kSpiralBoost = 2.2;
     double kFlangerMinMs = 0.05;
     double kFlangerMaxMs = 2.6;
     double kPhaserLo = 480.0;

@@ -31,7 +31,7 @@
     // Chaque position Pioneer -> jusqu'a 3 effets [index, {parametre: valeur}]
     // Parametres : Filtre 1=passe-bas 3=passe-haut ; Echo 2=retour 3=ping-pong 4=envoi
     // BEAT FX : les positions de la roulette jouent l'effet « MonDJ Beat FX » (mesure sur
-    // Virtual DJ) ; PITCH = Pitch shift de Mixxx ; MOBIUS = flanger pilote par le script.
+    // Virtual DJ) ; PITCH = Pitch shift de Mixxx ; MOBIUS = son qui monte sans fin (MonDJ).
     // {mondj: n} = mode n de l'effet MonDJ (voir mondjbeatfxdsp.h).
     var BEAT_FX_COMBO = {
         "LOW CUT ECHO": {mondj: 0},
@@ -44,14 +44,15 @@
         "FLANGER": {mondj: 7},
         "PHASER": {mondj: 8},
         "PITCH": [[E.pitch, {}]],
-        // MOBIUS : le balayage du flanger est pilote par le script (voir mobius()),
-        // en dents de scie (SAW : monte puis repart) ou en triangle (TRI : monte et redescend)
-        "MOBIUS SAW": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
-        "MOBIUS TRI": [[E.flanger, {parameter1: 0, parameter2: 0, parameter4: 0.75, parameter5: 0.85}]],
+        // MOBIUS (mesure sur Virtual DJ le 21 dec.) : un son qui monte sans fin ajoute a la
+        // musique ; SAW une octave en 5 s, TRI en 2,5 s
+        "MOBIUS SAW": {mondj: 11},
+        "MOBIUS TRI": {mondj: 12},
         "SLIP ROLL": {mondj: 9},
         "ROLL": {mondj: 10},
     };
     var EST_ROLL = {"SLIP ROLL": true, "ROLL": true};
+    // (le Beat Crusher est retire : son pad devient un VINYL BRAKE, voir plus bas)
     var PAD_UNITE = {3: [E.echo, E.reverb, E.flanger], 4: [E.phaser, E.bitcrusher, E.tremolo]};
     // Bouton "meta" de chaque effet. Il pilote le parametre principal (envoi de l'echo et
     // de la reverb, mix du flanger, profondeur du tremolo...). A 0, l'effet ne fait rien :
@@ -67,7 +68,8 @@
     // Valeurs normalisees 0..1.
     var REGLAGES = {};
     REGLAGES[E.echo] = {parameter2: 0.55, parameter3: 0, parameter4: 1};                       // retour, envoi
-    REGLAGES[E.reverb] = {parameter1: 0.45, parameter2: 0.7, parameter3: 0.45, parameter4: 0.55}; // duree, bande, amorti, envoi
+    // REVERB (Pad FX) : plus forte, comme Virtual DJ (mesure 21 dec. : +5 dB, graves et aigus)
+    REGLAGES[E.reverb] = {parameter1: 0.55, parameter2: 0.8, parameter3: 0.35, parameter4: 0.85}; // duree, bande, amorti, envoi
     REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
     REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
     REGLAGES[E.tremolo] = {parameter1: 1, parameter4: 0.7};                                     // profondeur
@@ -336,10 +338,44 @@
     };
     var holdDeBase = P.holdUnit;
     P.holdUnit = function(deck, unite, slot) {
+        if (queueReverb.timer && unite === queueReverb.unite) {
+            finirQueue();                           // on reappuie pendant la queue : on repart net
+        }
         if (unite === 3 && slot === 1) {           // pad ECHO : duree choisie dans la skin
             engine.setValue("[EffectRack1_EffectUnit3_Effect1]", "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.5));
         }
         holdDeBase.apply(P, arguments);
+        queueReverb.tenue[unite] = slot;           // apres : la base peut relacher l'ancien pad
+    };
+
+    // PAD REVERB : quand on lache le pad, la reverb n'est plus nourrie mais sa queue continue
+    // de s'eteindre doucement (~2,5 s) au lieu de s'arreter sec ; ensuite l'unite est rendue.
+    var QUEUE_REVERB_MS = 2500;
+    var queueReverb = {timer: 0, unite: 0, groupe: "", envoi: 0, tenue: {}};
+    function finirQueue() {
+        if (queueReverb.timer) { engine.stopTimer(queueReverb.timer); }
+        queueReverb.timer = 0;
+        engine.setValue(queueReverb.groupe, "parameter4", queueReverb.envoi);
+        releaseDeBase.call(P, queueReverb.unite);
+    }
+    var releaseDeBase = P.releaseUnit;
+    P.releaseUnit = function(unite) {
+        var slot = queueReverb.tenue[unite];
+        delete queueReverb.tenue[unite];
+        var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + slot + "]";
+        if (slot && P.heldUnits[unite] && engine.getValue(g, "loaded_effect") === E.reverb) {
+            if (queueReverb.timer) { finirQueue(); }
+            queueReverb.unite = unite;
+            queueReverb.groupe = g;
+            queueReverb.envoi = engine.getValue(g, "parameter4");
+            engine.setValue(g, "parameter4", 0);    // plus d'entree : seule la queue reste
+            queueReverb.timer = engine.beginTimer(QUEUE_REVERB_MS, function() {
+                queueReverb.timer = 0;
+                finirQueue();
+            }, true);
+            return;
+        }
+        releaseDeBase.apply(P, arguments);
     };
 
     // ---- Bouton rond : un clic = LOAD, double clic = INSTANT DOUBLE -----------------
@@ -542,7 +578,7 @@
     function mobius(on) {
         var nom = positionNom() || "";
         if (mob.timer) { engine.stopTimer(mob.timer); mob.timer = 0; }
-        if (!on || nom.indexOf("MOBIUS") !== 0) { return; }
+        if (!on || nom.indexOf("MOBIUS") !== 0 || estMondj()) { return; }   // MOBIUS MonDJ : rien a piloter
         var dent = nom === "MOBIUS SAW";
         mob.phase = 0;
         mob.timer = engine.beginTimer(25, function() {
@@ -897,6 +933,19 @@
         engine.setParameter(UNITE_ECHO, "mix", echoOut.mix);
         echoOut = {};
     }
+
+    // Le Beat Crusher est retire (demande de l'utilisateur) : son pad devient un VINYL BRAKE
+    [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
+        P.padFx[mode].forEach(function(page) {
+            page.forEach(function(entree) {
+                if (entree.unit === 4 && entree.slot === 2) {
+                    delete entree.unit;
+                    delete entree.slot;
+                    entree.brake = true;
+                }
+            });
+        });
+    });
 
     // Le 4e pad "toute l'unite 3" devient ECHO OUT
     [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {

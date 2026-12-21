@@ -249,7 +249,7 @@ def centre():
 # ------------------------------------------------------------------ pads (synchronises avec le DDJ)
 PAD_LBL = {
     "padfx1": ["ECHO", "REVERB", "FLANGER", "ECHO OUT", "ROLL 1/16", "ROLL 1/8", "ROLL 1/4", "ROLL 1/2"],
-    "padfx2": ["BRAKE", "SPINBACK", "REVERSE", "ROLL 3/4", "PHASER", "BITCRUSH", "TREMOLO", "UNIT 4"],
+    "padfx2": ["BRAKE", "SPINBACK", "REVERSE", "ROLL 3/4", "PHASER", "VINYL BRAKE", "TREMOLO", "UNIT 4"],
     "keyboard": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
     "keyshift": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
 }
