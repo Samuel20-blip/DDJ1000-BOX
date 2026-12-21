@@ -1,7 +1,5 @@
 #include "engine/enginemixer.h"
 
-#include <cmath>
-
 #include <algorithm>
 #include <memory>
 
@@ -820,18 +818,6 @@ void EngineMixer::applyMainEffects(std::size_t bufferSize) {
     if (m_pEngineEffectsManager) {
         GroupFeatureState mainFeatures;
         mainFeatures.gain = m_pMainGain->get();
-        // DDJ-1000BOX : le Master n'a pas de grille ; on lui donne le tempo et la phase du
-        // deck qui joue (le premier qui avance a vitesse normale), pour que les Beat FX
-        // sur MASTER suivent la musique au lieu d'un BPM fixe.
-        for (const ChannelInfo* pInfo : std::as_const(m_activeChannels)) {
-            const GroupFeatureState& f = pInfo->m_features;
-            if (f.beat_length.has_value() && f.beat_length->seconds > 0.05 &&
-                    std::abs(f.beat_length->scratch_rate) > 0.5) {
-                mainFeatures.beat_length = f.beat_length;
-                mainFeatures.beat_fraction_buffer_end = f.beat_fraction_buffer_end;
-                break;
-            }
-        }
         m_pEngineEffectsManager->processPostFaderInPlace(m_mainHandle.handle(),
                 m_mainHandle.handle(),
                 m_main.data(),

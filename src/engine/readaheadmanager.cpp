@@ -131,8 +131,6 @@ SINT ReadAheadManager::getNextSamples(double dRate,
         if (m_pRateControl) {
             m_pRateControl->notifyWrapAround(loopTriggerPosition, targetPosition);
         }
-        // DDJ-1000BOX : saut du flip -> la position slip suit
-        m_pLoopingControl->mondjTriggerReached(loopTriggerPosition, targetPosition);
         // TODO probably also useful for hotcue_X_indicator in CueControl::updateIndicators()
 
         // Jump to other end of loop or track.
