@@ -502,6 +502,12 @@ void EngineBuffer::setNewPlaypos(mixxx::audio::FramePos position) {
     }
 
     m_playPos = position;
+    // DDJ-1000BOX : slip laisse allume : un deplacement fait platine ARRETEE (CUE, chargement,
+    // clic, retour au debut) deplace aussi la position slip. Avant, elle restait a l'ancien
+    // endroit (parfois la fin de la piste) : compteurs a -0:00 et piste qui clignote en rouge.
+    if (m_bSlipEnabledProcessing && !m_playButton->toBool()) {
+        m_slipPos = position;
+    }
 
     if (m_rate_old != 0.0) {
         // Before seeking, read extra buffer for crossfading
