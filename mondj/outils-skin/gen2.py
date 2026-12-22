@@ -269,10 +269,8 @@ def pads(d):
     ch = f"[Channel{d}]"
 
     def case(i, cell):
-        # (21 dec. soir) SizePolicy « i » : les 4 cases d'une rangee ont toutes la meme largeur,
-        # quel que soit leur contenu (avant, la mini barre elargissait ECHO et ECHO OUT)
-        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>i,me</SizePolicy>"
-                f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>i,me</SizePolicy>"
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
+                f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
                 f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
 
@@ -309,7 +307,9 @@ def pads(d):
                       obj="PadBar", size="0i,12f")
         else:
             barre = label("", "PadBarVide", "0i,12f")
-        return V(label(nom, obj, "0i,0me") + barre + label("", "PadBas", "0i,3f"), obj="PadBox", policy="i,me")
+        # la case elle-meme reste « me » (min-width egale pour toutes, dans le QSS) ; seul son
+        # contenu ignore sa largeur : les 4 cases d'une rangee ont donc la meme largeur
+        return V(label(nom, obj, "0i,0me") + barre + label("", "PadBas", "0i,3f"), obj="PadBox", policy="me,me")
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
            "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
@@ -684,7 +684,7 @@ WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* PAD FX (21 dec. soir) : nom remonte, mini barre < valeur > dessous (meme ligne partout) */
-#PadBox { background-color: #1d1e23; border-radius: 5px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+#PadBox { background-color: #1d1e23; border-radius: 5px; min-width: 40px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
 #PadBox WLabel { background-color: transparent; border-radius: 0px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
 #PadBar { qproperty-layoutContentsMargins: rect(6 0 6 0); qproperty-layoutSpacing: 0; }
 #PadBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
