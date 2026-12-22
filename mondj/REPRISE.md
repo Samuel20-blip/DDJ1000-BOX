@@ -190,3 +190,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   dernier temps ; unite en Dry+Wet pour le reverb, sec/humide pour flanger/phaser.
   A FAIRE au prochain allegement (version compilee) : retirer les modes MonDJ 4 (reverb), 7 (flanger),
   8 (phaser) de mondjbeatfxdsp, devenus inutilises.
+
+## 22 dec. 17 h 15 (v82)
+- Decks 1/3 et 2/4 : l'affichage suit le deck que le DDJ joue (suivreDeck) ; a l'ouverture, essai de
+  remise du DDJ sur DECK 1/2 (note 0x72 en sortie, NON CONFIRME). Le DDJ envoie toujours la note du
+  canal 3 ou 4 pour DECK, jamais l'etat.
+- Journal « REGLAGES » (DIAG_REGLAGES) : flanger / phaser, pad contre BEAT FX. A couper apres comparaison.
+- Skin : « T » enleve dans les selecteurs de temps des pads.

@@ -2270,7 +2270,22 @@
     // [Skin],mondj_cote_g = 0 (deck 1) ou 1 (deck 3) ; [Skin],mondj_cote_d = 0 (deck 2) ou 1 (deck 4)
     var deckSelectDeBase = P.deckSelect;
     var deckAppui = {};
+    var remiseDecks = 0;
+    // (22 dec.) Le DDJ ne dit pas quel deck est choisi (il envoie toujours la note du deck 3 ou
+    // 4) : l'affichage suit donc le deck que le DDJ joue vraiment, des le premier geste.
+    function suivreDeck(deck) {
+        if (!(deck >= 1 && deck <= 4)) { return; }
+        var cle = deck % 2 ? "mondj_cote_g" : "mondj_cote_d";
+        var voulu = deck > 2 ? 1 : 0;
+        if ((engine.getValue("[Skin]", cle) > 0 ? 1 : 0) === voulu) { return; }
+        // la jog peut encore tourner sur l'ancien deck juste apres un appui sur DECK
+        if (deckAppui[cle] && Date.now() - deckAppui[cle] < 400) { return; }
+        engine.setValue("[Skin]", cle, voulu);
+        console.log("[MonDJ] affichage corrige : le DDJ joue le deck " + deck);
+    }
     P.deckSelect = function(channel, control, value, status) {
+        console.log("[MonDJ] bouton DECK recu : status 0x" + status.toString(16) + ", valeur " + value);
+        if (Date.now() - remiseDecks < 500) { return; }   // echo de notre remise a DECK 1 / 2
         // Le bouton DECK du DDJ envoie 127 a l'appui et 0 au relachement : seul l'appui compte.
         // Si le message vient du deck deja affiche de ce cote, on bascule (1 <-> 3, 2 <-> 4) ;
         // s'il vient de l'autre deck, on affiche celui-la.
@@ -2429,4 +2444,91 @@
                 return original.apply(P, arguments);
             };
         });
+
+    // ---- (22 dec.) AFFICHAGE : suit le deck que le DDJ joue vraiment (voir suivreDeck) ------
+    // Seulement les commandes qui changent avec le bouton DECK ; pas les tranches du mixeur
+    // (CUE casque, crossfader), ni les etats que le DDJ envoie de lui-meme (tempo, vinyle, SHIFT).
+    ["play", "cue", "sync", "syncMaster", "loopIn", "loopOut", "loopHalve", "loopDouble", "beatLoop4",
+        "loopActive", "padMode", "quantize", "slip", "slipReverse", "reverse", "masterTempo", "memory",
+        "cueCallBack", "cueCallForward", "searchBack", "searchForward", "jumpToStart", "jogTouch",
+        "jogScratch", "jogBend", "jogRing"].forEach(function(nom) {
+        var base = P[nom];
+        if (typeof base !== "function") { return; }
+        P[nom] = function(_channel, _control, value, _status, group) {
+            if (value) { suivreDeck(P.deckFromGroup(group)); }
+            return base.apply(P, arguments);
+        };
+    });
+    var padSuivi = P.pad;
+    P.pad = function(_channel, _control, value, status) {
+        // pads : canaux 8 a 15, deux par deck (normal, SHIFT)
+        if (value) { suivreDeck(Math.floor(((status & 0x0F) - 7) / 2) + 1); }
+        return padSuivi.apply(P, arguments);
+    };
+    var loadSuivi = P.browsePress;
+    P.browsePress = function(_channel, control, value) {
+        if (value) { suivreDeck(control - P.mixerNote.browseLoad + 1); }
+        return loadSuivi.apply(P, arguments);
+    };
+    var initDecks = P.init;
+    P.init = function() {
+        initDecks.apply(P, arguments);
+        // essai : remettre le DDJ sur DECK 1 et 2 a l'ouverture (la sortie MIDI s'ouvre apres init)
+        engine.beginTimer(1500, function() {
+            remiseDecks = Date.now();
+            midi.sendShortMsg(0x92, 0x72, 0x00);
+            midi.sendShortMsg(0x93, 0x72, 0x00);
+            midi.sendShortMsg(0x90, 0x72, 0x7F);
+            midi.sendShortMsg(0x91, 0x72, 0x7F);
+            console.log("[MonDJ] DDJ : remise sur DECK 1 et 2 demandee");
+        }, true);
+    };
+
+    // ---- (22 dec.) JOURNAL DES REGLAGES : FLANGER / PHASER, pad contre BEAT FX ---------------
+    // Ecrit tous les reglages de l'effet et de son unite des qu'il joue, puis a chaque
+    // changement. Ne modifie rien. A mettre a false quand la comparaison est finie.
+    var DIAG_REGLAGES = true;
+    var diagReglages = {};
+    function lireReglages(unite) {
+        var u = "[EffectRack1_EffectUnit" + unite + "]";
+        var r2 = function(v) { return Math.round(v * 1000) / 1000; };
+        var decks = P.routingGroups().filter(function(gr) {
+            return engine.getValue(u, "group_" + gr + "_enable") > 0;
+        });
+        var t = "mix=" + r2(engine.getParameter(u, "mix")) + " mode=" + engine.getValue(u, "mix_mode")
+            + " super1=" + r2(engine.getValue(u, "super1")) + " vers=" + decks.join(",");
+        var trouve = "";
+        for (var i = 1; i <= 3; i++) {
+            var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + i + "]";
+            var eff = engine.getValue(g, "loaded_effect");
+            if (!eff || engine.getValue(g, "enabled") <= 0) { continue; }
+            var nom = eff === E.flanger ? "FLANGER" : eff === E.phaser ? "PHASER" : "";
+            if (nom) { trouve = nom; }
+            t += " | case" + i + " " + (nom || "effet " + eff) + " meta=" + r2(engine.getValue(g, "meta"));
+            var n = engine.getValue(g, "num_parameters");
+            for (var p = 1; p <= n; p++) { t += " p" + p + "=" + r2(engine.getValue(g, "parameter" + p)); }
+            var nb = engine.getValue(g, "num_button_parameters");
+            for (var b = 1; b <= nb; b++) { t += " b" + b + "=" + engine.getValue(g, "button_parameter" + b); }
+        }
+        return trouve ? trouve + " " + t : "";
+    }
+    if (DIAG_REGLAGES) {
+        var initReglages = P.init;
+        P.init = function() {
+            initReglages.apply(P, arguments);
+            engine.beginTimer(200, function() {
+                [1, 3, 4].forEach(function(unite) {
+                    var joue = unite === 1 ? P.beatFx.on : !!P.heldUnits[unite];
+                    var t = joue ? lireReglages(unite) : "";
+                    if (t === (diagReglages[unite] || "")) { return; }
+                    diagReglages[unite] = t;
+                    if (t) {
+                        console.log("[MonDJ] REGLAGES " + (unite === 1 ? "BEAT FX " : "PAD ") + t
+                            + (unite === 1 ? " | temps DDJ=" + P.beatValue() + " cible=" + P.beatFx.target : "")
+                            + " | bpm=" + bpmCible());
+                    }
+                });
+            });
+        };
+    }
 })();

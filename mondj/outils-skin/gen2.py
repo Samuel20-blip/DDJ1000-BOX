@@ -318,13 +318,13 @@ def pads(d):
         # contenu ignore sa largeur : les 4 cases d'une rangee ont donc la meme largeur
         return V(label(nom, obj, "0e,0e") + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e")
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
-           "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
-           "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
-           "VINYL BRAKE": ("mondj_vinyl_len", ["1 T", "2 T", "4 T", "8 T"]),
+           "ECHO OUT": ("mondj_echoout", ["2", "4", "8"]),
+           "SPINBACK": ("mondj_spin", ["2", "4", "8"]),
+           "VINYL BRAKE": ("mondj_vinyl_len", ["1", "2", "4", "8"]),
            "FILTER LFO": ("mondj_lfo", ["1/2", "1", "2", "4"]),
            # (21 dec. 23 h 15) selecteurs de temps, comme les Beat FX
-           "REVERB": ("mondj_reverb", ["2 T", "4 T", "8 T"]),
-           "FLANGER": ("mondj_flanger", ["1 T", "2 T", "4 T", "8 T", "16 T"]),
+           "REVERB": ("mondj_reverb", ["2", "4", "8"]),
+           "FLANGER": ("mondj_flanger", ["1", "2", "4", "8", "16"]),
            "PHASER": ("mondj_phaser", ["1/4", "1/2", "1", "2", "4"])}
     fx1 = [fxcase(t, f"PadFx{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
     pages.append(grid(fx1))
