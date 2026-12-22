@@ -181,3 +181,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 22 h 58 : pad Reverb plus clair pour les vocaux (decay 0.70, bandwidth 0.70, damping 0.60, envoi 0.48) ;
   reverb du spin back garde a 0.19. A FAIRE quand le pad Reverb sera au gout du DJ : porter le meme
   reverb et le flanger du pad dans le Beat FX (nouvelle version compilee).
+- 23 h 10 : montee du pad Reverb en S sur 0,25 s jusqu'a 90 %, puis glisse a 100 % sur 1 s (pas de 20 ms).

@@ -450,11 +450,21 @@
             var pas = 0;
             monteeReverb = {groupe: gr, cible: cible, timer: 0};
             engine.setParameter(gr, "parameter4", 0);
-            monteeReverb.timer = engine.beginTimer(50, function() {
+            // (21 dec. 23 h 10) courbe en S sur 0,25 s jusqu'a 90 % (pas de bosse au sommet),
+            // puis glisse lente jusqu'a 100 % sur 1 s pendant que la queue se remplit ; pas de 20 ms
+            monteeReverb.timer = engine.beginTimer(20, function() {
                 pas += 1;
-                var x = Math.min(1, pas / 7);                        // 7 x 50 ms = 0,35 s
-                engine.setParameter(gr, "parameter4", cible * x * x);  // doux au debut
-                if (x >= 1) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
+                var t = pas * 20;
+                var v;
+                if (t <= 250) {
+                    var x = t / 250;
+                    v = 0.9 * x * x * (3 - 2 * x);
+                } else {
+                    var y = Math.min(1, (t - 250) / 1000);
+                    v = 0.9 + 0.1 * y * y * (3 - 2 * y);
+                }
+                engine.setParameter(gr, "parameter4", cible * v);
+                if (t >= 1250) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
             });
         }
     };
