@@ -1011,6 +1011,14 @@
             });
         });
     });
+    // (21 dec. soir, journal des pads) Le DDJ peut etre sur la PAGE 2 d'un mode PAD FX (appui
+    // double sur le bouton du mode) sans que rien ne l'indique : la skin affichait les noms de
+    // la page 1 pendant que la page 2 jouait (ECHO = phaser, REVERB = vinyl brake, FLANGER =
+    // tremolo, rolls 1/32, 1, 2, 4). Les deux pages font maintenant la meme chose, celle qui
+    // est ecrite a l'ecran.
+    [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
+        P.padFx[mode][1] = P.padFx[mode][0];
+    });
     var padEffectDeBase = P.padEffect;
     P.padEffect = function(deck, entree, value) {
         if (entree.echoOut) {
