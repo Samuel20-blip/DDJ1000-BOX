@@ -76,7 +76,7 @@
     // retour aux reglages d'avant ; la queue au relachement est gardee)
     // (21 dec. 22 h 30 : « on dirait une usine ; je veux une cathedrale ») : queue plus longue,
     // aigus beaucoup plus amortis et bande plus basse (le metallique vient des aigus)
-    REGLAGES[E.reverb] = {parameter1: 0.62, parameter2: 0.42, parameter3: 0.82, parameter4: 0.38}; // duree, bande, amorti, envoi
+    REGLAGES[E.reverb] = {parameter1: 0.70, parameter2: 0.70, parameter3: 0.60, parameter4: 0.48}; // duree, bande, amorti, envoi (21 dec. 22 h 58 : la voix entre au complet, queue plus claire)
     // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
     REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius) -- reglages d'avant (plus chauds)
     // PHASER (21 dec. soir : « ne va pas assez chercher dans les mids et les lows ») : balayage
@@ -666,7 +666,7 @@
             if (monteeReverb.timer) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
             engine.setParameter(grv, "parameter4", 0);
         }
-        var cibleSpin = REGLAGES[E.reverb].parameter4 * 0.5;
+        var cibleSpin = 0.19;   // (21 dec.) reverb du spin back inchange, malgre l'envoi plus fort du pad
         var gain0 = avant.gain * BACKSPIN_GAIN, t0 = Date.now();
         engine.setValue(g, "pregain", gain0);
         engine.setValue(g, "scratch2", SPIN_VITESSE);

@@ -178,3 +178,6 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   (ecarts mesures ~43 px des deux cotes) ; boucle centree sous les pads ; CUE au bord des pads.
 - Echo Out : un seul appui ; le temps en cours entre dans l'echo, coupe a la fin du temps
   (si < 1/4 de temps restant, le temps suivant au complet) ; relachement ignore.
+- 22 h 58 : pad Reverb plus clair pour les vocaux (decay 0.70, bandwidth 0.70, damping 0.60, envoi 0.48) ;
+  reverb du spin back garde a 0.19. A FAIRE quand le pad Reverb sera au gout du DJ : porter le meme
+  reverb et le flanger du pad dans le Beat FX (nouvelle version compilee).
