@@ -68,8 +68,8 @@ WPushButton#Small, WPushButton#Small[displayValue="0"] { background-color: #1d1e
 WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317; border: 1px solid #e8a317; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
-#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(8 0 8 0); }
-#PadRow { qproperty-layoutSpacing: 6; }
+#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
+#PadRow { qproperty-layoutSpacing: 5; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
@@ -84,8 +84,8 @@ WLabel#PadFx1 { color: #3ddcff; background-color: #1d1e23; } WLabel#PadFx2 { col
 WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
 WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
-#PadKey { background-color: #1d1e23; color: #b07aff; }
-#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; background-color: #1d1e23; }
+#PadKey { background-color: transparent; color: #b07aff; }
+#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }
@@ -106,9 +106,9 @@ WPushButton#Cue[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
-#PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid transparent; border-radius: 7px; }
+#PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid #3a3b42; border-radius: 7px; background-color: #1d1e23; }
 /* texte des pads plus fin pour l'anneau d'illumination */
-#PadRing WLabel, #PadRing WPushButton { font-size: 9px; font-weight: 600; }
+#PadRing WLabel, #PadRing WPushButton { font-size: 10px; font-weight: 600; }
 #PadCell[highlight="1"] #PadRing { border: 2px solid #ffffff; background-color: rgba(255, 255, 255, 40); }
 /* PAD MODE : toujours gris, comme EDITER */
 WPushButton#PadModeBtn, WPushButton#PadModeBtn[displayValue="0"], WPushButton#PadModeBtn[displayValue="1"] {
@@ -123,10 +123,10 @@ WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* PAD FX (21 dec. soir) : nom remonte, mini barre < valeur > dessous (meme ligne partout) */
-#PadFxBox { background-color: #1d1e23; border: 2px solid #3a3b42; border-radius: 7px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
-#PadFxBox WLabel { background-color: transparent; border-radius: 0px; font-size: 8px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
+#PadFxBox { background-color: transparent; border: none; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+#PadFxBox WLabel { background-color: transparent; border-radius: 0px; font-size: 9px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
 #PadBar { qproperty-layoutContentsMargins: rect(2 0 2 0); qproperty-layoutSpacing: 0; }
-#PadFxBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
+#PadFxBox WLabel#PadVal { font-size: 9px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
 #PadFxBox WLabel#PadBarVide, #PadFxBox WLabel#PadBas { padding: 0px; }
 WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; margin: 0px; min-width: 10px; max-width: 10px; }
 WPushButton#PadArr:hover { color: #ffffff; }
