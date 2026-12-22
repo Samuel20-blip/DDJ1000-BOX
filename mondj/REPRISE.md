@@ -197,3 +197,12 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   canal 3 ou 4 pour DECK, jamais l'etat.
 - Journal « REGLAGES » (DIAG_REGLAGES) : flanger / phaser, pad contre BEAT FX. A couper apres comparaison.
 - Skin : « T » enleve dans les selecteurs de temps des pads.
+
+## 22 dec. 17 h 45 (v83)
+- Beat FX REVERB / FLANGER / PHASER : cause trouvee dans le journal. Mixxx charge l'effet apres la fin du
+  script, avec ses valeurs d'usine : nos REGLAGES etaient perdus. reglerBfxCommePad() les renvoie apres
+  chargement (60 a 1000 ms, a ON, puis toutes les 500 ms).
+- MASTER : le moteur (TEST A) ne donne pas beat_length a l'effet -> temps convertis en secondes par le
+  mapping. METTRE MASTER_SANS_TEMPO = false avec une version compilee basee sur TEST D.
+- Decks a l'ouverture, comme Virtual DJ : l'affichage prend le deck du DDJ (canaux entendus dans les
+  positions envoyees a la connexion ; sinon demande 9F 09 7F). La remise par la note 0x72 ne marche pas : retiree.

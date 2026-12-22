@@ -974,8 +974,63 @@
             appliquerTemps(P.beatValue());
             if (P.beatFxPositions[position] === "PITCH") { appliquerPitch(); }
             afficherBeat();
+            if (effetDePad()) { planifierReglagesBfx(); }
         }
     }
+
+    // (22 dec.) REVERB / FLANGER / PHASER du BEAT FX : Mixxx charge l'effet APRES la fin de
+    // notre script, avec ses valeurs d'usine ; les reglages envoyes tout de suite etaient donc
+    // perdus (flanger : 6,4 ms de largeur au lieu de 0,8). On les renvoie une fois charge.
+    // (l'effet du BEAT FX choisi, si c'est un des trois effets de pad ; 0 sinon)
+    function effetDePad() {
+        var c = BEAT_FX_COMBO[positionNom()];
+        var eff = c && c.length ? c[0] : 0;
+        return eff === E.reverb || eff === E.flanger || eff === E.phaser ? eff : 0;
+    }
+    function reglerBfxCommePad() {
+        var eff = effetDePad();
+        if (!eff) { return; }
+        if (engine.getValue(SLOT_BFX, "loaded_effect") !== eff) {
+            journal("BEAT FX : effet pas encore charge, on recommence");
+            engine.setValue(SLOT_BFX, "loaded_effect", eff);
+            return;
+        }
+        if (engine.getValue(SLOT_BFX, "enabled") <= 0) { engine.setValue(SLOT_BFX, "enabled", 1); }
+        var reverbEnCours = eff === E.reverb && (bfxRev.montee || bfxRev.queue);
+        if (!reverbEnCours && Math.abs(engine.getParameter(SLOT_BFX, "meta") - 1) > 0.01) {
+            engine.setParameter(SLOT_BFX, "meta", 1);
+        }
+        var r = REGLAGES[eff];
+        Object.keys(r).forEach(function(k) {
+            if (reverbEnCours && k === "parameter4") { return; }   // l'envoi suit la montee / la queue
+            if (Math.abs(engine.getParameter(SLOT_BFX, k) - r[k]) > 0.002) {
+                engine.setParameter(SLOT_BFX, k, r[k]);
+            }
+        });
+        appliquerTemps(P.beatValue());
+    }
+    var reglagesBfxTimers = [];
+    function planifierReglagesBfx() {
+        reglagesBfxTimers.forEach(function(t) { engine.stopTimer(t); });
+        reglagesBfxTimers = [60, 200, 500, 1000].map(function(ms) {
+            var id = engine.beginTimer(ms, function() {
+                reglagesBfxTimers = reglagesBfxTimers.filter(function(t) { return t !== id; });
+                reglerBfxCommePad();
+            }, true);
+            return id;
+        });
+    }
+    // Sur MASTER (micro, sampler), le moteur ne donne pas le tempo a l'effet : il lit alors le
+    // temps en SECONDES. On convertit, et la conversion suit le BPM. A METTRE A false quand la
+    // version compilee donnera le tempo au MASTER (approche TEST D).
+    var MASTER_SANS_TEMPO = true;
+    function tempsPourEffet(temps) {
+        if (!MASTER_SANS_TEMPO || typeof P.beatFx.target === "number") { return temps; }
+        return Math.max(0.25, temps * 60 / Math.max(40, bpmCible()));
+    }
+    engine.beginTimer(500, function() {
+        if (P.beatFx.position !== null && P.beatFx.on && effetDePad()) { reglerBfxCommePad(); }
+    });
 
     // Regle le temps (delai de l'echo, vitesse du flanger, du phaser, de l'autopan) en temps.
     function appliquerTemps(temps) {
@@ -989,7 +1044,10 @@
             var eff = engine.getValue(g, "loaded_effect");
             var p = TEMPS[eff];
             if (p) {
-                engine.setValue(g, "parameter" + p, temps);
+                var tempsEff = eff === E.flanger || eff === E.phaser ? tempsPourEffet(temps) : temps;
+                if (Math.abs(engine.getValue(g, "parameter" + p) - tempsEff) > 0.005) {
+                    engine.setValue(g, "parameter" + p, tempsEff);
+                }
             }
             if (eff === E.tremolo) {
                 // TRANS : la vitesse du tremolo est en coupures par temps (1/temps)
@@ -1745,6 +1803,7 @@
             && engine.getValue(P.beatFxUnit, "enabled") > 0;
         arreterReverbBfx();
         if (!queue) {
+            if (on && effetDePad()) { reglerBfxCommePad(); }
             setBfxReverb.apply(P, arguments);
             if (on && P.rbConnecte && estReverbBfx()) { monterReverbBfx(); }
             return;
@@ -2270,7 +2329,6 @@
     // [Skin],mondj_cote_g = 0 (deck 1) ou 1 (deck 3) ; [Skin],mondj_cote_d = 0 (deck 2) ou 1 (deck 4)
     var deckSelectDeBase = P.deckSelect;
     var deckAppui = {};
-    var remiseDecks = 0;
     // (22 dec.) Le DDJ ne dit pas quel deck est choisi (il envoie toujours la note du deck 3 ou
     // 4) : l'affichage suit donc le deck que le DDJ joue vraiment, des le premier geste.
     function suivreDeck(deck) {
@@ -2285,7 +2343,6 @@
     }
     P.deckSelect = function(channel, control, value, status) {
         console.log("[MonDJ] bouton DECK recu : status 0x" + status.toString(16) + ", valeur " + value);
-        if (Date.now() - remiseDecks < 500) { return; }   // echo de notre remise a DECK 1 / 2
         // Le bouton DECK du DDJ envoie 127 a l'appui et 0 au relachement : seul l'appui compte.
         // Si le message vient du deck deja affiche de ce cote, on bascule (1 <-> 3, 2 <-> 4) ;
         // s'il vient de l'autre deck, on affiche celui-la.
@@ -2470,17 +2527,44 @@
         if (value) { suivreDeck(control - P.mixerNote.browseLoad + 1); }
         return loadSuivi.apply(P, arguments);
     };
+    // A L'OUVERTURE, comme Virtual DJ : afficher les decks ou se trouve le DDJ. Le DDJ ne le dit
+    // pas, mais il envoie la position de ses commandes (pitch, vinyle...) sur le canal du deck
+    // actif de chaque cote. On note les canaux entendus ; si un seul deck a parle, c'est lui.
+    var ouverture = {fin: 0, vus: {1: [], 2: [], 3: [], 4: []}};
+    ["tempo", "vinylState", "gridAdjustState", "gridSlideState", "shift"].forEach(function(nom) {
+        var base = P[nom];
+        if (typeof base !== "function") { return; }
+        P[nom] = function(_channel, _control, _value, _status, group) {
+            if (Date.now() < ouverture.fin) {
+                var vus = ouverture.vus[P.deckFromGroup(group)];
+                if (vus && vus.indexOf(nom) < 0) { vus.push(nom); }
+            }
+            return base.apply(P, arguments);
+        };
+    });
+    function decksOuverture(etape) {
+        var clair = true;
+        [1, 2].forEach(function(d) {
+            var a = ouverture.vus[d], b = ouverture.vus[d + 2];
+            // une commande entendue sur un seul des deux decks designe le deck actif
+            var seulA = a.filter(function(n) { return b.indexOf(n) < 0; }).length;
+            var seulB = b.filter(function(n) { return a.indexOf(n) < 0; }).length;
+            if (seulA && !seulB) { suivreDeck(d); } else if (seulB && !seulA) { suivreDeck(d + 2); } else { clair = false; }
+        });
+        console.log("[MonDJ] OUVERTURE " + etape + " : " + [1, 2, 3, 4].map(function(d) {
+            return "deck " + d + " = " + (ouverture.vus[d].join("+") || "rien");
+        }).join(" ; ") + (clair ? "" : " (pas clair)"));
+        return clair;
+    }
     var initDecks = P.init;
     P.init = function() {
+        ouverture.fin = Date.now() + 4000;
         initDecks.apply(P, arguments);
-        // essai : remettre le DDJ sur DECK 1 et 2 a l'ouverture (la sortie MIDI s'ouvre apres init)
         engine.beginTimer(1500, function() {
-            remiseDecks = Date.now();
-            midi.sendShortMsg(0x92, 0x72, 0x00);
-            midi.sendShortMsg(0x93, 0x72, 0x00);
-            midi.sendShortMsg(0x90, 0x72, 0x7F);
-            midi.sendShortMsg(0x91, 0x72, 0x7F);
-            console.log("[MonDJ] DDJ : remise sur DECK 1 et 2 demandee");
+            if (decksOuverture("1")) { return; }
+            // message non documente (wiki Mixxx) : demande au DDJ la position de ses commandes
+            midi.sendShortMsg(0x9F, 0x09, 0x7F);
+            engine.beginTimer(1000, function() { decksOuverture("2"); }, true);
         }, true);
     };
 
@@ -2495,18 +2579,21 @@
         var decks = P.routingGroups().filter(function(gr) {
             return engine.getValue(u, "group_" + gr + "_enable") > 0;
         });
-        var t = "mix=" + r2(engine.getParameter(u, "mix")) + " mode=" + engine.getValue(u, "mix_mode")
+        var t = "mix=" + Math.round(engine.getParameter(u, "mix") * 10) / 10 + " mode=" + engine.getValue(u, "mix_mode")
             + " super1=" + r2(engine.getValue(u, "super1")) + " vers=" + decks.join(",");
         var trouve = "";
         for (var i = 1; i <= 3; i++) {
             var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + i + "]";
             var eff = engine.getValue(g, "loaded_effect");
             if (!eff || engine.getValue(g, "enabled") <= 0) { continue; }
-            var nom = eff === E.flanger ? "FLANGER" : eff === E.phaser ? "PHASER" : "";
+            var nom = eff === E.flanger ? "FLANGER" : eff === E.phaser ? "PHASER" : eff === E.reverb ? "REVERB" : "";
             if (nom) { trouve = nom; }
             t += " | case" + i + " " + (nom || "effet " + eff) + " meta=" + r2(engine.getValue(g, "meta"));
             var n = engine.getValue(g, "num_parameters");
-            for (var p = 1; p <= n; p++) { t += " p" + p + "=" + r2(engine.getValue(g, "parameter" + p)); }
+            for (var p = 1; p <= n; p++) {
+                if (eff === E.reverb && p === 4) { continue; }     // l'envoi bouge sans arret
+                t += " p" + p + "=" + r2(engine.getValue(g, "parameter" + p));
+            }
             var nb = engine.getValue(g, "num_button_parameters");
             for (var b = 1; b <= nb; b++) { t += " b" + b + "=" + engine.getValue(g, "button_parameter" + b); }
         }
