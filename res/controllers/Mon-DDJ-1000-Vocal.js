@@ -74,7 +74,7 @@
     // REVERB (Pad FX) : plus forte, comme Virtual DJ (mesure 21 dec. : +5 dB, graves et aigus)
     // (21 dec. soir : la version « plus forte » etait trop agressive, trop d'attaques :
     // retour aux reglages d'avant ; la queue au relachement est gardee)
-    REGLAGES[E.reverb] = {parameter1: 0.45, parameter2: 0.7, parameter3: 0.45, parameter4: 0.55}; // duree, bande, amorti, envoi
+    REGLAGES[E.reverb] = {parameter1: 0.35, parameter2: 0.7, parameter3: 0.45, parameter4: 0.45}; // duree (moins de room), bande, amorti, envoi (moins haut)
     // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
     REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.3, parameter5: 0.5, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
     REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
@@ -379,7 +379,7 @@
             engine.setParameter(gr, "parameter4", 0);
             monteeReverb.timer = engine.beginTimer(50, function() {
                 pas += 1;
-                var x = Math.min(1, pas / 20);                       // 20 x 50 ms = 1 s
+                var x = Math.min(1, pas / 12);                       // 12 x 50 ms = 0,6 s
                 engine.setParameter(gr, "parameter4", cible * x * x);  // doux au debut
                 if (x >= 1) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
             });
@@ -501,10 +501,23 @@
         if (spinback) {
             if (!value || spinFin[deck]) { return; }
             var bpm = engine.getValue(g, "bpm") || 120;
+            var dureeMs = Math.round(SPINBACK_TEMPS * 60000 / bpm);
             padTrickBase(deck, true, 127);
-            spinFin[deck] = engine.beginTimer(Math.round(SPINBACK_TEMPS * 60000 / bpm), function() {
+            // reverb du pad pendant le spin back (sa queue continue apres)
+            var avecReverb = !P.heldUnits[3];
+            if (avecReverb) { P.holdUnit(deck, 3, 2); }
+            // fondu du volume jusqu'au silence sur les 4 temps (courbe douce)
+            var gain0 = engine.getValue(g, "pregain"), t0 = Date.now();
+            var fondu = engine.beginTimer(40, function() {
+                var x = Math.min(1, (Date.now() - t0) / dureeMs);
+                engine.setValue(g, "pregain", gain0 * Math.pow(1 - x, 1.6));
+                if (x >= 1) { engine.stopTimer(fondu); fondu = 0; }
+            });
+            spinFin[deck] = engine.beginTimer(dureeMs, function() {
                 spinFin[deck] = 0;
-                padTrickBase(deck, true, 0);
+                if (fondu) { engine.stopTimer(fondu); }
+                padTrickBase(deck, true, 0);            // la musique repart a sa place (slip)
+                if (avecReverb && P.heldUnits[3]) { P.releaseUnit(3); }   // queue de reverb
             }, true);
             return;
         }
@@ -514,6 +527,7 @@
         var g = groupe(deck);
         var etat = P.deck[deck];
         if (value) {
+            etat.rampeLancee = false;           // (21 dec.) sinon le code du jog croyait a une fin de backspin
             if (!etat.truc) {
                 etat.truc = {play: engine.getValue(g, "play"), slip: engine.getValue(g, "slip_enabled"),
                     keylock: engine.getValue(g, "keylock"), gain: engine.getValue(g, "pregain")};
@@ -533,15 +547,19 @@
         lancer(deck, spinback, false);
         var r = etat.truc;
         if (r.play) { engine.setValue(g, "play", 1); }
-        engine.setValue(g, "slip_enabled", r.slip);
         engine.setValue(g, "keylock", r.keylock);
         engine.setValue(g, "pregain", r.gain);
         etat.truc = null;
         etat.trucActif = undefined;
+        if (r.slip) {
+            retourSlip(deck, "fin du brake / spin back");   // slip deja allume : on revient a sa place
+        } else {
+            engine.setValue(g, "slip_enabled", 0);           // eteindre le slip ramene a sa place
+        }
     }
     function lancer(deck, spinback, on) {
         if (spinback) {
-            engine.spinback(deck, on, 1.4, -6);      // plus long et plus lent que par defaut (1.8, -10)
+            engine.spinback(deck, on, 1.8, -10);     // depart rapide qui ralentit (comme a la main)
         } else {
             engine.brake(deck, on, 0.35);           // freinage de vinyle (defaut 1.0 = arret sec)
         }
@@ -1059,6 +1077,17 @@
     [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
         P.padFx[mode][1] = P.padFx[mode][0];
     });
+    // ROLLS (21 dec. soir) : le dernier pad appuye prend la main tout de suite (1/2 tenu puis
+    // 1/4 : le 1/4 part sans trou ; lacher le 1/4 rend le 1/2). On passe par les commandes
+    // beatlooproll_<taille>_activate de Mixxx, qui s'empilent. 3/4 et 3/2 n'en ont pas.
+    var TAILLES_ROLL = [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
+    var rollDeBase = P.padRoll;
+    P.padRoll = function(deck, beats, value) {
+        if (TAILLES_ROLL.indexOf(beats) === -1) {
+            return rollDeBase.apply(P, arguments);
+        }
+        engine.setValue(groupe(deck), "beatlooproll_" + beats + "_activate", value ? 1 : 0);
+    };
     var padEffectDeBase = P.padEffect;
     P.padEffect = function(deck, entree, value) {
         if (entree.echoOut) {
@@ -1497,6 +1526,10 @@
     var watchFreeSpinDeBase = P.watchFreeSpin;
     P.watchFreeSpin = function(deck, now) {
         var etat = P.deck[deck];
+        if (etat && etat.truc) {             // brake / spin back de pad en cours : on n'y touche pas
+            etat.rampeLancee = false;
+            return;
+        }
         if (etat && etat.freeSpin && etat.freeSpinDepuis && now - etat.freeSpinDepuis > BACKSPIN_MAX_MS) {
             etat.freeSpin = false;
             etat.settling = true;
