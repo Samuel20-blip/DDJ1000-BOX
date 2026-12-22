@@ -413,14 +413,17 @@ def platine(d):
     ch = f"[Channel{d}]"
     jog = f"<MondjPlatter><ObjectName>Platter</ObjectName><Size>154f,154f</Size><Channel>{d}</Channel></MondjPlatter>"
     # SYNC discret tout pres de la jog : vers 5 h a gauche, vers 7 h a droite (gris ; blanc quand il est actif)
-    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "46f,16f").replace(
+    sync = toggle("SYNC", f"{ch},sync_enabled", "SyncText", "62f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
     # QUANTIZE a l'oppose du SYNC (vers 7 h a gauche, vers 5 h a droite), meme style
-    quant = toggle("QUANTIZE", f"{ch},quantize", "SyncText", "66f,16f").replace(
+    quant = toggle("QUANTIZE", f"{ch},quantize", "SyncText", "62f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
     gap = label("", "Gap", "4f,10f")
-    bas = H(gap + quant + SP + sync + gap, policy="me,min") if gauche(d) else \
-        H(gap + sync + SP + quant + gap, policy="me,min")
+    # (21 dec. 22 h 52) QUANTIZE et SYNC de meme largeur, texte centre : leurs centres sont a
+    # 45 px de part et d'autre du centre de la jog (7 h / 5 h), en miroir
+    milieu = label("", "Gap", "28f,10f")
+    bas = H(SP + quant + milieu + sync + SP, policy="me,min") if gauche(d) else \
+        H(SP + sync + milieu + quant + SP, policy="me,min")
     # VINYL (mode vinyle de la jog, SHIFT + SLIP sur le DDJ) : vers 2 h a gauche, vers 10 h
     # a droite (miroir, comme SYNC / QUANTIZE) ; blanc quand il est actif
     vinyl = toggle("VINYL", f"[Skin],mondj_vinyl_{d}", "SyncText", "50f,16f").replace(
