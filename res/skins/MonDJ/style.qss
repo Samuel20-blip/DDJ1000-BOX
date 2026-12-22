@@ -123,12 +123,12 @@ WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* PAD FX (21 dec. soir) : nom remonte, mini barre < valeur > dessous (meme ligne partout) */
-#PadBox { background-color: #1d1e23; border-radius: 5px; min-width: 40px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
-#PadBox WLabel { background-color: transparent; border-radius: 0px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
-#PadBar { qproperty-layoutContentsMargins: rect(6 0 6 0); qproperty-layoutSpacing: 0; }
-#PadBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
-#PadBox WLabel#PadBarVide, #PadBox WLabel#PadBas { padding: 0px; }
-WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
+#PadFxBox { background-color: #1d1e23; border: 2px solid #3a3b42; border-radius: 7px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+#PadFxBox WLabel { background-color: transparent; border-radius: 0px; font-size: 8px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
+#PadBar { qproperty-layoutContentsMargins: rect(2 0 2 0); qproperty-layoutSpacing: 0; }
+#PadFxBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
+#PadFxBox WLabel#PadBarVide, #PadFxBox WLabel#PadBas { padding: 0px; }
+WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; margin: 0px; min-width: 10px; max-width: 10px; }
 WPushButton#PadArr:hover { color: #ffffff; }
 WPushButton#PadArr:pressed { color: #e8a317; }
 /* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */

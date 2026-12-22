@@ -277,9 +277,9 @@ def pads(d):
     def grid(cells):
         # pads compacts (52 px de haut) avec de l'espace autour et entre eux
         cells = [case(i, c) for i, c in enumerate(cells)]
-        return V(SPV + H("".join(cells[:4]), obj="PadRow", size="0me,52f")
+        return V(SPV + H("".join(cells[:4]), obj="PadRow", size="0me,58f")
                  + label("", "Gap", "0me,6f")
-                 + H("".join(cells[4:]), obj="PadRow", size="0me,52f") + SPV,
+                 + H("".join(cells[4:]), obj="PadRow", size="0me,58f") + SPV,
                  obj="PadGrid", policy="me,e")
     pages = []
     hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
@@ -297,19 +297,21 @@ def pads(d):
     def fxcase(nom, obj, reg=None):
         if reg:
             cle, valeurs = reg
-            barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+            barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>‹</Text></State><Connection><ConfigKey>[Skin],{cle}_moins</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>"
-                      + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0i,12f")) for v in valeurs], "PadValStack", "i,min")
-                      + f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+                      + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0e,12f")) for v in valeurs], "PadValStack", "e,min")
+                      + f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>›</Text></State><Connection><ConfigKey>[Skin],{cle}_plus</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>",
-                      obj="PadBar", size="0i,12f")
+                      obj="PadBar", size="0e,12f")
         else:
-            barre = label("", "PadBarVide", "0i,12f")
+            # meme structure (et meme largeur minimale) que la barre des pads reglables
+            barre = H(label("", "PadBarVide", "10f,12f") + label("", "PadBarVide", "0e,12f") + label("", "PadBarVide", "10f,12f"),
+                      obj="PadBar", size="0e,12f")
         # la case elle-meme reste « me » (min-width egale pour toutes, dans le QSS) ; seul son
         # contenu ignore sa largeur : les 4 cases d'une rangee ont donc la meme largeur
-        return V(label(nom, obj, "0i,0me") + barre + label("", "PadBas", "0i,3f"), obj="PadBox", policy="me,me")
+        return V(label(nom, obj, "0e,0e") + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e")
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
            "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
@@ -684,12 +686,12 @@ WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
 /* PAD FX (21 dec. soir) : nom remonte, mini barre < valeur > dessous (meme ligne partout) */
-#PadBox { background-color: #1d1e23; border-radius: 5px; min-width: 40px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
-#PadBox WLabel { background-color: transparent; border-radius: 0px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
-#PadBar { qproperty-layoutContentsMargins: rect(6 0 6 0); qproperty-layoutSpacing: 0; }
-#PadBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
-#PadBox WLabel#PadBarVide, #PadBox WLabel#PadBas { padding: 0px; }
-WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
+#PadFxBox { background-color: #1d1e23; border: 2px solid #3a3b42; border-radius: 7px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+#PadFxBox WLabel { background-color: transparent; border-radius: 0px; font-size: 8px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
+#PadBar { qproperty-layoutContentsMargins: rect(2 0 2 0); qproperty-layoutSpacing: 0; }
+#PadFxBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
+#PadFxBox WLabel#PadBarVide, #PadFxBox WLabel#PadBas { padding: 0px; }
+WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; margin: 0px; min-width: 10px; max-width: 10px; }
 WPushButton#PadArr:hover { color: #ffffff; }
 WPushButton#PadArr:pressed { color: #e8a317; }
 /* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
