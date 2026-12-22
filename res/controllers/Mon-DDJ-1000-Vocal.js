@@ -1200,12 +1200,32 @@
             engine.setParameter(UNITE_ECHO, "mix", 0.7);
             engine.setParameter(SLOT_ECHO, "parameter4", 1);      // tout entre dans l'echo
             engine.setValue(UNITE_ECHO, "enabled", 1);
+            // (21 dec. 22 h 45) comme un Pioneer : UN APPUI suffit. Le temps en cours (le mot du
+            // vocal) entre en entier dans l'echo ; la musique est coupee a la fin de ce temps (sur
+            // la grille) et ce temps se repete dans la queue. Appui dans le dernier quart d'un
+            // temps : on capte le temps suivant au complet. Le relachement ne fait plus rien.
+            var bpmE = Math.max(60, engine.getValue(g, "bpm") || 120);
+            var reste = 1 - (engine.getValue(g, "beat_distance") || 0);
+            var tempsCapte = reste >= 0.25 ? reste : reste + 1;
+            if (echoOut.armer) { engine.stopTimer(echoOut.armer); }
+            echoOut.armer = engine.beginTimer(Math.max(20, Math.round(tempsCapte * 60000 / bpmE)), function() {
+                echoOut.armer = 0;
+                queueEchoOut(deck);
+            }, true);
+            echoOut.ignorerRelache = deck;
             return;
         }
         if (echoOut.ignorerRelache === deck) {
             delete echoOut.ignorerRelache;
             return;
         }
+        if (echoOut.deck !== deck) {
+            return;
+        }
+        queueEchoOut(deck);
+    }
+    function queueEchoOut(deck) {
+        var g = groupe(deck);
         if (echoOut.deck !== deck) {
             return;
         }
@@ -1256,6 +1276,7 @@
             return;
         }
         if (echoOut.fondu) { engine.stopTimer(echoOut.fondu); }
+        if (echoOut.armer) { engine.stopTimer(echoOut.armer); }
         engine.setParameter(SLOT_FILTRE_ECHO, "parameter1", 1);
         if (echoOut.gain !== undefined) { engine.setValue(groupe(echoOut.deck), "pregain", echoOut.gain); }
         engine.setValue(UNITE_ECHO, "enabled", 0);

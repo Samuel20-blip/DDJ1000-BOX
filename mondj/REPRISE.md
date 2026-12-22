@@ -172,3 +172,9 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   plus d'attaque, aller chercher les mids et les lows (kPhaserLo 480 Hz trop haut ?).
 - Écran BEAT FX du DDJ : le BPM = message `00 0C 00 00 n3 n2 n1 n0 00 00` (BPM x 100 en 4 chiffres hexa,
   un par octet). Envoyé par le mapping toutes les 500 ms quand il change.
+
+## 21 dec. 22 h 50 (v80)
+- Skin : colonnes fixes (tempo 72f, pads 312f, jog 156f), pads centres entre fader et jog en miroir
+  (ecarts mesures ~43 px des deux cotes) ; boucle centree sous les pads ; CUE au bord des pads.
+- Echo Out : un seul appui ; le temps en cours entre dans l'echo, coupe a la fin du temps
+  (si < 1/4 de temps restant, le temps suivant au complet) ; relachement ignore.

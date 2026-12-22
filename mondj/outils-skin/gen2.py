@@ -270,7 +270,7 @@ def pads(d):
 
     def case(i, cell):
         # (21 dec. soir) taille FIXE identique pour toutes les cases, sur toutes les pages
-        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>71f,60f</Size>"
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>69f,60f</Size>"
                 f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
                 f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
@@ -393,7 +393,7 @@ def pads(d):
                   + [(None, qbtn)],
                   "QuantStack", "min,min")
     titre = H(nom + quant + label("", "Gap", "6f,20f") + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
-    return V(titre + pile, obj="PadBox", size="336f,0me")
+    return V(titre + pile, obj="PadBox", size="312f,0me")
 
 
 def tempo(d):
@@ -402,11 +402,11 @@ def tempo(d):
     def centre(w, pol="me,min"):
         return H(SP + w + SP, policy=pol)
     return V(label("", "Gap", "0me,6f")
-             + centre(f"<Number><ObjectName>BpmBig</ObjectName><Size>74f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>")
-             + centre(f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>74f,24f</Size><Channel>{d}</Channel></TempoInfo>")
+             + centre(f"<Number><ObjectName>BpmBig</ObjectName><Size>70f,20f</Size><NumberOfDigits>1</NumberOfDigits><Connection><ConfigKey>{ch},bpm</ConfigKey></Connection></Number>")
+             + centre(f"<TempoInfo><ObjectName>TempoInfo</ObjectName><Size>70f,24f</Size><Channel>{d}</Channel></TempoInfo>")
              + centre(slider(f"{ch},rate", size="24f,0e"), "me,e")
              + centre(toggle("KEY LOCK", f"{ch},keylock", "Small", "70f,17f")),
-             obj="TempoBox", size="92f,0me")
+             obj="TempoBox", size="72f,0me")
 
 
 def platine(d):
@@ -426,13 +426,17 @@ def platine(d):
     vinyl = toggle("VINYL", f"[Skin],mondj_vinyl_{d}", "SyncText", "50f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
     haut = H(SP + vinyl + gap, policy="me,min") if gauche(d) else H(gap + vinyl + SP, policy="me,min")
-    return V(haut + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="170me,0me")
+    return V(haut + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="156f,0me")
 
 
 def deck(d):
-    corps = tempo(d) + pads(d) + platine(d)
+    # (21 dec. 22 h 45) symetrie : colonnes de largeur fixe ; le vide entre les pads et la jog
+    # compense le vide de chaque cote du fader dans sa colonne, pour que l'espace fader -> pads
+    # soit le meme que pads -> jog, en miroir sur les deux decks
+    ecart = label("", "Gap", "23f,10f")
+    corps = tempo(d) + SP + pads(d) + SP + ecart + platine(d)
     if not gauche(d):
-        corps = platine(d) + pads(d) + tempo(d)
+        corps = platine(d) + ecart + SP + pads(d) + SP + tempo(d)
     return H(corps, obj=f"Deck{d}", policy="me,me")
 
 
@@ -493,9 +497,15 @@ def transport(d):
                + label("LOOP", "Tiny", "0me,11f"), policy="min,min")
     ecart = label("", "Gap", "14f,10f")
     loin = label("", "Gap", "40f,10f")
+    # (21 dec. 22 h 45) memes colonnes que le deck : PLAY centre sous le fader, CUE au bord
+    # des pads, et la boucle centree sous la grille de pads
+    col_tempo = H(SP + play + SP, size="72f,0me")
+    vide_cue = label("", "Gap", "64f,10f")
     if gauche(d):
-        return H(play + ecart + cue + loin + boucle + SP, obj="Transport", policy="me,min")
-    return H(SP + boucle + loin + cue + ecart + play, obj="Transport", policy="me,min")
+        col_pads = H(cue + SP + boucle + SP + vide_cue, size="312f,0me")
+        return H(col_tempo + SP + col_pads + SP + label("", "Gap", "179f,10f"), obj="Transport", policy="me,min")
+    col_pads = H(vide_cue + SP + boucle + SP + cue, size="312f,0me")
+    return H(label("", "Gap", "179f,10f") + SP + col_pads + SP + col_tempo, obj="Transport", policy="me,min")
 
 
 def xfader():
@@ -671,7 +681,7 @@ WPushButton#Small, WPushButton#Small[displayValue="0"] { background-color: #1d1e
 WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317; border: 1px solid #e8a317; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
-#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
+#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(3 0 3 0); }
 #PadRow { qproperty-layoutSpacing: 9; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
@@ -721,7 +731,7 @@ WLabel#ChanNum1, WLabel#ChanNum2, WLabel#ChanNum3, WLabel#ChanNum4 { font-size: 
 WLabel#ChanNum1, WLabel#ChanNum3 { color: #8b6cf6; }
 WLabel#ChanNum2, WLabel#ChanNum4 { color: #22c3b5; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
-#TransportRow { padding: 0px 12px; }
+#TransportRow { padding: 0px 0px; }
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }

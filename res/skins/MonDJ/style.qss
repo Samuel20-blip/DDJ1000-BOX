@@ -68,7 +68,7 @@ WPushButton#Small, WPushButton#Small[displayValue="0"] { background-color: #1d1e
 WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317; border: 1px solid #e8a317; }
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
-#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
+#PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(3 0 3 0); }
 #PadRow { qproperty-layoutSpacing: 9; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
@@ -118,7 +118,7 @@ WLabel#ChanNum1, WLabel#ChanNum2, WLabel#ChanNum3, WLabel#ChanNum4 { font-size: 
 WLabel#ChanNum1, WLabel#ChanNum3 { color: #8b6cf6; }
 WLabel#ChanNum2, WLabel#ChanNum4 { color: #22c3b5; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
-#TransportRow { padding: 0px 12px; }
+#TransportRow { padding: 0px 0px; }
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
 #Play[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Cue { font-size: 12px; border: none; border-radius: 6px; }
