@@ -185,3 +185,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 23 h 15 (v81) : selecteurs de temps sur les pads FX (comme Beat FX) : REVERB queue 2/4/8 T (defaut 4,
   fondu sur le dernier temps via le mix de l'unite), FLANGER 1-16 T (defaut 8), PHASER 1/4-4 (defaut 1).
   Skin : seulement les fleches dans les cases REVERB, FLANGER, PHASER.
+- 23 h 25 (v81b) : Beat FX REVERB / FLANGER / PHASER = effets de base Mixxx avec les reglages des pads
+  (mapping seulement). REVERB : montee en S a ON, queue au OFF = temps du DDJ (1-16 T), fondu sur le
+  dernier temps ; unite en Dry+Wet pour le reverb, sec/humide pour flanger/phaser.
+  A FAIRE au prochain allegement (version compilee) : retirer les modes MonDJ 4 (reverb), 7 (flanger),
+  8 (phaser) de mondjbeatfxdsp, devenus inutilises.

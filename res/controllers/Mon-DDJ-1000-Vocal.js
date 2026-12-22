@@ -38,11 +38,13 @@
         "ECHO": {mondj: 1},
         "MT DELAY": {mondj: 2},
         "SPIRAL": {mondj: 3},
-        "REVERB": {mondj: 4},
+        // (21 dec. 23 h 25) REVERB, FLANGER et PHASER : les memes effets que les pads FX
+        // (effets de base de Mixxx, memes reglages) ; les modes MonDJ 4, 7 et 8 ne servent plus
+        "REVERB": [E.reverb],
         "TRANS": {mondj: 5},
         "ENIGMA JET": {mondj: 6},
-        "FLANGER": {mondj: 7},
-        "PHASER": {mondj: 8},
+        "FLANGER": [E.flanger],
+        "PHASER": [E.phaser],
         "PITCH": [[E.pitch, {}]],
         // MOBIUS (mesure sur Virtual DJ le 21 dec.) : un son qui monte sans fin ajoute a la
         // musique ; SAW une octave en 5 s, TRI en 2,5 s
@@ -962,6 +964,9 @@
                 if (P.beatFxPositions[position] !== "PITCH") {
                     engine.setParameter(P.beatFxUnit, "mix", niveauBfx);   // le knob reprend la main
                 }
+                // le reverb ne rend que la queue : Dry+Wet (LEVEL/DEPTH dose la queue) ; le
+                // flanger et le phaser rendent deja le son entier : sec/humide
+                engine.setValue(P.beatFxUnit, "mix_mode", combo[0] === E.reverb ? 1 : 0);
                 // l'unite restait allumee par l'effet MonDJ (memoire) : PITCH et MOBIUS ne
                 // doivent s'entendre que si le BEAT FX est a ON
                 engine.setValue(P.beatFxUnit, "enabled", P.rbConnecte && P.beatFx.on ? 1 : 0);
@@ -1691,6 +1696,83 @@
     P.applyColorFx = function() {
         colorDeBase.apply(P, arguments);
         skin("ddj_colorfx", P.colorFx || 0);
+    };
+
+    // ---- BEAT FX REVERB (21 dec. 23 h 25) : comme le pad -------------------------------
+    // A ON : l'envoi monte en S (0,25 s jusqu'a 90 %, puis 100 % en 1 s).
+    // A OFF : plus rien n'entre, la queue dure le temps choisi au DDJ (1 a 16 temps) et
+    // s'eteint en douceur sur le dernier temps, puis l'unite se coupe.
+    var bfxRev = {montee: 0, attente: 0, fondu: 0};
+    function estReverbBfx() {
+        return positionNom() === "REVERB" && engine.getValue(SLOT_BFX, "loaded_effect") === E.reverb;
+    }
+    function arreterReverbBfx() {
+        ["montee", "attente", "fondu"].forEach(function(k) {
+            if (bfxRev[k]) { engine.stopTimer(bfxRev[k]); bfxRev[k] = 0; }
+        });
+        if (bfxRev.mixAvant !== undefined) {
+            engine.setParameter(P.beatFxUnit, "mix", bfxRev.mixAvant);
+            delete bfxRev.mixAvant;
+        }
+        if (bfxRev.queue) {
+            delete bfxRev.queue;
+            if (!P.beatFx.on) { engine.setValue(P.beatFxUnit, "enabled", 0); }
+        }
+        if (engine.getValue(SLOT_BFX, "loaded_effect") === E.reverb) {
+            engine.setParameter(SLOT_BFX, "parameter4", REGLAGES[E.reverb].parameter4);
+        }
+    }
+    function monterReverbBfx() {
+        var cible = REGLAGES[E.reverb].parameter4, pas = 0;
+        engine.setParameter(SLOT_BFX, "parameter4", 0);
+        bfxRev.montee = engine.beginTimer(20, function() {
+            pas += 1;
+            var t = pas * 20, v;
+            if (t <= 250) {
+                var x = t / 250;
+                v = 0.9 * x * x * (3 - 2 * x);
+            } else {
+                var y = Math.min(1, (t - 250) / 1000);
+                v = 0.9 + 0.1 * y * y * (3 - 2 * y);
+            }
+            engine.setParameter(SLOT_BFX, "parameter4", cible * v);
+            if (t >= 1250) { engine.stopTimer(bfxRev.montee); bfxRev.montee = 0; }
+        });
+    }
+    var setBfxReverb = P.setBeatFx;
+    P.setBeatFx = function(on) {
+        var queue = !on && P.beatFx.on && P.rbConnecte && estReverbBfx()
+            && engine.getValue(P.beatFxUnit, "enabled") > 0;
+        arreterReverbBfx();
+        if (!queue) {
+            setBfxReverb.apply(P, arguments);
+            if (on && P.rbConnecte && estReverbBfx()) { monterReverbBfx(); }
+            return;
+        }
+        // OFF du REVERB : tout ce que fait l'arret normal, sauf couper l'unite
+        P.beatFx.on = false;
+        P.beatFxLed(P.beatFxNote.on, false);
+        midi.sendShortMsg(0x94, 0x4D, 0x00);
+        skin("ddj_fx_on", 0);
+        engine.setParameter(SLOT_BFX, "parameter4", 0);          // plus rien n'entre
+        var unTemps = 60000 / Math.max(60, bpmCible());
+        var duree = Math.max(1, Math.min(16, P.beatValue())) * unTemps;
+        bfxRev.queue = true;
+        bfxRev.mixAvant = engine.getParameter(P.beatFxUnit, "mix");
+        journal("BEAT FX REVERB OFF : queue " + Math.round(duree) + " ms");
+        bfxRev.attente = engine.beginTimer(Math.max(20, Math.round(duree - unTemps)), function() {
+            bfxRev.attente = 0;
+            var pasF = 0, nF = Math.max(1, Math.round(unTemps / 20)), m0 = bfxRev.mixAvant;
+            bfxRev.fondu = engine.beginTimer(20, function() {
+                pasF++;
+                var x = Math.min(1, pasF / nF);
+                engine.setParameter(P.beatFxUnit, "mix", m0 * (1 - x * x * (3 - 2 * x)));
+                if (x >= 1) {
+                    engine.stopTimer(bfxRev.fondu); bfxRev.fondu = 0;
+                    arreterReverbBfx();
+                }
+            });
+        }, true);
     };
 
     // ---- Demarrage / arret -------------------------------------------------
