@@ -158,3 +158,13 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   corrections sont remplacées ; « Restore my sections ▾ » = menu des 3 dernières versions datées ;
   cadres SNAP/Slip/ANALYZE/VIEW moins hauts ; icône pause fine.
 - Préférences : choix de la vue d'ensemble et section Stem cachés.
+
+## 21 déc. 20 h — à faire dans la PROCHAINE version (compilée)
+- Re-analyze : l'avertissement n'apparaît pas (il n'apparaît que si `edited`) -> toujours avertir
+  quand la chanson a des corrections OU un flip (order non vide).
+- Phaser du Beat FX : plus d'attaque (comparer à vdj-09-phaser).
+- BPM de l'effet affiché dans la skin (et sur l'écran du DDJ si on trouve le format).
+- Moteur (TEST D) : slip suit les déplacements à l'arrêt + tempo MASTER. NE PAS reprendre la version
+  604 du moteur (LoopingControl/readahead) : elle bloquait le moteur audio (aucune piste ne chargeait).
+- UNIT 4 : remplacement à choisir par l'utilisateur.
+- Pads : la page 2 de PAD FX1/FX2 = page 1 (le DDJ était sur la page 2 sans que la skin le montre).
