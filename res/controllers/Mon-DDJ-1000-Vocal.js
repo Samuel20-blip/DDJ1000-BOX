@@ -76,14 +76,14 @@
     // retour aux reglages d'avant ; la queue au relachement est gardee)
     REGLAGES[E.reverb] = {parameter1: 0.35, parameter2: 0.7, parameter3: 0.45, parameter4: 0.45}; // duree (moins de room), bande, amorti, envoi (moins haut)
     // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
-    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.3, parameter5: 0.5, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius)
+    REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius) -- reglages d'avant (plus chauds)
     REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
     REGLAGES[E.tremolo] = {parameter1: 1, parameter4: 0.7};                                     // profondeur
     REGLAGES[E.bitcrusher] = {parameter1: 0.35, parameter2: 0.35};
     REGLAGES[E.autopan] = {parameter3: 1};                                      // largeur
     // Valeurs reelles (pas normalisees) fixees au chargement : vitesse du flanger en temps
     var VALEURS = {};
-    VALEURS[E.flanger] = {parameter1: 16};      // un balayage complet sur 4 mesures
+    // (flanger : vitesse par defaut de Mixxx, 8 temps, comme avant)
     var TEMPS = {};
     TEMPS[E.echo] = 1; TEMPS[E.flanger] = 1; TEMPS[E.phaser] = 1; TEMPS[E.autopan] = 1;
     var PAGES_SAUT = [1, 4, 16];    // BEAT JUMP : 1-8, puis 4-32, puis 16-128 temps
@@ -364,6 +364,17 @@
         if (queueReverb.timer && unite === queueReverb.unite) {
             finirQueue();                           // on reappuie pendant la queue : on repart net
         }
+        // (21 dec. soir : « la reverb colle ») un autre pad de la meme unite est deja tenu :
+        // on le rend tout de suite, SANS queue. Avant, la queue retenait l'unite, et la base
+        // gardait « reverb allumee sur le deck » comme etat d'origine a remettre : elle restait.
+        if (P.heldUnits[unite]) {
+            if (monteeReverb.timer) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
+            if (monteeReverb.groupe) { engine.setParameter(monteeReverb.groupe, "parameter4", monteeReverb.cible); }
+            journal("PAD unite " + unite + " : pad " + queueReverb.tenue[unite] + " remplace par " + slot + " (sans queue)");
+            delete queueReverb.tenue[unite];
+            releaseDeBase.call(P, unite);
+        }
+        journal("PAD unite " + unite + " case " + slot + " : tenue (deck " + deck + ")");
         if (unite === 3 && slot === 1) {           // pad ECHO : duree choisie dans la skin
             engine.setValue("[EffectRack1_EffectUnit3_Effect1]", "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.5));
         }
@@ -395,6 +406,7 @@
         if (queueReverb.timer) { engine.stopTimer(queueReverb.timer); }
         queueReverb.timer = 0;
         engine.setValue(queueReverb.groupe, "parameter4", queueReverb.envoi);
+        journal("PAD unite " + queueReverb.unite + " : fin de la queue, unite rendue");
         releaseDeBase.call(P, queueReverb.unite);
     }
     var releaseDeBase = P.releaseUnit;
@@ -414,6 +426,7 @@
                 queueReverb.envoi = engine.getValue(g, "parameter4");   // valeur pleine a rendre
             }
             engine.setValue(g, "parameter4", 0);    // plus d'entree : seule la queue reste
+            journal("PAD unite " + unite + " case " + slot + " : lache -> queue " + QUEUE_REVERB_MS + " ms");
             queueReverb.timer = engine.beginTimer(QUEUE_REVERB_MS, function() {
                 queueReverb.timer = 0;
                 finirQueue();
@@ -494,31 +507,79 @@
     // SPIN BACK (21 dec. soir) : un appui lance un spin back COMPLET de 4 temps (meme si on
     // lache avant) ; ensuite la musique repart a sa place (slip). Le relachement est ignore.
     var SPINBACK_TEMPS = 4;
+    var entreeVinyle = false;          // vrai pendant l'appel du pad VINYL BRAKE
+    // BRAKE (21 dec. soir) : simple stop. Appui = arret net ; lacher = la musique repart a sa
+    // place (slip), comme avant.
+    var stopEtat = {};
+    function stopPad(deck, value) {
+        var g = groupe(deck);
+        if (value) {
+            if (stopEtat[deck]) { return; }
+            stopEtat[deck] = {play: engine.getValue(g, "play"), slip: engine.getValue(g, "slip_enabled")};
+            P.deck[deck].rampeLancee = false;
+            engine.setValue(g, "slip_enabled", 1);
+            engine.setValue(g, "play", 0);
+            return;
+        }
+        var r = stopEtat[deck];
+        if (!r) { return; }
+        delete stopEtat[deck];
+        if (r.play) { engine.setValue(g, "play", 1); }
+        if (r.slip) {
+            retourSlip(deck, "fin du stop");
+        } else {
+            engine.setValue(g, "slip_enabled", 0);           // eteindre le slip ramene a sa place
+        }
+    }
+    // SPIN BACK (21 dec. soir) : comme un backspin a la main. Depart moins rapide (on entend les
+    // kicks reculer), aigus coupes comme le backspin du jog, volume qui baisse avec de la
+    // reverb sur 4 temps, puis la musique RESTE ARRETEE (comme un vrai disque) ; la queue de
+    // reverb s'eteint seule.
+    var SPIN_VITESSE = -4.5, SPIN_FREIN = 0.9;
+    function spinBackPad(deck, value) {
+        var g = groupe(deck);
+        var etat = P.deck[deck];
+        if (!value || spinFin[deck]) { return; }        // un appui = un spin back complet
+        var bpm = engine.getValue(g, "bpm") || 120;
+        var dureeMs = Math.round(SPINBACK_TEMPS * 60000 / bpm);
+        var avant = {gain: engine.getValue(g, "pregain"), keylock: engine.getValue(g, "keylock"),
+            aigus: engine.getValue(eqDe(deck), "parameter3")};
+        etat.spinPad = true;
+        etat.rampeLancee = false;
+        engine.setValue(g, "keylock", 0);
+        engine.setValue(eqDe(deck), "parameter3", Math.min(avant.aigus, BACKSPIN_AIGUS));
+        var avecReverb = !P.heldUnits[3];
+        if (avecReverb) { P.holdUnit(deck, 3, 2); }
+        engine.spinback(deck, true, SPIN_FREIN, SPIN_VITESSE);
+        var gain0 = avant.gain * BACKSPIN_GAIN, t0 = Date.now();
+        engine.setValue(g, "pregain", gain0);
+        var fondu = engine.beginTimer(40, function() {
+            var x = Math.min(1, (Date.now() - t0) / dureeMs);
+            engine.setValue(g, "pregain", gain0 * Math.pow(1 - x, 1.6));
+            if (x >= 1) { engine.stopTimer(fondu); fondu = 0; }
+        });
+        spinFin[deck] = engine.beginTimer(dureeMs, function() {
+            spinFin[deck] = 0;
+            if (fondu) { engine.stopTimer(fondu); }
+            engine.setValue(g, "play", 0);              // le disque reste arrete
+            engine.spinback(deck, false, SPIN_FREIN, SPIN_VITESSE);
+            engine.setValue(g, "pregain", avant.gain);
+            engine.setValue(g, "keylock", avant.keylock);
+            engine.setValue(eqDe(deck), "parameter3", avant.aigus);
+            etat.spinPad = false;
+            if (avecReverb && P.heldUnits[3]) { P.releaseUnit(3); }   // queue de reverb
+        }, true);
+    }
     var spinFin = {};
     P.padTrick = function(deck, spinback, value) {
         var g = groupe(deck);
         var etat = P.deck[deck];
         if (spinback) {
-            if (!value || spinFin[deck]) { return; }
-            var bpm = engine.getValue(g, "bpm") || 120;
-            var dureeMs = Math.round(SPINBACK_TEMPS * 60000 / bpm);
-            padTrickBase(deck, true, 127);
-            // reverb du pad pendant le spin back (sa queue continue apres)
-            var avecReverb = !P.heldUnits[3];
-            if (avecReverb) { P.holdUnit(deck, 3, 2); }
-            // fondu du volume jusqu'au silence sur les 4 temps (courbe douce)
-            var gain0 = engine.getValue(g, "pregain"), t0 = Date.now();
-            var fondu = engine.beginTimer(40, function() {
-                var x = Math.min(1, (Date.now() - t0) / dureeMs);
-                engine.setValue(g, "pregain", gain0 * Math.pow(1 - x, 1.6));
-                if (x >= 1) { engine.stopTimer(fondu); fondu = 0; }
-            });
-            spinFin[deck] = engine.beginTimer(dureeMs, function() {
-                spinFin[deck] = 0;
-                if (fondu) { engine.stopTimer(fondu); }
-                padTrickBase(deck, true, 0);            // la musique repart a sa place (slip)
-                if (avecReverb && P.heldUnits[3]) { P.releaseUnit(3); }   // queue de reverb
-            }, true);
+            spinBackPad(deck, value);
+            return;
+        }
+        if (!entreeVinyle) {
+            stopPad(deck, value);
             return;
         }
         padTrickBase(deck, spinback, value);
@@ -1097,7 +1158,12 @@
         if (entree.vinyle) {
             padVinyle(deck, value);
         }
-        padEffectDeBase.call(P, deck, entree, value);
+        entreeVinyle = !!entree.vinyle;
+        try {
+            padEffectDeBase.call(P, deck, entree, value);
+        } finally {
+            entreeVinyle = false;
+        }
     };
     // VINYL BRAKE : freinage + bruit de vinyle (craquements, souffle) qui ralentit avec le
     // disque. Le bruit vient de l'effet MonDJ (mode 13) charge dans la case 2 de l'unite 4.
@@ -1469,6 +1535,7 @@
     // la vitesse mesuree oscille au debut d'un backspin, ce qui coupait le backspin.)
     var CONTRAIRE_MIN = 4;          // messages de suite dans le sens contraire
     var CONTRAIRE_FENETRE_MS = 80;
+    var LANCER_AVANT_MIN = 1.3;     // au lacher VERS L'AVANT, plus vite que ca = la musique suit le plateau
     var LANCER_MIN = 1.0;           // au lacher VERS L'ARRIERE, plus vite que la lecture normale = backspin
     var BACKSPIN_MAX_MS = 4000;     // securite : retour a la vitesse normale apres 4 s de backspin  // ... sans pause plus longue que ca entre eux
     // Dessus de la jog tenu immobile : le capteur envoie parfois des crans isoles de +1/-1
@@ -1526,8 +1593,21 @@
     var watchFreeSpinDeBase = P.watchFreeSpin;
     P.watchFreeSpin = function(deck, now) {
         var etat = P.deck[deck];
-        if (etat && etat.truc) {             // brake / spin back de pad en cours : on n'y touche pas
+        if (etat && (etat.truc || etat.spinPad)) {   // brake / spin back de pad en cours : on n'y touche pas
             etat.rampeLancee = false;
+            return;
+        }
+        // plateau lance VERS L'AVANT : la musique le suit jusqu'a ce qu'il revienne a la
+        // vitesse normale, puis lecture normale
+        if (etat && etat.freeSpin && etat.avantLance && !etat.touched && P.spinSpeed(etat, now) <= 1.0) {
+            etat.freeSpin = false;
+            etat.avantLance = false;
+            engine.scratchDisable(deck, false);
+            etat.settling = true;
+            etat.settledAt = now;
+            etat.settlingDepuis = now;
+            retourSlip(deck, "fin du lancer avant");
+            console.log("[MonDJ] jog deck " + deck + " : lancer avant termine -> lecture normale");
             return;
         }
         if (etat && etat.freeSpin && etat.freeSpinDepuis && now - etat.freeSpinDepuis > BACKSPIN_MAX_MS) {
@@ -1639,7 +1719,11 @@
             etat.settlingDepuis = 0;
             var deckJ = P.deckFromGroup(group);
             var vitesseLacher = P.spinSpeed(etat, lache);
-            if (etat.freeSpin && (vitesseLacher < LANCER_MIN || etat.sensRoul >= 0)) {
+            // (21 dec. soir) lance VERS L'AVANT plus vite que la normale : on suit aussi le
+            // plateau, comme un vrai vinyle
+            var avantLance = etat.freeSpin && etat.sensRoul > 0 && vitesseLacher >= LANCER_AVANT_MIN;
+            etat.avantLance = avantLance;
+            if (etat.freeSpin && !avantLance && (vitesseLacher < LANCER_MIN || etat.sensRoul >= 0)) {
                 // petit scratch / scratch start : la musique repart tout de suite a la vitesse
                 // normale (comme Virtual DJ) ; le plateau ne la suit que s'il est lance fort.
                 etat.freeSpin = false;
@@ -1652,11 +1736,11 @@
                 console.log("[MonDJ] jog deck " + deckJ + " : lache (vitesse " + vitesseLacher.toFixed(2) + ") -> lecture normale");
             } else if (etat.freeSpin) {
                 etat.freeSpinDepuis = lache;
-                attenuerBackspin(deckJ);
+                if (!avantLance) { attenuerBackspin(deckJ); }
                 console.log("[MonDJ] jog deck " + deckJ + " : lance (vitesse " + vitesseLacher.toFixed(2) + ") -> la musique suit le plateau");
             }
         }
-        if (value) { etat.sensRoul = 0; etat.contraireN = 0; restaurerBackspin(P.deckFromGroup(group)); }
+        if (value) { etat.sensRoul = 0; etat.contraireN = 0; etat.avantLance = false; restaurerBackspin(P.deckFromGroup(group)); }
         return r;
     };
 
