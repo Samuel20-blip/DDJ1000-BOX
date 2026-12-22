@@ -74,7 +74,9 @@
     // REVERB (Pad FX) : plus forte, comme Virtual DJ (mesure 21 dec. : +5 dB, graves et aigus)
     // (21 dec. soir : la version « plus forte » etait trop agressive, trop d'attaques :
     // retour aux reglages d'avant ; la queue au relachement est gardee)
-    REGLAGES[E.reverb] = {parameter1: 0.35, parameter2: 0.7, parameter3: 0.45, parameter4: 0.45}; // duree (moins de room), bande, amorti, envoi (moins haut)
+    // (21 dec. 22 h 30 : « on dirait une usine ; je veux une cathedrale ») : queue plus longue,
+    // aigus beaucoup plus amortis et bande plus basse (le metallique vient des aigus)
+    REGLAGES[E.reverb] = {parameter1: 0.62, parameter2: 0.42, parameter3: 0.82, parameter4: 0.38}; // duree, bande, amorti, envoi
     // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
     REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius) -- reglages d'avant (plus chauds)
     // PHASER (21 dec. soir : « ne va pas assez chercher dans les mids et les lows ») : balayage
@@ -345,7 +347,7 @@
     // Mixxx traite toujours le clic droit comme un bouton-poussoir : le pad de la skin
     // met [Skin],<cle>_r a 1 pendant le clic, et on fait avancer le choix ici.
     // (21 dec. soir) petites fleches < > sous les pads dans la skin : [Skin],<cle>_moins / _plus
-    var clicsSkin = { mondj_echo: 4, mondj_echoout: 3, mondj_spin: 3, mondj_vinyl_len: 4 };
+    var clicsSkin = { mondj_echo: 4, mondj_echoout: 3, mondj_spin: 3, mondj_vinyl_len: 4, mondj_lfo: 4 };
     var clicsBranches = {};
     var clicsTimer = 0;
     var clicsEssais = 0;
@@ -450,7 +452,7 @@
             engine.setParameter(gr, "parameter4", 0);
             monteeReverb.timer = engine.beginTimer(50, function() {
                 pas += 1;
-                var x = Math.min(1, pas / 12);                       // 12 x 50 ms = 0,6 s
+                var x = Math.min(1, pas / 7);                        // 7 x 50 ms = 0,35 s
                 engine.setParameter(gr, "parameter4", cible * x * x);  // doux au debut
                 if (x >= 1) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
             });
@@ -1193,7 +1195,7 @@
                     engine.setValue(UNITE_ECHO, k, grp === g ? 1 : 0);
                 });
             }
-            engine.setValue(SLOT_ECHO, "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.75));
+            engine.setValue(SLOT_ECHO, "parameter1", 1);    // (21 dec.) toujours 1 temps complet
             engine.setValue(UNITE_ECHO, "mix_mode", 1);           // Dry+Wet : le son d'origine reste entier
             engine.setParameter(UNITE_ECHO, "mix", 0.7);
             engine.setParameter(SLOT_ECHO, "parameter4", 1);      // tout entre dans l'echo
@@ -1277,6 +1279,18 @@
         });
     });
 
+    // (21 dec. 22 h 30) le pad « toute l'unite 4 » devient FILTER LFO
+    [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
+        P.padFx[mode].forEach(function(page) {
+            page.forEach(function(entree) {
+                if (entree.unit === 4 && !entree.slot) {
+                    delete entree.unit;
+                    entree.filtreLfo = true;
+                }
+            });
+        });
+    });
+
     // Le 4e pad "toute l'unite 3" devient ECHO OUT
     [P.mode.padFx1, P.mode.padFx2].forEach(function(mode) {
         P.padFx[mode].forEach(function(page) {
@@ -1313,6 +1327,10 @@
             padEchoOut(deck, value);
             return;
         }
+        if (entree.filtreLfo) {
+            padFiltreLfo(deck, value);
+            return;
+        }
         if (entree.vinyle) {
             padVinyle(deck, value);
         }
@@ -1323,6 +1341,51 @@
             entreeVinyle = false;
         }
     };
+    // FILTER LFO (21 dec. 22 h 30) : filtre passe-bas qui s'ouvre et se referme en rythme
+    // (vitesse sous le pad : 1/2, 1, 2 ou 4 temps par aller-retour), cale sur le temps.
+    // Le filtre de Mixxx est charge dans la case 2 de l'unite 4 pendant l'appui.
+    var LFO_TEMPS = [0.5, 1, 2, 4];
+    var lfo = {deck: 0, timer: 0, unite: null};
+    function padFiltreLfo(deck, value) {
+        var g = groupe(deck);
+        var u = "[EffectRack1_EffectUnit4]";
+        if (value) {
+            if (lfo.deck) { padFiltreLfo(lfo.deck, 0); }
+            if (engine.getValue(SLOT_VINYLE, "loaded_effect") !== E.filtre) {
+                engine.setValue(SLOT_VINYLE, "loaded_effect", E.filtre);
+            }
+            engine.setParameter(SLOT_VINYLE, "parameter1", 1);       // passe-bas ouvert
+            engine.setParameter(SLOT_VINYLE, "parameter2", 0.62);    // un peu de resonance
+            engine.setParameter(SLOT_VINYLE, "parameter3", 0);       // pas de passe-haut
+            lfo.unite = {mix: engine.getParameter(u, "mix"), mode: engine.getValue(u, "mix_mode")};
+            engine.setValue(u, "mix_mode", 0);
+            engine.setParameter(u, "mix", 1);
+            P.holdUnit(deck, 4, 2);
+            lfo.deck = deck;
+            var bpm = engine.getValue(g, "bpm") || 120;
+            var periode = choix("mondj_lfo", LFO_TEMPS, 1) * 60000 / bpm;
+            // on part du temps en cours : le filtre est ouvert sur le temps
+            var t0 = Date.now() - (engine.getValue(g, "beat_distance") || 0) * 60000 / bpm;
+            lfo.timer = engine.beginTimer(20, function() {
+                var ph = ((Date.now() - t0) % periode) / periode;
+                var ouvert = 0.5 + 0.5 * Math.cos(2 * Math.PI * ph);        // 1 sur le temps
+                engine.setParameter(SLOT_VINYLE, "parameter1", 0.3 + 0.7 * ouvert);
+            });
+            return;
+        }
+        if (lfo.deck !== deck) { return; }
+        if (lfo.timer) { engine.stopTimer(lfo.timer); }
+        lfo.timer = 0;
+        lfo.deck = 0;
+        P.releaseUnit(4);
+        engine.setValue(SLOT_VINYLE, "enabled", 0);
+        engine.setParameter(SLOT_VINYLE, "parameter1", 1);
+        if (lfo.unite) {
+            engine.setValue(u, "mix_mode", lfo.unite.mode);
+            engine.setParameter(u, "mix", lfo.unite.mix);
+            lfo.unite = null;
+        }
+    }
     // VINYL BRAKE : freinage + bruit de vinyle (craquements, souffle) qui ralentit avec le
     // disque. Le bruit vient de l'effet MonDJ (mode 13) charge dans la case 2 de l'unite 4.
     var MONDJ_VINYLE = 13;

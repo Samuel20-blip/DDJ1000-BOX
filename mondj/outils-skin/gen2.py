@@ -257,7 +257,7 @@ def centre():
 # ------------------------------------------------------------------ pads (synchronises avec le DDJ)
 PAD_LBL = {
     "padfx1": ["ECHO", "REVERB", "FLANGER", "ECHO OUT", "ROLL 1/16", "ROLL 1/8", "ROLL 1/4", "ROLL 1/2"],
-    "padfx2": ["BRAKE", "SPINBACK", "REVERSE", "ROLL 3/4", "PHASER", "VINYL BRAKE", "TREMOLO", "UNIT 4"],
+    "padfx2": ["BRAKE", "SPINBACK", "REVERSE", "ROLL 3/4", "PHASER", "VINYL BRAKE", "TREMOLO", "FILTER LFO"],
     "keyboard": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
     "keyshift": ["+4", "+5", "+6", "+7", "0", "+1", "+2", "+3"],
 }
@@ -270,7 +270,7 @@ def pads(d):
 
     def case(i, cell):
         # (21 dec. soir) taille FIXE identique pour toutes les cases, sur toutes les pages
-        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>66f,60f</Size>"
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>71f,60f</Size>"
                 f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
                 f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
@@ -279,7 +279,7 @@ def pads(d):
         # pads compacts (52 px de haut) avec de l'espace autour et entre eux
         cells = [case(i, c) for i, c in enumerate(cells)]
         return V(SPV + H(SP + "".join(cells[:4]) + SP, obj="PadRow", size="0me,60f")
-                 + label("", "Gap", "0me,7f")
+                 + label("", "Gap", "0me,9f")
                  + H(SP + "".join(cells[4:]) + SP, obj="PadRow", size="0me,60f") + SPV,
                  obj="PadGrid", policy="me,e")
     pages = []
@@ -320,7 +320,8 @@ def pads(d):
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
            "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
-           "VINYL BRAKE": ("mondj_vinyl_len", ["1 T", "2 T", "4 T", "8 T"])}
+           "VINYL BRAKE": ("mondj_vinyl_len", ["1 T", "2 T", "4 T", "8 T"]),
+           "FILTER LFO": ("mondj_lfo", ["1/2", "1", "2", "4"])}
     fx1 = [fxcase(t, f"PadFx{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
     pages.append(grid(fx1))
     pages_saut = []
@@ -336,7 +337,14 @@ def pads(d):
     st = []
     for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
         st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0e,0e"))
-    st += [V(SPV + H(SP + knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true") + SP, policy="me,min") + SPV, obj="StemVol")
+    def potard_stem(key):
+        return (f"<KnobComposed><ObjectName>StemKnob</ObjectName><Size>32f,32f</Size>"
+                f"<BackPath>{S}img/knob_bg.svg</BackPath>"
+                "<MinAngle>-135</MinAngle><MaxAngle>135</MaxAngle><ArcRadius>14</ArcRadius>"
+                "<ArcUnipolar>true</ArcUnipolar><ArcColor>#e9eaee</ArcColor><ArcBgColor>#2a2b30</ArcBgColor>"
+                "<ArcThickness>2.5</ArcThickness><ArcBgThickness>2.5</ArcBgThickness>"
+                f"<Connection><ConfigKey>{key}</ConfigKey></Connection></KnobComposed>")
+    st += [V(SPV + H(SP + potard_stem(f"[Channel{d}_Stem{s}],volume") + SP, policy="me,min") + SPV, obj="StemVol")
            for s in range(1, 5)]
     pages.append(grid(st))
     pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
@@ -385,7 +393,7 @@ def pads(d):
                   + [(None, qbtn)],
                   "QuantStack", "min,min")
     titre = H(nom + quant + label("", "Gap", "6f,20f") + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
-    return V(titre + pile, obj="PadBox", size="300f,0me")
+    return V(titre + pile, obj="PadBox", size="336f,0me")
 
 
 def tempo(d):
@@ -521,7 +529,8 @@ def skin():
                         for d in (1, 2, 3, 4)) +
               '<attribute persist="true" config_key="[Skin],mondj_vinyl_len">2</attribute>'
               + "".join(f'<attribute config_key="[Skin],{c}_{s}">0</attribute>'
-                        for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len") for s in ("moins", "plus")) +
+                        for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len", "mondj_lfo") for s in ("moins", "plus")) +
+              '<attribute persist="true" config_key="[Skin],mondj_lfo">1</attribute>' +
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
               '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
@@ -663,7 +672,7 @@ WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317;
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
-#PadRow { qproperty-layoutSpacing: 7; }
+#PadRow { qproperty-layoutSpacing: 9; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
@@ -695,7 +704,7 @@ WPushButton#JumpP3C3, WPushButton#JumpP3C3[displayValue="0"] { color: #5c8aff; }
 WPushButton#JumpP3C4, WPushButton#JumpP3C4[displayValue="0"] { color: #b07aff; }
 /* KEY SHIFT : la tonalite choisie reste allumee (comme sur le DDJ) */
 WPushButton#KeySh, WPushButton#KeySh[displayValue="0"] { color: #ff6fcf; background-color: transparent; }
-WPushButton#KeySh[displayValue="1"] { color: #0d0d10; background-color: #e9eaee; }
+WPushButton#KeySh[displayValue="1"] { color: #0d0d10; background-color: #ff6fcf; }
 /* indicateur de page en haut des pads (HOT CUE, BEAT JUMP) */
 #Pager { qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
 WPushButton#PageArr, WPushButton#PageArr[displayValue="0"] { font-size: 14px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
