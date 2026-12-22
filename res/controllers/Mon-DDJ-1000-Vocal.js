@@ -347,7 +347,13 @@
     // Mixxx traite toujours le clic droit comme un bouton-poussoir : le pad de la skin
     // met [Skin],<cle>_r a 1 pendant le clic, et on fait avancer le choix ici.
     // (21 dec. soir) petites fleches < > sous les pads dans la skin : [Skin],<cle>_moins / _plus
-    var clicsSkin = { mondj_echo: 4, mondj_echoout: 3, mondj_spin: 3, mondj_vinyl_len: 4, mondj_lfo: 4 };
+    var clicsSkin = { mondj_echo: 4, mondj_echoout: 3, mondj_spin: 3, mondj_vinyl_len: 4, mondj_lfo: 4,
+                      mondj_reverb: 3, mondj_flanger: 5, mondj_phaser: 5 };
+    // (21 dec. 23 h 15) selecteurs de temps des pads, comme des Beat FX ; les valeurs par
+    // defaut redonnent le son d'avant (flanger 8 temps, phaser 1 temps)
+    var TEMPS_REVERB = [2, 4, 8];                 // queue au relachement (temps)
+    var TEMPS_FLANGER = [1, 2, 4, 8, 16];         // un balayage complet (temps)
+    var TEMPS_PHASER = [0.25, 0.5, 1, 2, 4];      // periode (temps)
     var clicsBranches = {};
     var clicsTimer = 0;
     var clicsEssais = 0;
@@ -441,6 +447,16 @@
             engine.setValue("[EffectRack1_EffectUnit3_Effect1]", "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.5));
         }
         holdDeBase.apply(P, arguments);
+        if (slot) {
+            var gt = "[EffectRack1_EffectUnit" + unite + "_Effect" + slot + "]";
+            var ft = engine.getValue(gt, "loaded_effect");
+            if (ft === E.flanger) {
+                engine.setValue(gt, "parameter1", choix("mondj_flanger", TEMPS_FLANGER, 8));
+            } else if (ft === E.phaser) {
+                engine.setValue(gt, "parameter1", choix("mondj_phaser", TEMPS_PHASER, 1));
+            }
+        }
+        queueReverb.deckTenu[unite] = deck;
         queueReverb.tenue[unite] = slot;           // apres : la base peut relacher l'ancien pad
         // PAD REVERB (21 dec. soir : « attaque trop ») : l'envoi monte doucement en ~1 s
         var gr = "[EffectRack1_EffectUnit" + unite + "_Effect" + (slot || 0) + "]";
@@ -484,10 +500,15 @@
     // PAD REVERB et PAD ECHO : quand on lache le pad, la reverb (ou l echo) n'est plus nourrie mais sa queue continue
     // de s'eteindre doucement (~2,5 s) au lieu de s'arreter sec ; ensuite l'unite est rendue.
     var QUEUE_REVERB_MS = 2500;
-    var queueReverb = {timer: 0, unite: 0, groupe: "", envoi: 0, tenue: {}};
+    var queueReverb = {timer: 0, unite: 0, groupe: "", envoi: 0, tenue: {}, deckTenu: {}};
     function finirQueue() {
         if (queueReverb.timer) { engine.stopTimer(queueReverb.timer); }
         queueReverb.timer = 0;
+        if (queueReverb.fondu) { engine.stopTimer(queueReverb.fondu); queueReverb.fondu = 0; }
+        if (queueReverb.mixAvant !== undefined) {
+            engine.setParameter(queueReverb.uniteGr, "mix", queueReverb.mixAvant);
+            delete queueReverb.mixAvant;
+        }
         engine.setValue(queueReverb.groupe, "parameter4", queueReverb.envoi);
         journal("PAD unite " + queueReverb.unite + " : fin de la queue, unite rendue");
         releaseDeBase.call(P, queueReverb.unite);
@@ -510,8 +531,31 @@
                 queueReverb.envoi = engine.getValue(g, "parameter4");   // valeur pleine a rendre
             }
             engine.setValue(g, "parameter4", 0);    // plus d'entree : seule la queue reste
-            journal("PAD unite " + unite + " case " + slot + " : lache -> queue " + QUEUE_REVERB_MS + " ms");
-            queueReverb.timer = engine.beginTimer(QUEUE_REVERB_MS, function() {
+            var dureeQueue = QUEUE_REVERB_MS;
+            if (effetQueue === E.reverb) {
+                // (21 dec. 23 h 15) queue du reverb au choix (2 / 4 / 8 temps) ; elle s'eteint en
+                // douceur sur le dernier temps au lieu d'etre coupee
+                var dkQ = queueReverb.deckTenu[unite];
+                var bpmQ = (dkQ && engine.getValue(groupe(dkQ), "bpm")) || bpmCible() || 120;
+                bpmQ = Math.max(60, bpmQ);
+                var unTemps = 60000 / bpmQ;
+                dureeQueue = Math.round(choix("mondj_reverb", TEMPS_REVERB, 4) * unTemps);
+                var ug = "[EffectRack1_EffectUnit" + unite + "]";
+                queueReverb.uniteGr = ug;
+                queueReverb.mixAvant = engine.getParameter(ug, "mix");
+                var debutFondu = Math.max(0, dureeQueue - unTemps);
+                queueReverb.fondu = engine.beginTimer(Math.max(20, Math.round(debutFondu)), function() {
+                    var pasF = 0, nF = Math.max(1, Math.round(unTemps / 20)), m0 = queueReverb.mixAvant;
+                    queueReverb.fondu = engine.beginTimer(20, function() {
+                        pasF++;
+                        var x = Math.min(1, pasF / nF);
+                        engine.setParameter(ug, "mix", m0 * (1 - x * x * (3 - 2 * x)));
+                        if (x >= 1) { engine.stopTimer(queueReverb.fondu); queueReverb.fondu = 0; }
+                    });
+                }, true);
+            }
+            journal("PAD unite " + unite + " case " + slot + " : lache -> queue " + dureeQueue + " ms");
+            queueReverb.timer = engine.beginTimer(dureeQueue + 40, function() {
                 queueReverb.timer = 0;
                 finirQueue();
             }, true);

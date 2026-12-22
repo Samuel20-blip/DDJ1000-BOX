@@ -182,3 +182,6 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   reverb du spin back garde a 0.19. A FAIRE quand le pad Reverb sera au gout du DJ : porter le meme
   reverb et le flanger du pad dans le Beat FX (nouvelle version compilee).
 - 23 h 10 : montee du pad Reverb en S sur 0,25 s jusqu'a 90 %, puis glisse a 100 % sur 1 s (pas de 20 ms).
+- 23 h 15 (v81) : selecteurs de temps sur les pads FX (comme Beat FX) : REVERB queue 2/4/8 T (defaut 4,
+  fondu sur le dernier temps via le mix de l'unite), FLANGER 1-16 T (defaut 8), PHASER 1/4-4 (defaut 1).
+  Skin : seulement les fleches dans les cases REVERB, FLANGER, PHASER.

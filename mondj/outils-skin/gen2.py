@@ -321,7 +321,11 @@ def pads(d):
            "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
            "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
            "VINYL BRAKE": ("mondj_vinyl_len", ["1 T", "2 T", "4 T", "8 T"]),
-           "FILTER LFO": ("mondj_lfo", ["1/2", "1", "2", "4"])}
+           "FILTER LFO": ("mondj_lfo", ["1/2", "1", "2", "4"]),
+           # (21 dec. 23 h 15) selecteurs de temps, comme les Beat FX
+           "REVERB": ("mondj_reverb", ["2 T", "4 T", "8 T"]),
+           "FLANGER": ("mondj_flanger", ["1 T", "2 T", "4 T", "8 T", "16 T"]),
+           "PHASER": ("mondj_phaser", ["1/4", "1/2", "1", "2", "4"])}
     fx1 = [fxcase(t, f"PadFx{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
     pages.append(grid(fx1))
     pages_saut = []
@@ -542,7 +546,11 @@ def skin():
                         for d in (1, 2, 3, 4)) +
               '<attribute persist="true" config_key="[Skin],mondj_vinyl_len">2</attribute>'
               + "".join(f'<attribute config_key="[Skin],{c}_{s}">0</attribute>'
-                        for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len", "mondj_lfo") for s in ("moins", "plus")) +
+                        for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len", "mondj_lfo",
+                                  "mondj_reverb", "mondj_flanger", "mondj_phaser") for s in ("moins", "plus")) +
+              '<attribute persist="true" config_key="[Skin],mondj_reverb">1</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_flanger">3</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_phaser">2</attribute>' +
               '<attribute persist="true" config_key="[Skin],mondj_lfo">1</attribute>' +
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
