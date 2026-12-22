@@ -377,9 +377,17 @@
             if (monteeReverb.groupe) { engine.setParameter(monteeReverb.groupe, "parameter4", monteeReverb.cible); }
             journal("PAD unite " + unite + " : pad " + queueReverb.tenue[unite] + " remplace par " + slot + " (sans queue)");
             delete queueReverb.tenue[unite];
+            rendrePhaser(unite);
             releaseDeBase.call(P, unite);
         }
         journal("PAD unite " + unite + " case " + slot + " : tenue (deck " + deck + ")");
+        // PHASER du pad (21 dec. soir) : +0,5 dB pendant qu'il est tenu
+        var gp = "[EffectRack1_EffectUnit" + unite + "_Effect" + (slot || 1) + "]";
+        if (slot && engine.getValue(gp, "loaded_effect") === E.phaser && !phaserGain[unite]) {
+            var gd = groupe(deck), g0 = engine.getValue(gd, "pregain");
+            phaserGain[unite] = {groupe: gd, avant: g0, monte: g0 * PHASER_PLUS};
+            engine.setValue(gd, "pregain", phaserGain[unite].monte);
+        }
         if (unite === 3 && slot === 1) {           // pad ECHO : duree choisie dans la skin
             engine.setValue("[EffectRack1_EffectUnit3_Effect1]", "parameter1", choix("mondj_echo", TEMPS_ECHO, 0.5));
         }
@@ -402,6 +410,17 @@
         }
     };
     var monteeReverb = {timer: 0};
+    var PHASER_PLUS = Math.pow(10, 0.5 / 20);   // +0,5 dB
+    var phaserGain = {};
+    function rendrePhaser(unite) {
+        var r = phaserGain[unite];
+        if (!r) { return; }
+        delete phaserGain[unite];
+        // si le TRIM a bouge pendant l'effet, on garde le reglage de l'utilisateur
+        if (Math.abs(engine.getValue(r.groupe, "pregain") - r.monte) < 0.001) {
+            engine.setValue(r.groupe, "pregain", r.avant);
+        }
+    }
 
     // PAD REVERB et PAD ECHO : quand on lache le pad, la reverb (ou l echo) n'est plus nourrie mais sa queue continue
     // de s'eteindre doucement (~2,5 s) au lieu de s'arreter sec ; ensuite l'unite est rendue.
@@ -416,6 +435,7 @@
     }
     var releaseDeBase = P.releaseUnit;
     P.releaseUnit = function(unite) {
+        rendrePhaser(unite);
         var slot = queueReverb.tenue[unite];
         delete queueReverb.tenue[unite];
         var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + slot + "]";
