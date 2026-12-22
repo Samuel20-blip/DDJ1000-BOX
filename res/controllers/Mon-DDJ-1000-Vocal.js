@@ -369,7 +369,23 @@
         }
         holdDeBase.apply(P, arguments);
         queueReverb.tenue[unite] = slot;           // apres : la base peut relacher l'ancien pad
+        // PAD REVERB (21 dec. soir : « attaque trop ») : l'envoi monte doucement en ~1 s
+        var gr = "[EffectRack1_EffectUnit" + unite + "_Effect" + (slot || 0) + "]";
+        if (slot && engine.getValue(gr, "loaded_effect") === E.reverb) {
+            if (monteeReverb.timer) { engine.stopTimer(monteeReverb.timer); }
+            var cible = REGLAGES[E.reverb].parameter4;
+            var pas = 0;
+            monteeReverb = {groupe: gr, cible: cible, timer: 0};
+            engine.setParameter(gr, "parameter4", 0);
+            monteeReverb.timer = engine.beginTimer(50, function() {
+                pas += 1;
+                var x = Math.min(1, pas / 20);                       // 20 x 50 ms = 1 s
+                engine.setParameter(gr, "parameter4", cible * x * x);  // doux au debut
+                if (x >= 1) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
+            });
+        }
     };
+    var monteeReverb = {timer: 0};
 
     // PAD REVERB et PAD ECHO : quand on lache le pad, la reverb (ou l echo) n'est plus nourrie mais sa queue continue
     // de s'eteindre doucement (~2,5 s) au lieu de s'arreter sec ; ensuite l'unite est rendue.
@@ -392,6 +408,11 @@
             queueReverb.unite = unite;
             queueReverb.groupe = g;
             queueReverb.envoi = engine.getValue(g, "parameter4");
+            if (monteeReverb.groupe === g) {
+                if (monteeReverb.timer) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
+                engine.setParameter(g, "parameter4", monteeReverb.cible);
+                queueReverb.envoi = engine.getValue(g, "parameter4");   // valeur pleine a rendre
+            }
             engine.setValue(g, "parameter4", 0);    // plus d'entree : seule la queue reste
             queueReverb.timer = engine.beginTimer(QUEUE_REVERB_MS, function() {
                 queueReverb.timer = 0;
@@ -470,7 +491,26 @@
     // ---- PAD FX : BRAKE (freinage de vinyle) et SPIN BACK --------------------------
     // Keylock coupe pendant l'effet (sinon le son se deforme), freinage plus lent,
     // spin back plus doux et moins fort. Slip : la piste continue dessous.
+    // SPIN BACK (21 dec. soir) : un appui lance un spin back COMPLET de 4 temps (meme si on
+    // lache avant) ; ensuite la musique repart a sa place (slip). Le relachement est ignore.
+    var SPINBACK_TEMPS = 4;
+    var spinFin = {};
     P.padTrick = function(deck, spinback, value) {
+        var g = groupe(deck);
+        var etat = P.deck[deck];
+        if (spinback) {
+            if (!value || spinFin[deck]) { return; }
+            var bpm = engine.getValue(g, "bpm") || 120;
+            padTrickBase(deck, true, 127);
+            spinFin[deck] = engine.beginTimer(Math.round(SPINBACK_TEMPS * 60000 / bpm), function() {
+                spinFin[deck] = 0;
+                padTrickBase(deck, true, 0);
+            }, true);
+            return;
+        }
+        padTrickBase(deck, spinback, value);
+    };
+    function padTrickBase(deck, spinback, value) {
         var g = groupe(deck);
         var etat = P.deck[deck];
         if (value) {
@@ -498,7 +538,7 @@
         engine.setValue(g, "pregain", r.gain);
         etat.truc = null;
         etat.trucActif = undefined;
-    };
+    }
     function lancer(deck, spinback, on) {
         if (spinback) {
             engine.spinback(deck, on, 1.4, -6);      // plus long et plus lent que par defaut (1.8, -10)
