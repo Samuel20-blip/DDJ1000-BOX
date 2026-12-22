@@ -269,8 +269,10 @@ def pads(d):
     ch = f"[Channel{d}]"
 
     def case(i, cell):
-        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
-                f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
+        # (21 dec. soir) SizePolicy « i » : les 4 cases d'une rangee ont toutes la meme largeur,
+        # quel que soit leur contenu (avant, la mini barre elargissait ECHO et ECHO OUT)
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><SizePolicy>i,me</SizePolicy>"
+                f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>i,me</SizePolicy>"
                 f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
 
@@ -300,14 +302,14 @@ def pads(d):
             barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>‹</Text></State><Connection><ConfigKey>[Skin],{cle}_moins</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>"
-                      + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0me,12f")) for v in valeurs], "PadValStack", "me,min")
+                      + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0i,12f")) for v in valeurs], "PadValStack", "i,min")
                       + f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>›</Text></State><Connection><ConfigKey>[Skin],{cle}_plus</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>",
-                      obj="PadBar", size="0me,12f")
+                      obj="PadBar", size="0i,12f")
         else:
-            barre = label("", "PadBarVide", "0me,12f")
-        return V(label(nom, obj, "0me,0me") + barre + label("", "PadBas", "0me,3f"), obj="PadBox", policy="me,me")
+            barre = label("", "PadBarVide", "0i,12f")
+        return V(label(nom, obj, "0i,0me") + barre + label("", "PadBas", "0i,3f"), obj="PadBox", policy="i,me")
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
            "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
