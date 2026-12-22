@@ -246,6 +246,11 @@
     // le roll restaient a 120 BPM quand l'effet etait choisi avant de lancer la piste).
     // (Le moteur donne maintenant aussi le vrai tempo du deck qui joue au MASTER.)
     engine.beginTimer(500, function() {
+        // BPM sur lequel joue le BEAT FX, affiche dans la skin (21 dec. soir)
+        var bpmFx = estMondj() ? engine.getValue(SLOT_BFX, "parameter4") : bpmCible();
+        if (Math.abs(engine.getValue("[Skin]", "mondj_fx_bpm") - bpmFx) > 0.05) {
+            engine.setValue("[Skin]", "mondj_fx_bpm", bpmFx);
+        }
         if (P.beatFx.position === null || !estMondj()) { return; }
         var b = Math.max(40, Math.min(250, bpmCible()));
         if (Math.abs(engine.getValue(SLOT_BFX, "parameter4") - b) > 0.05) {
@@ -535,7 +540,10 @@
     // kicks reculer), aigus coupes comme le backspin du jog, volume qui baisse avec de la
     // reverb sur 4 temps, puis la musique RESTE ARRETEE (comme un vrai disque) ; la queue de
     // reverb s'eteint seule.
-    var SPIN_VITESSE = -4.5, SPIN_FREIN = 0.9;
+    // (21 dec. soir) le spin back de Mixxx reaccelerait au milieu : on pilote nous-memes la
+    // vitesse du disque (scratch2) toutes les 20 ms, sur une courbe qui ne fait QUE ralentir,
+    // comme un disque lance vers l'arriere que le moteur retient.
+    var SPIN_VITESSE = -4.0, SPIN_COURBE = 1.15;
     function spinBackPad(deck, value) {
         var g = groupe(deck);
         var etat = P.deck[deck];
@@ -550,11 +558,13 @@
         engine.setValue(eqDe(deck), "parameter3", Math.min(avant.aigus, BACKSPIN_AIGUS));
         var avecReverb = !P.heldUnits[3];
         if (avecReverb) { P.holdUnit(deck, 3, 2); }
-        engine.spinback(deck, true, SPIN_FREIN, SPIN_VITESSE);
         var gain0 = avant.gain * BACKSPIN_GAIN, t0 = Date.now();
         engine.setValue(g, "pregain", gain0);
-        var fondu = engine.beginTimer(40, function() {
+        engine.setValue(g, "scratch2", SPIN_VITESSE);
+        engine.setValue(g, "scratch2_enable", 1);
+        var fondu = engine.beginTimer(20, function() {
             var x = Math.min(1, (Date.now() - t0) / dureeMs);
+            engine.setValue(g, "scratch2", SPIN_VITESSE * Math.pow(1 - x, SPIN_COURBE));
             engine.setValue(g, "pregain", gain0 * Math.pow(1 - x, 1.6));
             if (x >= 1) { engine.stopTimer(fondu); fondu = 0; }
         });
@@ -562,7 +572,8 @@
             spinFin[deck] = 0;
             if (fondu) { engine.stopTimer(fondu); }
             engine.setValue(g, "play", 0);              // le disque reste arrete
-            engine.spinback(deck, false, SPIN_FREIN, SPIN_VITESSE);
+            engine.setValue(g, "scratch2", 0);
+            engine.setValue(g, "scratch2_enable", 0);
             engine.setValue(g, "pregain", avant.gain);
             engine.setValue(g, "keylock", avant.keylock);
             engine.setValue(eqDe(deck), "parameter3", avant.aigus);

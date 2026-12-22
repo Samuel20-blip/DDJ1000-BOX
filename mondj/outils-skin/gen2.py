@@ -239,7 +239,12 @@ def centre():
     # PITCH : monte et descend (±) ou monte seulement (+), comme Virtual DJ
     ptog = button("PITCH ±", "[Skin],mondj_pitch_haut", "FxMode", "48f,13f", states=2).replace(
         "<State><Number>1</Number><Text>PITCH ±</Text></State>", "<State><Number>1</Number><Text>PITCH +</Text></State>")
-    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + ptog + on, policy="me,min") + H(nom + beat, policy="me,min") + canal,
+    # BPM sur lequel joue l'effet (comme l'ecran Beat FX de Virtual DJ)
+    bpmfx = ("<Number><ObjectName>FxBpm</ObjectName><Size>44f,12f</Size><NumberOfDigits>1</NumberOfDigits>"
+             "<Connection><ConfigKey>[Skin],mondj_fx_bpm</ConfigKey></Connection></Number>"
+             + label("BPM", "FxSmall", "24f,12f"))
+    beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + ptog + on, policy="me,min") + H(nom + beat, policy="me,min")
+               + H(canal + bpmfx, policy="me,min"),
                obj="FxCard", policy="me,me")
     cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,18f")) for n in COLORFX], "FxStack", "me,min")
     colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("", "Gap", "0me,12f"),
@@ -459,6 +464,7 @@ def skin():
     attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
               '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
+              '<attribute config_key="[Skin],mondj_fx_bpm">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
               '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
@@ -583,6 +589,7 @@ WPushButton#ViewBtn:hover { background-color: #33353c; }
 #FxName { font-size: 14px; font-weight: bold; color: #e9eaee; }
 #FxBeat { font-size: 14px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
 #FxSmall { font-size: 9px; color: #a4a7b0; }
+#FxBpm { font-size: 9px; color: #e9eaee; qproperty-alignment: 'AlignRight|AlignVCenter'; padding-right: 3px; }
 #FxOn { font-size: 9px; font-weight: bold; color: #0d0d10; background-color: #33d14a; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxOff { font-size: 9px; font-weight: bold; color: #8b8e97; background-color: #2a2b30; border-radius: 3px; qproperty-alignment: AlignCenter; }
 #FxMode { font-size: 9px; font-weight: bold; color: #a4a7b0; background-color: #1d1e23; border: 1px solid #2a2b30; border-radius: 3px; margin-right: 4px; padding: 0px; }
