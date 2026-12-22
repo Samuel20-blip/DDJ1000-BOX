@@ -77,7 +77,9 @@
     REGLAGES[E.reverb] = {parameter1: 0.35, parameter2: 0.7, parameter3: 0.45, parameter4: 0.45}; // duree (moins de room), bande, amorti, envoi (moins haut)
     // FLANGER (pad) : 21 dec. soir, « sonne comme un trans » -> balayage lent et plus doux
     REGLAGES[E.flanger] = {parameter2: 0.45, parameter3: 0.5, parameter4: 0.4, parameter5: 0.7, parameter7: 0};   // largeur, manuel, regen, mix, (pas Mobius) -- reglages d'avant (plus chauds)
-    REGLAGES[E.phaser] = {parameter2: 0.4, parameter3: 0.55, parameter4: 0.4, parameter5: 1, parameter7: 1};   // moins aigu, moins de sifflement
+    // PHASER (21 dec. soir : « ne va pas assez chercher dans les mids et les lows ») : balayage
+    // sur toute la plage, plus d'etages (encoches plus creuses), un peu de resonance
+    REGLAGES[E.phaser] = {parameter2: 0.72, parameter3: 1, parameter4: 0.64, parameter5: 1, parameter7: 1};   // retour, plage, etages, profondeur, stereo
     REGLAGES[E.tremolo] = {parameter1: 1, parameter4: 0.7};                                     // profondeur
     REGLAGES[E.bitcrusher] = {parameter1: 0.35, parameter2: 0.35};
     REGLAGES[E.autopan] = {parameter3: 1};                                      // largeur
@@ -245,11 +247,21 @@
     // Le tempo de secours de l'effet MonDJ suit la musique en continu (21 dec. : l'echo et
     // le roll restaient a 120 BPM quand l'effet etait choisi avant de lancer la piste).
     // (Le moteur donne maintenant aussi le vrai tempo du deck qui joue au MASTER.)
+    var bpmEcran = -1;
     engine.beginTimer(500, function() {
         // BPM sur lequel joue le BEAT FX, affiche dans la skin (21 dec. soir)
         var bpmFx = estMondj() ? engine.getValue(SLOT_BFX, "parameter4") : bpmCible();
         if (Math.abs(engine.getValue("[Skin]", "mondj_fx_bpm") - bpmFx) > 0.05) {
             engine.setValue("[Skin]", "mondj_fx_bpm", bpmFx);
+        }
+        // ecran BEAT FX du DDJ : le message de reglage 00 0C 00 00 2 E E 0 00 00 affichait
+        // 120 (0x2EE0 = 12000 = 120,00 BPM) : on y met le vrai BPM
+        if (rb.ecranPret) {
+            var v100 = Math.max(0, Math.min(0xFFFF, Math.round(bpmFx * 100)));
+            if (v100 !== bpmEcran) {
+                bpmEcran = v100;
+                envoyer([0x00, 0x0C, 0x00, 0x00, (v100 >> 12) & 0xF, (v100 >> 8) & 0xF, (v100 >> 4) & 0xF, v100 & 0xF, 0x00, 0x00]);
+            }
         }
         if (P.beatFx.position === null || !estMondj()) { return; }
         var b = Math.max(40, Math.min(250, bpmCible()));
@@ -321,15 +333,16 @@
     };
 
     // ---- Reglages choisis dans la skin (clic droit sur les pads) ---------------------
-    var TEMPS_ECHO = [0.5, 0.75, 1, 2];          // [Skin],mondj_echo
-    var FIN_ECHO_OUT = [0, 4, 8, 16];            // [Skin],mondj_echoout : 0 = la musique continue
+    var TEMPS_ECHO = [0.25, 0.5, 0.75, 1];       // [Skin],mondj_echo (21 dec. soir)
+    var FIN_ECHO_OUT = [2, 4, 8];                // [Skin],mondj_echoout : longueur de la queue (temps)
     function choix(cle, liste, defaut) {
         var i = engine.getValue("[Skin]", cle);
         return (i >= 0 && i < liste.length) ? liste[Math.round(i)] : defaut;
     }
     // Mixxx traite toujours le clic droit comme un bouton-poussoir : le pad de la skin
     // met [Skin],<cle>_r a 1 pendant le clic, et on fait avancer le choix ici.
-    var clicsSkin = { mondj_echo: TEMPS_ECHO.length, mondj_echoout: FIN_ECHO_OUT.length };
+    // (21 dec. soir) petites fleches < > sous les pads dans la skin : [Skin],<cle>_moins / _plus
+    var clicsSkin = { mondj_echo: 4, mondj_echoout: 3, mondj_spin: 3, mondj_vinyl_len: 4 };
     var clicsBranches = {};
     var clicsTimer = 0;
     var clicsEssais = 0;
@@ -338,14 +351,17 @@
         var reste = 0;
         Object.keys(clicsSkin).forEach(function(cle) {
             if (clicsBranches[cle]) { return; }
-            var c = engine.makeConnection("[Skin]", cle + "_r", function(v) {
-                if (v > 0) {
-                    var n = (Math.round(engine.getValue("[Skin]", cle)) + 1) % clicsSkin[cle];
+            var fleche = function(sens) {
+                return function(v) {
+                    if (v <= 0) { return; }
+                    var n = P.clamp(Math.round(engine.getValue("[Skin]", cle)) + sens, 0, clicsSkin[cle] - 1);
                     engine.setValue("[Skin]", cle, n);
                     journal("choix skin " + cle + " = " + n);
-                }
-            });
-            if (c) { clicsBranches[cle] = c; journal("clic droit branche : " + cle); } else { reste++; }
+                };
+            };
+            var c = engine.makeConnection("[Skin]", cle + "_moins", fleche(-1));
+            var c2 = c && engine.makeConnection("[Skin]", cle + "_plus", fleche(1));
+            if (c && c2) { clicsBranches[cle] = c; journal("fleches branchees : " + cle); } else { reste++; }
         });
         if ((reste === 0 || clicsEssais > 150) && clicsTimer) { engine.stopTimer(clicsTimer); clicsTimer = 0; }
     }
@@ -410,7 +426,7 @@
         }
     };
     var monteeReverb = {timer: 0};
-    var PHASER_PLUS = Math.pow(10, 0.5 / 20);   // +0,5 dB
+    var PHASER_PLUS = 1;                        // (le +0,5 dB ne changeait rien : retire)
     var phaserGain = {};
     function rendrePhaser(unite) {
         var r = phaserGain[unite];
@@ -564,12 +580,13 @@
     // vitesse du disque (scratch2) toutes les 20 ms, sur une courbe qui ne fait QUE ralentir,
     // comme un disque lance vers l'arriere que le moteur retient.
     var SPIN_VITESSE = -4.0, SPIN_COURBE = 1.15;
+    var SPIN_TEMPS = [2, 4, 8];        // reglage sous le pad dans la skin
     function spinBackPad(deck, value) {
         var g = groupe(deck);
         var etat = P.deck[deck];
         if (!value || spinFin[deck]) { return; }        // un appui = un spin back complet
         var bpm = engine.getValue(g, "bpm") || 120;
-        var dureeMs = Math.round(SPINBACK_TEMPS * 60000 / bpm);
+        var dureeMs = Math.round(choix("mondj_spin", SPIN_TEMPS, SPINBACK_TEMPS) * 60000 / bpm);
         var avant = {gain: engine.getValue(g, "pregain"), keylock: engine.getValue(g, "keylock"),
             aigus: engine.getValue(eqDe(deck), "parameter3")};
         etat.spinPad = true;
@@ -577,13 +594,22 @@
         engine.setValue(g, "keylock", 0);
         engine.setValue(eqDe(deck), "parameter3", Math.min(avant.aigus, BACKSPIN_AIGUS));
         var avecReverb = !P.heldUnits[3];
-        if (avecReverb) { P.holdUnit(deck, 3, 2); }
+        var grv = "[EffectRack1_EffectUnit3_Effect2]";
+        if (avecReverb) {
+            P.holdUnit(deck, 3, 2);
+            // (21 dec. soir : « un peu trop de reverb ») la moitie de la reverb du pad, et
+            // seulement pendant la deuxieme moitie du spin back
+            if (monteeReverb.timer) { engine.stopTimer(monteeReverb.timer); monteeReverb.timer = 0; }
+            engine.setParameter(grv, "parameter4", 0);
+        }
+        var cibleSpin = REGLAGES[E.reverb].parameter4 * 0.5;
         var gain0 = avant.gain * BACKSPIN_GAIN, t0 = Date.now();
         engine.setValue(g, "pregain", gain0);
         engine.setValue(g, "scratch2", SPIN_VITESSE);
         engine.setValue(g, "scratch2_enable", 1);
         var fondu = engine.beginTimer(20, function() {
             var x = Math.min(1, (Date.now() - t0) / dureeMs);
+            if (avecReverb) { engine.setParameter(grv, "parameter4", cibleSpin * Math.max(0, (x - 0.5) * 2)); }
             engine.setValue(g, "scratch2", SPIN_VITESSE * Math.pow(1 - x, SPIN_COURBE));
             engine.setValue(g, "pregain", gain0 * Math.pow(1 - x, 1.6));
             if (x >= 1) { engine.stopTimer(fondu); fondu = 0; }
@@ -630,13 +656,13 @@
             }
             engine.setValue(g, "pregain", spinback ? etat.truc.gain * 0.6 : etat.truc.gain);
             etat.trucActif = spinback;
-            lancer(deck, spinback, true);
+            freinVinyle(deck, true);
             return;
         }
         if (!etat.truc || etat.trucActif !== spinback) {
             return;
         }
-        lancer(deck, spinback, false);
+        freinVinyle(deck, false);
         var r = etat.truc;
         if (r.play) { engine.setValue(g, "play", 1); }
         engine.setValue(g, "keylock", r.keylock);
@@ -648,6 +674,31 @@
         } else {
             engine.setValue(g, "slip_enabled", 0);           // eteindre le slip ramene a sa place
         }
+    }
+    // VINYL BRAKE (21 dec. soir) : vitesse pilotee (scratch2) de la vitesse actuelle a 0 en
+    // exactement N temps (reglage sous le pad dans la skin : 1, 2, 4 ou 8), puis arret
+    // jusqu'au relachement.
+    var VINYLE_TEMPS = [1, 2, 4, 8], freinTimer = {};
+    function freinVinyle(deck, on) {
+        var g = groupe(deck);
+        if (freinTimer[deck]) { engine.stopTimer(freinTimer[deck]); freinTimer[deck] = 0; }
+        if (!on) {
+            engine.setValue(g, "scratch2", 0);
+            engine.setValue(g, "scratch2_enable", 0);
+            return;
+        }
+        if (!engine.getValue(g, "play")) { return; }
+        var v0 = engine.getValue(g, "rate_ratio") || 1;
+        var bpm = engine.getValue(g, "bpm") || 120;
+        var dureeMs = choix("mondj_vinyl_len", VINYLE_TEMPS, 4) * 60000 / bpm;
+        var t0 = Date.now();
+        engine.setValue(g, "scratch2", v0);
+        engine.setValue(g, "scratch2_enable", 1);
+        freinTimer[deck] = engine.beginTimer(20, function() {
+            var x = Math.min(1, (Date.now() - t0) / dureeMs);
+            engine.setValue(g, "scratch2", v0 * Math.pow(1 - x, 1.3));
+            if (x >= 1) { engine.stopTimer(freinTimer[deck]); freinTimer[deck] = 0; }
+        });
     }
     function lancer(deck, spinback, on) {
         if (spinback) {
@@ -1093,7 +1144,7 @@
         // sortie plus forte : plus de retour et plus de son d'echo pendant la queue
         engine.setParameter(SLOT_ECHO, "parameter2", 0.62);
         engine.setParameter(UNITE_ECHO, "mix", 0.9);
-        var fin = choix("mondj_echoout", FIN_ECHO_OUT, 0);
+        var fin = choix("mondj_echoout", FIN_ECHO_OUT, 4);
         if (fin > 0) {
             // Echo Out classique : la musique se coupe, l'echo s'eteint, la piste s'arrete
             // apres "fin" temps et son volume revient pour la suite.
@@ -1298,6 +1349,7 @@
                 envoyer(setup);
                 envoyer([0x03, 0x01]);
                 rb.ecranPret = true;
+                bpmEcran = -1;                       // renvoyer le vrai BPM (le reglage remet 120)
                 ecranDdj();
             }
             return;

@@ -292,9 +292,27 @@ def pads(d):
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}_r</ConfigKey><ButtonState>RightButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
                 f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
-    fx1 = [label(t, f"PadFx{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx1"])]  # couleurs decalees (pas celles des hot cues)
-    fx1[0] = reglable(1, "ECHO", "mondj_echo", ["1/2", "3/4", "1", "2"])
-    fx1[3] = reglable(4, "ECHO OUT", "mondj_echoout", ["CONTINUE", "STOP 4", "STOP 8", "STOP 16"])
+    # PAD FX (21 dec. soir) : le nom de chaque effet est remonte (tous sur la meme ligne) ;
+    # dessous, une mini barre < valeur > pour les pads reglables (bulle « Length »)
+    def fxcase(nom, obj, reg=None):
+        if reg:
+            cle, valeurs = reg
+            barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+                      f"<State><Number>0</Number><Text>‹</Text></State><Connection><ConfigKey>[Skin],{cle}_moins</ConfigKey>"
+                      f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>"
+                      + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0me,12f")) for v in valeurs], "PadValStack", "me,min")
+                      + f"<PushButton><ObjectName>PadArr</ObjectName><Size>13f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+                      f"<State><Number>0</Number><Text>›</Text></State><Connection><ConfigKey>[Skin],{cle}_plus</ConfigKey>"
+                      f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>",
+                      obj="PadBar", size="0me,12f")
+        else:
+            barre = label("", "PadBarVide", "0me,12f")
+        return V(label(nom, obj, "0me,0me") + barre + label("", "PadBas", "0me,3f"), obj="PadBox", policy="me,me")
+    REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
+           "ECHO OUT": ("mondj_echoout", ["2 T", "4 T", "8 T"]),
+           "SPINBACK": ("mondj_spin", ["2 T", "4 T", "8 T"]),
+           "VINYL BRAKE": ("mondj_vinyl_len", ["1 T", "2 T", "4 T", "8 T"])}
+    fx1 = [fxcase(t, f"PadFx{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
     pages.append(grid(fx1))
     pages_saut = []
     for echelle in (1, 4, 16):
@@ -312,7 +330,7 @@ def pads(d):
     st += [V(knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true"), obj="StemVol") for s in range(1, 5)]
     pages.append(grid(st))
     pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
-    pages.append(grid([label(t, f"Pad{i + 1}", "0e,0e") for i, t in enumerate(PAD_LBL["padfx2"])]))
+    pages.append(grid([fxcase(t, f"Pad{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx2"])]))
     bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0e,0e")
           for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
     pages.append(grid(bl))
@@ -465,12 +483,16 @@ def skin():
               '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
               '<attribute config_key="[Skin],mondj_fx_bpm">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_spin">1</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_vinyl_len">2</attribute>'
+              + "".join(f'<attribute config_key="[Skin],{c}_{s}">0</attribute>'
+                        for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len") for s in ("moins", "plus")) +
               '<attribute persist="true" config_key="[Skin],mondj_centre">1</attribute>'
               '<attribute config_key="[Skin],mondj_grille">0</attribute>'
               '<attribute config_key="[Skin],show_maximized_library">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pitch_haut">0</attribute>'
-              '<attribute persist="true" config_key="[Skin],mondj_echo">0</attribute>'
-              '<attribute persist="true" config_key="[Skin],mondj_echoout">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_echo">1</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_echoout">1</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_1">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_2">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_pad_mode_3">0</attribute>'
@@ -659,6 +681,15 @@ WPushButton#PadReg4, WPushButton#PadReg4[displayValue="0"], WPushButton#PadReg4[
 WPushButton#PadReg4[displayValue="2"], WPushButton#PadReg4[displayValue="3"] {
   color: #ff6fcf; background-color: #1d1e23; border: none; border-radius: 5px; font-size: 9px; font-weight: 600; }
 WPushButton#PadReg1:hover, WPushButton#PadReg4:hover { background-color: #26272c; }
+/* PAD FX (21 dec. soir) : nom remonte, mini barre < valeur > dessous (meme ligne partout) */
+#PadBox { background-color: #1d1e23; border-radius: 5px; qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+#PadBox WLabel { background-color: transparent; border-radius: 0px; qproperty-alignment: 'AlignHCenter|AlignBottom'; padding-bottom: 2px; }
+#PadBar { qproperty-layoutContentsMargins: rect(6 0 6 0); qproperty-layoutSpacing: 0; }
+#PadBox WLabel#PadVal { font-size: 8px; font-weight: 600; color: #c9ccd3; qproperty-alignment: AlignCenter; padding: 0px; }
+#PadBox WLabel#PadBarVide, #PadBox WLabel#PadBas { padding: 0px; }
+WPushButton#PadArr, WPushButton#PadArr[displayValue="0"] { font-size: 11px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
+WPushButton#PadArr:hover { color: #ffffff; }
+WPushButton#PadArr:pressed { color: #e8a317; }
 /* JUMP (page SECTIONS) : meme bouton gris que PAD MODE, quelle que soit la valeur */
 WPushButton#QuantBtn, WPushButton#QuantBtn[displayValue="0"], WPushButton#QuantBtn[displayValue="1"],
 WPushButton#QuantBtn[displayValue="2"], WPushButton#QuantBtn[displayValue="3"] {

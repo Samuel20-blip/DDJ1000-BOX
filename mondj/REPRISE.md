@@ -168,3 +168,7 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   604 du moteur (LoopingControl/readahead) : elle bloquait le moteur audio (aucune piste ne chargeait).
 - UNIT 4 : remplacement à choisir par l'utilisateur.
 - Pads : la page 2 de PAD FX1/FX2 = page 1 (le DDJ était sur la page 2 sans que la skin le montre).
+- (21 déc. 21 h) Phaser du BEAT FX à retravailler (l'utilisateur trouve aussi celui de Virtual DJ décevant) :
+  plus d'attaque, aller chercher les mids et les lows (kPhaserLo 480 Hz trop haut ?).
+- Écran BEAT FX du DDJ : le BPM = message `00 0C 00 00 n3 n2 n1 n0 00 00` (BPM x 100 en 4 chiffres hexa,
+  un par octet). Envoyé par le mapping toutes les 500 ms quand il change.
