@@ -103,6 +103,7 @@
     var c = P.color;
     var HUIT = [c.red, c.orange, c.yellow, c.green, c.cyan, c.blue, c.purple, c.pink];
     var STEM_COULEUR = [c.green, c.orange, c.pink, c.cyan];
+    var COULEURS_SAUT = [[17, 21, 1, 61], [13, 25, 5, 57], [9, 21, 1, 61]];
     var SAUT_COULEUR = {1: c.cyan, 2: c.green, 4: c.blue, 8: c.purple,
         16: c.red, 32: c.yellow, 64: c.orange, 128: c.pink};
 
@@ -219,8 +220,10 @@
         if (P.isPressed(deck, P.mode.beatJump, pad)) {
             return c.white;
         }
-        var beats = Math.abs(P.beatJumpBeats[pad] * (P.deck[deck].jumpScale || 1));
-        return SAUT_COULEUR[beats] || c.white;
+        // (21 dec. 22 h) couleurs par page et par colonne : les pages 2 et 3 sont des
+        // variantes de la page 1 (cyan, vert, bleu, violet)
+        var page = Math.max(0, PAGES_SAUT.indexOf(P.deck[deck].jumpScale || 1));
+        return COULEURS_SAUT[page][Math.floor(pad / 2)];
     };
 
     // ---- ROLL / SLIP ROLL par echo, PITCH par LEVEL/DEPTH ------------------------------
@@ -346,9 +349,37 @@
     var clicsBranches = {};
     var clicsTimer = 0;
     var clicsEssais = 0;
+    var pagesRelues = false;
     function brancherClics() {
         clicsEssais++;
         var reste = 0;
+        // (21 dec. 22 h) pages des pads dans la skin : fleches < > (HOT CUE, BEAT JUMP) et page
+        // de BEAT JUMP gardee d'une ouverture a l'autre
+        [1, 2, 3, 4].forEach(function(deck) {
+            ["hc", "jump"].forEach(function(quoi) {
+                var cle = "ddj_" + quoi + "page_" + deck;
+                if (clicsBranches[cle]) { return; }
+                var c1 = engine.makeConnection("[Skin]", cle + "_moins", function(v) { if (v > 0) { changerPage(deck, quoi, -1); } });
+                var c2 = c1 && engine.makeConnection("[Skin]", cle + "_plus", function(v) { if (v > 0) { changerPage(deck, quoi, 1); } });
+                if (c1 && c2) { clicsBranches[cle] = c1; } else { reste++; }
+            });
+        });
+        if (!pagesRelues && clicsBranches["ddj_jumppage_1"]) {
+            pagesRelues = true;
+            P.decks.forEach(function(deck) {
+                if (!P.deck[deck]) { return; }
+                var pj = Math.round(engine.getValue("[Skin]", "ddj_jump_" + deck)) || 0;
+                if (pj < 0 || pj >= PAGES_SAUT.length) { pj = 0; }
+                P.deck[deck].jumpScale = PAGES_SAUT[pj];
+                engine.setValue("[Skin]", "ddj_hcpage_" + deck, 0);
+                P.renderMode(deck, P.mode.beatJump);
+            });
+            P.decks.forEach(function(deck) {
+                engine.makeConnection(groupe(deck), "pitch_adjust", function() { afficherKeyShift(deck); });
+                afficherKeyShift(deck);
+            });
+            journal("pages des pads relues (BEAT JUMP gardee)");
+        }
         Object.keys(clicsSkin).forEach(function(cle) {
             if (clicsBranches[cle]) { return; }
             var fleche = function(sens) {
@@ -536,8 +567,39 @@
                 if (value) { pageSaut(P.deckFromGroup(group), direction); }
                 return;
             }
+            if (notes.indexOf(control) === P.mode.hotCue) {
+                if (value) { changerPage(P.deckFromGroup(group), "hc", direction); }
+                return;
+            }
             deBase.apply(P, arguments);
         };
+    }
+    // ---- PAGES DES PADS (21 dec. 22 h) -------------------------------------------------
+    // HOT CUE : c'est le LOGICIEL qui decide de la page (PAGE < > du DDJ ou fleches de la
+    // skin) ; les pads du DDJ sont rallumes selon cette page sur ses deux pages internes,
+    // donc le contrôleur et la skin restent synchronises.
+    var pageHc = {1: 0, 2: 0, 3: 0, 4: 0};
+    function changerPage(deck, quoi, direction) {
+        if (quoi === "jump") {
+            pageSaut(deck, direction);
+            return;
+        }
+        pageHc[deck] = P.clamp(pageHc[deck] + direction, 0, 1);
+        engine.setValue("[Skin]", "ddj_hcpage_" + deck, pageHc[deck]);
+        P.renderMode(deck, P.mode.hotCue);
+    }
+    P.padActions[P.mode.hotCue] = function(deck, page, pad, value, shifted) {
+        P.padHotCue(deck, pad + 1 + (pageHc[deck] || 0) * 8, value, shifted);
+    };
+    P.padColors[P.mode.hotCue] = function(deck, page, pad) {
+        return P.hotCueColor(deck, pad + 1 + (pageHc[deck] || 0) * 8);
+    };
+    // KEY SHIFT : le pad de la tonalite choisie reste allume dans la skin (comme sur le DDJ)
+    function afficherKeyShift(deck) {
+        var ton = Math.round(engine.getValue(groupe(deck), "pitch_adjust"));
+        for (var i = 0; i < 8; i++) {
+            engine.setValue("[Skin]", "mondj_ks_" + deck + "_" + (i + 1), P.semitones[0][i] === ton ? 1 : 0);
+        }
     }
     P.pagePrev = avecPagesSaut(P.pagePrev, P.pagePrevNotes, -1);
     P.pageNext = avecPagesSaut(P.pageNext, P.pageNextNotes, 1);
@@ -1070,7 +1132,8 @@
     var echoOut = {};
     var relance = {};
     var UNITE_ECHO = "[EffectRack1_EffectUnit2]";
-    var SLOT_ECHO = "[EffectRack1_EffectUnit2_Effect2]";   // slot 1 = coupe-basses avant l'echo
+    var SLOT_ECHO = "[EffectRack1_EffectUnit2_Effect2]";
+    var SLOT_FILTRE_ECHO = "[EffectRack1_EffectUnit2_Effect3]";   // filtre APRES l'echo
     function padEchoOut(deck, value) {
         var g = groupe(deck);
         if (value) {
@@ -1118,7 +1181,10 @@
                 // Dry+Wet : seul le son qui part dans l'echo passe par le filtre, la musique reste entiere.
                 // (21 dec. soir : l'echo sortait mince et metallique, « comme un beat crusher » :
                 // on garde plus de bas-medium et on adoucit les aigus qui se repetent)
-                chargerSlots(2, [[E.filtre, {parameter1: 0.8, parameter3: 0.15}], [E.echo, {parameter2: 0.5, parameter3: 0}]]);
+                // (21 dec. 22 h) plus de filtre AVANT l'echo (« un echo avec presque rien
+                // dedans ») : tout le son entre ; le filtre est APRES l'echo (case 3) et se
+                // referme doucement pendant la queue. En Dry+Wet, il ne touche que l'echo.
+                chargerSlots(2, [0, [E.echo, {parameter2: 0.55, parameter3: 0}], [E.filtre, {parameter1: 1, parameter3: 0}]]);
                 echoOut = {deck: deck, routage: {}, mode: engine.getValue(UNITE_ECHO, "mix_mode"),
                     mix: engine.getParameter(UNITE_ECHO, "mix")};
                 P.routingGroups().forEach(function(grp) {
@@ -1142,7 +1208,7 @@
             return;
         }
         // sortie plus forte : plus de retour et plus de son d'echo pendant la queue
-        engine.setParameter(SLOT_ECHO, "parameter2", 0.62);
+        engine.setParameter(SLOT_ECHO, "parameter2", 0.68);
         engine.setParameter(UNITE_ECHO, "mix", 0.9);
         var fin = choix("mondj_echoout", FIN_ECHO_OUT, 4);
         if (fin > 0) {
@@ -1150,7 +1216,16 @@
             // apres "fin" temps et son volume revient pour la suite.
             echoOut.gain = engine.getValue(g, "pregain");
             engine.setValue(g, "pregain", 0);
-            echoOut.timer = engine.beginTimer(Math.round(fin * 60000 / Math.max(60, engine.getValue(g, "bpm") || 120)),
+            // la queue s'assombrit tranquillement : le filtre (apres l'echo) se referme vers
+            // les graves sur toute la longueur choisie, et l'echo baisse sur la fin
+            var dureeQueue = fin * 60000 / Math.max(60, engine.getValue(g, "bpm") || 120), tq = Date.now();
+            echoOut.fondu = engine.beginTimer(30, function() {
+                var x = Math.min(1, (Date.now() - tq) / dureeQueue);
+                engine.setParameter(SLOT_FILTRE_ECHO, "parameter1", 1 - 0.8 * Math.pow(x, 0.8));
+                engine.setParameter(UNITE_ECHO, "mix", 0.9 * (x < 0.7 ? 1 : 1 - (x - 0.7) / 0.3));
+                if (x >= 1 && echoOut.fondu) { engine.stopTimer(echoOut.fondu); echoOut.fondu = 0; }
+            });
+            echoOut.timer = engine.beginTimer(Math.round(dureeQueue),
                 function() {
                     echoOut.timer = 0;
                     engine.setValue(g, "play", 0);
@@ -1179,6 +1254,7 @@
             return;
         }
         if (echoOut.fondu) { engine.stopTimer(echoOut.fondu); }
+        engine.setParameter(SLOT_FILTRE_ECHO, "parameter1", 1);
         if (echoOut.gain !== undefined) { engine.setValue(groupe(echoOut.deck), "pregain", echoOut.gain); }
         engine.setValue(UNITE_ECHO, "enabled", 0);
         Object.keys(echoOut.routage).forEach(function(k) { engine.setValue(UNITE_ECHO, k, echoOut.routage[k]); });
@@ -1484,7 +1560,7 @@
     P.init = function() {
         chargerBeatFx(1);                            // ECHO par defaut
         engine.setValue("[Skin]", "ddj_fx_beat", P.beatFx.beatIndex);
-        P.decks.forEach(function(deck) { engine.setValue("[Skin]", "ddj_jump_" + deck, 0); });
+        // (la page de BEAT JUMP gardee est relue quand la skin est prete : voir brancherClics)
         chargerSlots(3, PAD_UNITE[3]);
         chargerSlots(4, PAD_UNITE[4]);
         [3, 4].forEach(function(u) {

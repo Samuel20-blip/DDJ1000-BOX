@@ -69,7 +69,7 @@ WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317;
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
-#PadRow { qproperty-layoutSpacing: 5; }
+#PadRow { qproperty-layoutSpacing: 7; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
@@ -85,7 +85,29 @@ WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { col
 WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: transparent; color: #b07aff; }
-#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+/* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */
+WPushButton#JumpP1C1, WPushButton#JumpP1C1[displayValue="0"] { color: #3ddcff; }
+WPushButton#JumpP1C2, WPushButton#JumpP1C2[displayValue="0"] { color: #5ee07a; }
+WPushButton#JumpP1C3, WPushButton#JumpP1C3[displayValue="0"] { color: #5c8aff; }
+WPushButton#JumpP1C4, WPushButton#JumpP1C4[displayValue="0"] { color: #b07aff; }
+WPushButton#JumpP2C1, WPushButton#JumpP2C1[displayValue="0"] { color: #3dbdff; }
+WPushButton#JumpP2C2, WPushButton#JumpP2C2[displayValue="0"] { color: #b8e04d; }
+WPushButton#JumpP2C3, WPushButton#JumpP2C3[displayValue="0"] { color: #6b6bff; }
+WPushButton#JumpP2C4, WPushButton#JumpP2C4[displayValue="0"] { color: #e05cff; }
+WPushButton#JumpP3C1, WPushButton#JumpP3C1[displayValue="0"] { color: #4da6ff; }
+WPushButton#JumpP3C2, WPushButton#JumpP3C2[displayValue="0"] { color: #5ee07a; }
+WPushButton#JumpP3C3, WPushButton#JumpP3C3[displayValue="0"] { color: #5c8aff; }
+WPushButton#JumpP3C4, WPushButton#JumpP3C4[displayValue="0"] { color: #b07aff; }
+/* KEY SHIFT : la tonalite choisie reste allumee (comme sur le DDJ) */
+WPushButton#KeySh, WPushButton#KeySh[displayValue="0"] { color: #ff6fcf; background-color: transparent; }
+WPushButton#KeySh[displayValue="1"] { color: #0d0d10; background-color: #e9eaee; }
+/* indicateur de page en haut des pads (HOT CUE, BEAT JUMP) */
+#Pager { qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+WPushButton#PageArr, WPushButton#PageArr[displayValue="0"] { font-size: 14px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
+WPushButton#PageArr:hover { color: #ffffff; }
+WPushButton#PageArr:pressed { color: #e8a317; }
+#PageVal { font-size: 11px; color: #c9ccd3; qproperty-alignment: AlignCenter; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }

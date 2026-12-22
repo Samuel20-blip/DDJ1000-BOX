@@ -270,7 +270,7 @@ def pads(d):
 
     def case(i, cell):
         # (21 dec. soir) taille FIXE identique pour toutes les cases, sur toutes les pages
-        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>68f,60f</Size>"
+        return (f"<WidgetGroup><ObjectName>PadCell</ObjectName><Layout>vertical</Layout><Size>66f,60f</Size>"
                 f"<Children><WidgetGroup><ObjectName>PadRing</ObjectName><Layout>vertical</Layout><SizePolicy>me,me</SizePolicy>"
                 f"<Children>{cell}</Children></WidgetGroup></Children><Connection><ConfigKey>[Skin],ddj_pad_{d}_{i + 1}</ConfigKey>"
                 f"<BindProperty>highlight</BindProperty></Connection></WidgetGroup>")
@@ -279,13 +279,17 @@ def pads(d):
         # pads compacts (52 px de haut) avec de l'espace autour et entre eux
         cells = [case(i, c) for i, c in enumerate(cells)]
         return V(SPV + H(SP + "".join(cells[:4]) + SP, obj="PadRow", size="0me,60f")
-                 + label("", "Gap", "0me,6f")
+                 + label("", "Gap", "0me,7f")
                  + H(SP + "".join(cells[4:]) + SP, obj="PadRow", size="0me,60f") + SPV,
                  obj="PadGrid", policy="me,e")
     pages = []
-    hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
-          for i in range(1, 9)]
-    pages.append(grid(hc))
+    # HOT CUE : 2 pages (cues 1-8 et 9-16), page choisie par le logiciel ([Skin],ddj_hcpage_d)
+    hc_pages = []
+    for debut in (1, 9):
+        hc = [f"<CuePad><ObjectName>CuePad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></CuePad>"
+              for i in range(debut, debut + 8)]
+        hc_pages.append((None, grid(hc)))
+    pages.append(stack(f"[Skin],ddj_hcpage_{d}", hc_pages, "JumpStack", "me,e"))
 
     def reglable(i, titre, cle, valeurs):
         st = "".join(f"<State><Number>{k}</Number><Text>{titre}\n{v}</Text></State>" for k, v in enumerate(valeurs))
@@ -326,20 +330,30 @@ def pads(d):
             n = base * echelle
             direction = "backward" if i % 2 == 0 else "forward"
             sign = "-" if i % 2 == 0 else "+"
-            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"Jump{n}", "0e,0e"))
+            bj.append(button(f"{sign}{n}", f"{ch},beatjump_{n}_{direction}", f"JumpP{(1, 4, 16).index(echelle) + 1}C{i // 2 + 1}", "0e,0e"))
         pages_saut.append((None, grid(bj)))
     pages.append(stack(f"[Skin],ddj_jump_{d}", pages_saut, "JumpStack", "me,e"))
     st = []
     for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
         st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0e,0e"))
-    st += [V(knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true"), obj="StemVol") for s in range(1, 5)]
+    st += [V(SPV + H(SP + knob(f"[Channel{d}_Stem{s}],volume", "30f,30f", "StemKnob", "true") + SP, policy="me,min") + SPV, obj="StemVol")
+           for s in range(1, 5)]
     pages.append(grid(st))
     pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
     pages.append(grid([fxcase(t, f"Pad{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx2"])]))
-    bl = [toggle(str(n).replace("0.25", "1/4").replace("0.5", "1/2"), f"{ch},beatloop_{n}_toggle", "Loop", "0e,0e")
-          for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
+    def boucle(n):
+        t = str(n).replace("0.25", "1/4").replace("0.5", "1/2")
+        return (f"<PushButton><ObjectName>Loop</ObjectName><Size>0e,0e</Size><NumberStates>2</NumberStates>"
+                f"<State><Number>0</Number><Text>{t}</Text></State><State><Number>1</Number><Text>{t}</Text></State>"
+                f"<Connection><ConfigKey>{ch},beatloop_{n}_toggle</ConfigKey><ButtonState>LeftButton</ButtonState><ConnectValueToWidget>false</ConnectValueToWidget></Connection>"
+                f"<Connection><ConfigKey>{ch},beatloop_{n}_enabled</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
+    bl = [boucle(n) for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
     pages.append(grid(bl))
-    pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyshift"]]))
+    ks = [(f"<PushButton><ObjectName>KeySh</ObjectName><Size>0e,0e</Size><NumberStates>2</NumberStates>"
+           f"<State><Number>0</Number><Text>{t}</Text></State><State><Number>1</Number><Text>{t}</Text></State>"
+           f"<Connection><ConfigKey>[Skin],mondj_ks_{d}_{i + 1}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
+          for i, t in enumerate(PAD_LBL["keyshift"])]
+    pages.append(grid(ks))
     # page SECTIONS (SHIFT + HOT CUE) : les 8 pads sautent aux sections de la chanson
     sec = [f"<SectionPad><ObjectName>SecPad</ObjectName><Size>0e,0e</Size><Channel>{d}</Channel><Index>{i}</Index></SectionPad>"
            for i in range(8)]
@@ -356,8 +370,19 @@ def pads(d):
                 "<State><Number>0</Number><Text>TRIGGER</Text></State><State><Number>1</Number><Text>TOGGLE</Text></State>"
                 f"<Connection><ConfigKey>[Skin],mondj_pad_mode_{d}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     avec_mode = {"padfx1", "padfx2", "stems"}
+
+    def pager(quoi, valeurs):
+        cle = f"ddj_{quoi}page_{d}"
+        val = f"ddj_hcpage_{d}" if quoi == "hc" else f"ddj_jump_{d}"
+        fl = lambda t, s: (f"<PushButton><ObjectName>PageArr</ObjectName><Size>16f,20f</Size><NumberStates>1</NumberStates>"
+                           f"<State><Number>0</Number><Text>{t}</Text></State><Connection><ConfigKey>[Skin],{cle}_{s}</ConfigKey>"
+                           f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>")
+        return H(fl("‹", "moins") + stack(f"[Skin],{val}", [(None, label(v, "PageVal", "34f,20f")) for v in valeurs], "PageStack", "min,min")
+                 + fl("›", "plus"), obj="Pager", size="66f,20f")
+    special = {"hotcue": pager("hc", ["1/2", "2/2"]), "beatjump": pager("jump", ["1/3", "2/3", "3/3"])}
     quant = stack(f"[Skin],ddj_pads_{d}",
-                  [(None, mode_btn if k in avec_mode else label("", "Gap", "1f,20f")) for _, k in MODES] + [(None, qbtn)],
+                  [(None, special[k] if k in special else (mode_btn if k in avec_mode else label("", "Gap", "1f,20f"))) for _, k in MODES]
+                  + [(None, qbtn)],
                   "QuantStack", "min,min")
     titre = H(nom + quant + label("", "Gap", "6f,20f") + edit + label("", "Gap", "8f,20f"), obj="PadHead", size="0me,26f")
     return V(titre + pile, obj="PadBox", size="300f,0me")
@@ -481,7 +506,7 @@ def library():
 def skin():
     attrs = "".join(f'<attribute config_key="[Skin],{k}">0</attribute>' for k in
                     ["ddj_pads_1", "ddj_pads_2", "ddj_pads_3", "ddj_pads_4", "ddj_fx_on", "ddj_colorfx",
-                     "ddj_jump_1", "ddj_jump_2", "ddj_jump_3", "ddj_jump_4"]
+                     ]
                     + [f"ddj_pad_{d}_{i}" for d in (1, 2, 3, 4) for i in range(1, 9)]
                     + ["mondj_cote_g", "mondj_cote_d"])
     attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
@@ -489,6 +514,11 @@ def skin():
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
               '<attribute config_key="[Skin],mondj_fx_bpm">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_spin">1</attribute>'
+              + "".join(f'<attribute persist="true" config_key="[Skin],ddj_jump_{d}">0</attribute>'
+                        f'<attribute config_key="[Skin],ddj_hcpage_{d}">0</attribute>'
+                        + "".join(f'<attribute config_key="[Skin],ddj_{q}page_{d}_{s}">0</attribute>' for q in ("hc", "jump") for s in ("moins", "plus"))
+                        + "".join(f'<attribute config_key="[Skin],mondj_ks_{d}_{i}">0</attribute>' for i in range(1, 9))
+                        for d in (1, 2, 3, 4)) +
               '<attribute persist="true" config_key="[Skin],mondj_vinyl_len">2</attribute>'
               + "".join(f'<attribute config_key="[Skin],{c}_{s}">0</attribute>'
                         for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len") for s in ("moins", "plus")) +
@@ -633,7 +663,7 @@ WPushButton#Small[displayValue="1"] { background-color: #1d1e23; color: #e8a317;
 #PadBox { border-left: 1px solid #26272c; border-right: 1px solid #26272c; }
 #PadMode { font-size: 11px; color: #a4a7b0; padding-left: 10px; }
 #PadGrid { background-color: transparent; qproperty-layoutContentsMargins: rect(4 0 4 0); }
-#PadRow { qproperty-layoutSpacing: 5; }
+#PadRow { qproperty-layoutSpacing: 7; }
 WPushButton { background-color: #26272c; border: 1px solid #2f3036; border-radius: 6px; font-size: 12px; font-weight: bold; color: #e9eaee; }
 WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
@@ -649,7 +679,29 @@ WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { col
 WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: transparent; color: #b07aff; }
-#Jump1, #Jump2, #Jump4, #Jump8, #Jump16, #Jump32, #Jump64, #Jump128, #Loop, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+/* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */
+WPushButton#JumpP1C1, WPushButton#JumpP1C1[displayValue="0"] { color: #3ddcff; }
+WPushButton#JumpP1C2, WPushButton#JumpP1C2[displayValue="0"] { color: #5ee07a; }
+WPushButton#JumpP1C3, WPushButton#JumpP1C3[displayValue="0"] { color: #5c8aff; }
+WPushButton#JumpP1C4, WPushButton#JumpP1C4[displayValue="0"] { color: #b07aff; }
+WPushButton#JumpP2C1, WPushButton#JumpP2C1[displayValue="0"] { color: #3dbdff; }
+WPushButton#JumpP2C2, WPushButton#JumpP2C2[displayValue="0"] { color: #b8e04d; }
+WPushButton#JumpP2C3, WPushButton#JumpP2C3[displayValue="0"] { color: #6b6bff; }
+WPushButton#JumpP2C4, WPushButton#JumpP2C4[displayValue="0"] { color: #e05cff; }
+WPushButton#JumpP3C1, WPushButton#JumpP3C1[displayValue="0"] { color: #4da6ff; }
+WPushButton#JumpP3C2, WPushButton#JumpP3C2[displayValue="0"] { color: #5ee07a; }
+WPushButton#JumpP3C3, WPushButton#JumpP3C3[displayValue="0"] { color: #5c8aff; }
+WPushButton#JumpP3C4, WPushButton#JumpP3C4[displayValue="0"] { color: #b07aff; }
+/* KEY SHIFT : la tonalite choisie reste allumee (comme sur le DDJ) */
+WPushButton#KeySh, WPushButton#KeySh[displayValue="0"] { color: #ff6fcf; background-color: transparent; }
+WPushButton#KeySh[displayValue="1"] { color: #0d0d10; background-color: #e9eaee; }
+/* indicateur de page en haut des pads (HOT CUE, BEAT JUMP) */
+#Pager { qproperty-layoutContentsMargins: rect(0 0 0 0); qproperty-layoutSpacing: 0; }
+WPushButton#PageArr, WPushButton#PageArr[displayValue="0"] { font-size: 14px; font-weight: bold; color: #8a8d96; background-color: transparent; border: none; padding: 0px; }
+WPushButton#PageArr:hover { color: #ffffff; }
+WPushButton#PageArr:pressed { color: #e8a317; }
+#PageVal { font-size: 11px; color: #c9ccd3; qproperty-alignment: AlignCenter; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }
