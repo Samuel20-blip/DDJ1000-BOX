@@ -2527,51 +2527,24 @@
         if (value) { suivreDeck(control - P.mixerNote.browseLoad + 1); }
         return loadSuivi.apply(P, arguments);
     };
-    // A L'OUVERTURE, comme Virtual DJ : afficher les decks ou se trouve le DDJ. Le DDJ ne le dit
-    // pas, mais il envoie la position de ses commandes (pitch, vinyle...) sur le canal du deck
-    // actif de chaque cote. On note les canaux entendus ; si un seul deck a parle, c'est lui.
-    var ouverture = {fin: 0, vus: {1: [], 2: [], 3: [], 4: []}};
-    ["tempo", "vinylState", "gridAdjustState", "gridSlideState", "shift"].forEach(function(nom) {
-        var base = P[nom];
-        if (typeof base !== "function") { return; }
-        P[nom] = function(_channel, _control, _value, _status, group) {
-            if (Date.now() < ouverture.fin) {
-                var vus = ouverture.vus[P.deckFromGroup(group)];
-                if (vus && vus.indexOf(nom) < 0) { vus.push(nom); }
-            }
-            return base.apply(P, arguments);
-        };
-    });
-    function decksOuverture(etape) {
-        var clair = true;
-        [1, 2].forEach(function(d) {
-            var a = ouverture.vus[d], b = ouverture.vus[d + 2];
-            // une commande entendue sur un seul des deux decks designe le deck actif
-            var seulA = a.filter(function(n) { return b.indexOf(n) < 0; }).length;
-            var seulB = b.filter(function(n) { return a.indexOf(n) < 0; }).length;
-            if (seulA && !seulB) { suivreDeck(d); } else if (seulB && !seulA) { suivreDeck(d + 2); } else { clair = false; }
-        });
-        console.log("[MonDJ] OUVERTURE " + etape + " : " + [1, 2, 3, 4].map(function(d) {
-            return "deck " + d + " = " + (ouverture.vus[d].join("+") || "rien");
-        }).join(" ; ") + (clair ? "" : " (pas clair)"));
-        return clair;
-    }
+    // A L'OUVERTURE : le DDJ envoie les positions de ses QUATRE decks, sans dire lequel est
+    // actif. Le deck affiche est donc garde d'une session a l'autre (attributs persistants du
+    // skin mondj_cote_g / _d) : le DDJ garde le sien tant qu'il reste allume. S'il a ete eteint
+    // entre-temps, suivreDeck corrige au premier geste.
     var initDecks = P.init;
     P.init = function() {
-        ouverture.fin = Date.now() + 4000;
         initDecks.apply(P, arguments);
         engine.beginTimer(1500, function() {
-            if (decksOuverture("1")) { return; }
-            // message non documente (wiki Mixxx) : demande au DDJ la position de ses commandes
-            midi.sendShortMsg(0x9F, 0x09, 0x7F);
-            engine.beginTimer(1000, function() { decksOuverture("2"); }, true);
+            console.log("[MonDJ] OUVERTURE : decks affiches "
+                + (engine.getValue("[Skin]", "mondj_cote_g") > 0 ? 3 : 1) + " et "
+                + (engine.getValue("[Skin]", "mondj_cote_d") > 0 ? 4 : 2));
         }, true);
     };
 
     // ---- (22 dec.) JOURNAL DES REGLAGES : FLANGER / PHASER, pad contre BEAT FX ---------------
     // Ecrit tous les reglages de l'effet et de son unite des qu'il joue, puis a chaque
     // changement. Ne modifie rien. A mettre a false quand la comparaison est finie.
-    var DIAG_REGLAGES = true;
+    var DIAG_REGLAGES = false;
     var diagReglages = {};
     function lireReglages(unite) {
         var u = "[EffectRack1_EffectUnit" + unite + "]";

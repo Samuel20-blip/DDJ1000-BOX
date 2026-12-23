@@ -206,3 +206,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   mapping. METTRE MASTER_SANS_TEMPO = false avec une version compilee basee sur TEST D.
 - Decks a l'ouverture, comme Virtual DJ : l'affichage prend le deck du DDJ (canaux entendus dans les
   positions envoyees a la connexion ; sinon demande 9F 09 7F). La remise par la note 0x72 ne marche pas : retiree.
+
+## 22 dec. 19 h 15 (v84)
+- Effets des pads et du Beat FX (REVERB, FLANGER, PHASER) : VALIDES par le DJ, ne plus y toucher.
+- Decks a l'ouverture : le DDJ envoie les positions des 4 decks, impossible de deviner l'actif. Le deck
+  affiche est maintenant garde d'une session a l'autre (attributs persistants mondj_cote_g / _d du skin).
+  Limite : si le DDJ est eteint entre-temps, l'affichage se corrige au premier geste.
+- Journal REGLAGES coupe (DIAG_REGLAGES = false).

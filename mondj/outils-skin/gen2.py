@@ -533,7 +533,7 @@ def skin():
                     ["ddj_pads_1", "ddj_pads_2", "ddj_pads_3", "ddj_pads_4", "ddj_fx_on", "ddj_colorfx",
                      ]
                     + [f"ddj_pad_{d}_{i}" for d in (1, 2, 3, 4) for i in range(1, 9)]
-                    + ["mondj_cote_g", "mondj_cote_d"])
+                    )
     attrs += ('<attribute config_key="[Skin],ddj_fx_pos">1</attribute>'
               '<attribute config_key="[Skin],ddj_fx_ch">4</attribute>'
               '<attribute config_key="[Skin],ddj_fx_beat">5</attribute>'
@@ -548,6 +548,9 @@ def skin():
               + "".join(f'<attribute config_key="[Skin],{c}_{s}">0</attribute>'
                         for c in ("mondj_echo", "mondj_echoout", "mondj_spin", "mondj_vinyl_len", "mondj_lfo",
                                   "mondj_reverb", "mondj_flanger", "mondj_phaser") for s in ("moins", "plus")) +
+              # (22 dec.) deck affiche de chaque cote, garde d'une session a l'autre (comme le DDJ)
+              '<attribute persist="true" config_key="[Skin],mondj_cote_g">0</attribute>'
+              '<attribute persist="true" config_key="[Skin],mondj_cote_d">0</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_reverb">1</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_flanger">3</attribute>'
               '<attribute persist="true" config_key="[Skin],mondj_phaser">2</attribute>' +
