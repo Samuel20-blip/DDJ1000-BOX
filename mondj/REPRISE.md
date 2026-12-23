@@ -232,3 +232,11 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   garder de copie (forget) ; Reset aussi garde maintenant une copie, meme pour un simple flip.
 - Menage : modes MonDJ 4, 7, 8 retires (autres modes identiques au bit pres, 176 essais).
 - Phaser : NON modifie (partage avec le pad).
+
+## 22 dec. 22 h 20 : v85 (msi 629) NE CHARGE PAS LES CHANSONS (comme la 604)
+- Cause : enginemixer.cpp applyMainEffects parcourait m_activeChannels, dont la place 0 est nullptr quand il
+  n'y a pas de deck maitre du tempo -> plantage du moteur audio au premier bloc. Meme code dans 604 et TEST D.
+- Corrige dans le code (saute les places vides), PAS ENCORE COMPILE : le DJ a demande d'attendre.
+- Avant la prochaine version : faire passer les tests du moteur (build.yml, etape Test desactivee) avec un
+  essai « aucun maitre, charger une chanson ». Ne plus livrer un changement du moteur sans ca.
+- Version a utiliser en attendant : TEST A (605).
