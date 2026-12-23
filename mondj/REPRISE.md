@@ -213,3 +213,12 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   affiche est maintenant garde d'une session a l'autre (attributs persistants mondj_cote_g / _d du skin).
   Limite : si le DDJ est eteint entre-temps, l'affichage se corrige au premier geste.
 - Journal REGLAGES coupe (DIAG_REGLAGES = false).
+
+## 22 dec. 21 h 35 : CH2 contre MASTER (enregistrement 2026-12-22_21h26m16s.wav, 1 temps, 100 %)
+- PITCH : CH2, MASTER et CH2 bis identiques au bit pres. ENIGMA JET : idem (passage parti pile sur le temps).
+- PHASER : meme vitesse (2,13 Hz = 1 temps), meme couleur ; seule la phase du LFO change (remise a 0 a
+  l'allumage). CH2 differe de CH2 bis autant que de MASTER.
+- ENIGMA en vrai : CH2 suit la position du temps, MASTER non (free run) -> balayage decale.
+- A FAIRE (version compilee) : donner tempo ET position du temps au MASTER (TEST D), et caler la phase du
+  LFO du phaser sur le temps au lieu du moment de l'appui.
+- Le DJ entend quand meme une difference au PITCH : verifier si le DDJ ajoute son propre effet sur MASTER.
