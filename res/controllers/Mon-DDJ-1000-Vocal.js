@@ -164,10 +164,10 @@
             var signe = v < 0.5 ? -1 : 1;
             var slot = "[QuickEffectRack1_[Channel" + deck + "]_Effect1]";
             if (engine.getValue(slot, "loaded_effect") === E.pitch) {
-                // on regle directement la hauteur : jusqu'a une octave de chaque cote
+                // (22 dec. 22 h 30) meme pitch que le BEAT FX : +/- PITCH_MAX demi-tons, meme courbe
                 engine.setValue(slot, "parameter2", 1);      // plage : 1 octave
                 engine.setValue(slot, "parameter3", 0);      // glissement continu
-                engine.setValue(slot, "parameter1", signe * Math.pow(intensite, 1.5));
+                engine.setValue(slot, "parameter1", signe * courbePitch(intensite) * PITCH_MAX / 12);
             } else {
                 engine.setParameter(unit, "super1", 0.5 + signe * 0.5 * intensite * intensite);
             }
@@ -176,9 +176,38 @@
             engine.setParameter(unit, "super1", v);
             engine.setParameter(unit, "mix", Math.sqrt(intensite));
         } else {                                     // FILTER
-            engine.setParameter(unit, "super1", v);
             engine.setParameter(unit, "mix", 1);
+            var slotF = "[QuickEffectRack1_[Channel" + deck + "]_Effect1]";
+            if (engine.getValue(slotF, "loaded_effect") !== E.filtre) {
+                engine.setParameter(unit, "super1", v);
+                return;
+            }
+            // facon Pioneer (22 dec. 22 h 30) : la course s'arrete a 90 Hz a gauche et 9 kHz a
+            // droite (avant : 13 Hz et 22 kHz, il ne restait rien) ; la resonance monte des le
+            // debut de la course, comme sur les DJM, et se calme tout au bout
+            var gauche = actif && v < 0.5, droite = actif && v > 0.5;
+            var q = FILTRE.qNeutre + (FILTRE.qMax - FILTRE.qNeutre) * Math.min(1, intensite / 0.2)
+                - (FILTRE.qMax - FILTRE.qBout) * Math.max(0, (intensite - 0.7) / 0.3);
+            engine.setValue(slotF, "parameter2", q);
+            engine.setValue(slotF, "parameter1", gauche
+                ? FILTRE.lpDebut * Math.pow(FILTRE.lpFin / FILTRE.lpDebut, intensite) : 22050);
+            engine.setValue(slotF, "parameter3", droite
+                ? FILTRE.hpDebut * Math.pow(FILTRE.hpFin / FILTRE.hpDebut, intensite) : 13);
         }
+    }
+    // reglages du FILTER du COLOR FX (Hz, et resonance Q : 0,71 = aucune)
+    var FILTRE = {lpDebut: 20000, lpFin: 90, hpDebut: 20, hpFin: 9000, qNeutre: 0.7071, qMax: 1.8, qBout: 1.2};
+    // Mixxx charge l'effet apres la fin du script, avec ses valeurs d'usine : on repasse apres
+    var couleurTimers = [];
+    function reappliquerCouleur() {
+        couleurTimers.forEach(function(t) { engine.stopTimer(t); });
+        couleurTimers = [80, 250, 600].map(function(ms) {
+            var id = engine.beginTimer(ms, function() {
+                couleurTimers = couleurTimers.filter(function(t) { return t !== id; });
+                P.decks.forEach(function(deck) { appliquer(deck); });
+            }, true);
+            return id;
+        });
     }
 
     P.colorKnob = function(_channel, control, value, status) {
@@ -193,6 +222,7 @@
 
     P.applyColorFx = function() {
         P.decks.forEach(function(deck) { appliquer(deck); });
+        reappliquerCouleur();
         P.updateColorFxLeds();
     };
 

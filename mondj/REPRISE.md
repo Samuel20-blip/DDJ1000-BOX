@@ -240,3 +240,11 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Avant la prochaine version : faire passer les tests du moteur (build.yml, etape Test desactivee) avec un
   essai « aucun maitre, charger une chanson ». Ne plus livrer un changement du moteur sans ca.
 - Version a utiliser en attendant : TEST A (605).
+
+## 22 dec. 22 h 40 (v86, mapping seulement ; PAS pousse : un envoi lance une compilation)
+- COLOR FX PITCH = pitch du BEAT FX (+/- 5 demi-tons, meme courbe). COLOR FX FILTER facon Pioneer : 20 kHz ->
+  90 Hz a gauche, 20 Hz -> 9 kHz a droite, resonance Q 1,8 des 20 % de la course, 1,2 au bout (objet FILTRE).
+  Reglages reappliques apres le chargement tardif de l'effet. Aucun chiffre officiel Pioneer trouve.
+- Demandes en attente (version compilee) : zoom +/- de l'editeur comme la molette ; waveform lisse au zoom max.
+- PISTE : le projet GitHub DJVega70/vega-dj dit que les Beat FX MATERIELS du DDJ-1000 agissent sur MASTER avec
+  un logiciel MIDI. A verifier avec notre connexion rekordbox (couper notre effet sur MASTER et ecouter).
