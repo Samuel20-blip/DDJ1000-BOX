@@ -103,6 +103,8 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
                   ConfigKey(group, "microphoneLatencyCompensation"))),
           m_pVumeter(std::make_unique<EngineVuMeter>(kMainGroup, kLegacyGroup)),
           m_pMondjLimiter(std::make_unique<mondj::MasterLimiter>()),
+          m_pMondjMasterTempo(std::make_unique<ControlObject>(
+                  ConfigKey(group, "mondj_master_tempo"))),
           // Starts a thread for recording and broadcast
           m_pEngineSideChain(bEnableSidechain
                           ? std::make_unique<EngineSideChain>(
@@ -210,6 +212,9 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
     for (auto& buffer : m_outputBusBuffers) {
         buffer.clear();
     }
+
+    m_pMondjMasterTempo->forceSet(1.0);
+    m_pMondjMasterTempo->setReadOnly();
 
     // X-Fader Setup
     m_pXFaderMode->setButtonMode(mixxx::control::ButtonMode::Toggle);

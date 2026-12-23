@@ -13,11 +13,8 @@
 //               plus fort vers 100 %, silence complet a 100 %.
 //  SPIRAL       repetitions diffuses avec resonance 300-600 Hz ; a 100 % la boucle tient
 //               puis s'eteint (~5 dB/s).
-//  REVERB       queue ~1,8 s des le debut, large en stereo.
 //  TRANS        coupure carree : ouvert la 1re moitie de chaque BEAT (sur le temps), coupure
 //               totale, bords < 10 ms, +3 dB quand c'est ouvert (a 100 %).
-//  FLANGER      un balayage par BEAT, retard 0,15 -> 8 ms, creux -19 dB, pics +5 dB.
-//  PHASER       un balayage par BEAT, creux de 0,5 a 9 kHz, -22 dB, pics +6 dB.
 //  ENIGMA JET   resonance etroite qui balaie 0,6-2 kHz (un cycle = BEAT/4), le reste atteint.
 //  ROLL / SLIP ROLL  vraie boucle exacte de la longueur du BEAT, captee a l'appui.
 //  MOBIUS SAW/TRI  (mesure 21 dec.) : un son qui monte sans fin (ton de Shepard) AJOUTE a la
@@ -41,11 +38,10 @@ enum Mode {
     kEcho = 1,
     kMtDelay = 2,
     kSpiral = 3,
-    kReverb = 4,
+    // 4, 7 et 8 (Reverb, Flanger, Phaser) retires le 22 dec. : le Beat FX utilise les memes
+    // effets que les pads. Les autres numeros ne changent pas (le mapping s'en sert).
     kTrans = 5,
     kEnigmaJet = 6,
-    kFlanger = 7,
-    kPhaser = 8,
     kSlipRoll = 9,
     kRoll = 10,
     kMobiusSaw = 11,
@@ -146,16 +142,6 @@ struct DelayLine {
     }
 };
 
-// passe-tout du 1er ordre (phaser)
-struct AllPass1 {
-    double z = 0;
-    inline double process(double x, double a) {
-        const double y = -a * x + z;
-        z = x + a * y;
-        return y;
-    }
-};
-
 class BeatFx {
   public:
     void init(double sampleRate) {
@@ -163,20 +149,11 @@ class BeatFx {
         const int big = static_cast<int>(sampleRate * kMaxSeconds) + 8;
         for (int c = 0; c < 2; ++c) {
             m_delay[c].init(big);
-            for (int i = 0; i < 8; ++i) {
-                m_fdn[c][i].init(static_cast<int>(sampleRate * 0.12) + 8);
-            }
             m_diff1[c].init(static_cast<int>(sampleRate * 0.05) + 8);
             m_diff2[c].init(static_cast<int>(sampleRate * 0.05) + 8);
             m_comb[c].init(static_cast<int>(sampleRate * 0.1) + 8);
         }
         configureFilters();
-        for (int c = 0; c < 2; ++c) {
-            for (int k = 0; k < 8; ++k) {
-                m_fdnLen[c][k] = kFdnMs[k] * (1.0 + 0.013 * c) * 0.001 * sampleRate;
-                m_fdnGain[c][k] = std::pow(10.0, -3.0 * m_fdnLen[c][k] / (kRt60 * sampleRate));
-            }
-        }
         reset();
     }
 
@@ -187,20 +164,11 @@ class BeatFx {
             m_peak[c].reset();
             m_bp[c].reset();
             m_bp2[c].reset();
-            for (auto& ap : m_ap[c]) {
-                ap.z = 0;
-            }
-            for (int i = 0; i < 8; ++i) {
-                m_fdn[c][i].clear();
-                m_fdnLp[c][i] = 0;
-            }
             m_diff1[c].clear();
             m_diff2[c].clear();
             m_comb[c].clear();
-            m_phFb[c] = 0;
         }
         m_delaySmooth = -1;
-        m_lfoPhase = 0;
         m_freePos = 0;
         m_gateGain = 1;
         m_loopLen = 0;
@@ -225,7 +193,7 @@ class BeatFx {
             m_loopBeats = -1; // nouvelle boucle a chaque appui
         }
         const bool tailMode = mode == kEcho || mode == kLowCutEcho || mode == kSpiral ||
-                mode == kMtDelay || mode == kReverb;
+                mode == kMtDelay;
         if (on != m_wasOn) {
             m_wasOn = on;
             // DDJ-1000BOX (21 dec.) : a l'arret, les echos et la reverb ne coupent plus sec :
@@ -340,20 +308,9 @@ class BeatFx {
             case kMtDelay:
                 mtDelay(xl, xr, yl, yr, L, periodSec);
                 break;
-            case kReverb:
-                reverb(xl, xr, yl, yr, L);
-                break;
             case kTrans:
                 trans(xl, xr, yl, yr, L, pos, beats);
                 trim(yl, yr, L, kTransTrimDb);
-                break;
-            case kFlanger:
-                flanger(xl, xr, yl, yr, L, pos, beats);
-                trim(yl, yr, L, kFlangerTrimDb);
-                break;
-            case kPhaser:
-                phaser(xl, xr, yl, yr, L, pos, beats);
-                trim(yl, yr, L, kPhaserTrimDb);
                 break;
             case kEnigmaJet:
                 enigma(xl, xr, yl, yr, L, pos, beats);
@@ -548,55 +505,6 @@ class BeatFx {
         yr = outv[1];
     }
 
-    void reverb(double xl, double xr, double& yl, double& yr, double L) {
-        // reseau de 8 retards (FDN), temps de reverberation ~1,8 s
-        double wet, dry = 1.0;
-        if (L <= 0.5) {
-            wet = L / 0.5;
-        } else {
-            const double u = (L - 0.5) / 0.5;
-            wet = 1.0 + 1.5 * u;
-            dry = 1.0 - 0.5 * u;
-        }
-        const double in[2] = {xl, xr};
-        double outv[2];
-        for (int c = 0; c < 2; ++c) {
-            // diffusion d'entree
-            const double a1 = m_diff1[c].read((0.0047 + 0.0011 * c) * m_sr);
-            const double t1 = in[c] + 0.6 * a1;
-            m_diff1[c].write(t1);
-            const double o1 = a1 - 0.6 * t1;
-            const double a2 = m_diff2[c].read((0.0119 + 0.0017 * c) * m_sr);
-            const double t2 = o1 + 0.6 * a2;
-            m_diff2[c].write(t2);
-            const double o2 = a2 - 0.6 * t2;
-            std::array<double, 8> v{};
-            for (int k = 0; k < 8; ++k) {
-                const double s = m_fdn[c][k].read(m_fdnLen[c][k]);
-                // amortissement leger des aigus
-                m_fdnLp[c][k] += (s - m_fdnLp[c][k]) * 0.85;
-                v[k] = m_fdnLp[c][k] * m_fdnGain[c][k];
-            }
-            // matrice de Hadamard 8x8 (normalisee)
-            std::array<double, 8> h{};
-            for (int r = 0; r < 8; ++r) {
-                double acc = 0;
-                for (int k = 0; k < 8; ++k) {
-                    acc += (parity(r & k) ? -v[k] : v[k]);
-                }
-                h[r] = acc / std::sqrt(8.0);
-            }
-            double sum = 0;
-            for (int k = 0; k < 8; ++k) {
-                m_fdn[c][k].write(h[k] + o2 * 0.35);
-                sum += (k % 2 == c ? v[k] : -v[k]);
-            }
-            outv[c] = in[c] * dry + sum * kReverbWet * wet;
-        }
-        yl = outv[0];
-        yr = outv[1];
-    }
-
     void trans(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
         double ph = std::fmod(pos / beats, 1.0);
         if (ph < 0) {
@@ -610,59 +518,9 @@ class BeatFx {
         yr = xr * m_gateGain;
     }
 
-    static bool parity(int v) {
-        bool p = false;
-        while (v) {
-            p = !p;
-            v &= v - 1;
-        }
-        return p;
-    }
-
     static double triangle(double ph) {
         ph = ph - std::floor(ph);
         return ph < 0.5 ? ph * 2.0 : 2.0 - ph * 2.0;
-    }
-
-    void flanger(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
-        const double t = triangle(pos / beats);
-        const double dMs = kFlangerMinMs * std::pow(kFlangerMaxMs / kFlangerMinMs, t);
-        const double d = std::max(1.0, dMs * 0.001 * m_sr); // lecture fractionnaire, >= 1 echantillon
-        const double fb = 0.25, a = 1.0, c0 = 0.6;
-        const double in[2] = {xl, xr};
-        double outv[2];
-        for (int c = 0; c < 2; ++c) {
-            const double v = m_comb[c].read(d);
-            m_comb[c].write(in[c] + fb * v);
-            const double wetv = c0 * (in[c] + a * v);
-            outv[c] = in[c] * (1.0 - L) + wetv * L;
-        }
-        yl = outv[0];
-        yr = outv[1];
-    }
-
-    void phaser(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
-        if ((m_coefTick++ & 15) == 0) {
-            // comme Virtual DJ : en haut sur le temps, descend puis remonte
-            const double t = triangle(pos / beats + 0.5);
-            const double f = kPhaserLo * std::pow(kPhaserHi / kPhaserLo, t);
-            const double tn = std::tan(kPi * std::min(f, 0.45 * m_sr) / m_sr);
-            m_apCoef = (1.0 - tn) / (1.0 + tn); // cassure a f (forme y = -a x + ...)
-        }
-        const double a = m_apCoef;
-        const double in[2] = {xl, xr};
-        double outv[2];
-        for (int c = 0; c < 2; ++c) {
-            double s = in[c] + kPhaserFb * m_phFb[c];
-            for (int k = 0; k < kPhaserStages; ++k) {
-                s = m_ap[c][k].process(s, a);
-            }
-            m_phFb[c] = s;
-            const double wetv = kPhaserGain * 0.5 * (in[c] + s);
-            outv[c] = in[c] * (1.0 - L) + wetv * L;
-        }
-        yl = outv[0];
-        yr = outv[1];
     }
 
     void enigma(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
@@ -789,19 +647,9 @@ class BeatFx {
     double kMobLargeurOct = 1.4;
     double kMobiusGain = 0.03;
     // reglages calibres hors ligne contre Virtual DJ
-    double kReverbWet = 0.25;
-    double kPhaserFb = 0.5;
-    double kPhaserGain = 1.1;
     double kEnigmaGain = 2.5;
     double kSpiralBoost = 2.2;
     double kTransTrimDb = -1.6;
-    double kFlangerTrimDb = -2.2;
-    double kPhaserTrimDb = -1.0;
-    double kFlangerMinMs = 0.05;
-    double kFlangerMaxMs = 2.6;
-    double kPhaserLo = 480.0;
-    double kPhaserHi = 3100.0;
-    int kPhaserStages = 4;
 
     void configureFilters() {
         for (int c = 0; c < 2; ++c) {
@@ -812,27 +660,17 @@ class BeatFx {
     }
 
   private:
-    static constexpr double kFdnMs[8] = {29.7, 37.1, 41.1, 43.7, 53.0, 59.9, 67.7, 73.1};
-    static constexpr double kRt60 = 2.3;
-    double m_fdnLen[2][8] = {};
-    double m_fdnGain[2][8] = {};
     unsigned m_coefTick = 0;
-    double m_apCoef = 0;
     double m_sr = 44100;
     DelayLine m_delay[2];
     Biquad m_hp[2];
     Biquad m_peak[2];
     Biquad m_bp[2];
     Biquad m_bp2[2];
-    AllPass1 m_ap[2][6];
-    double m_phFb[2] = {0, 0};
-    DelayLine m_fdn[2][8];
-    double m_fdnLp[2][8] = {};
     DelayLine m_diff1[2];
     DelayLine m_diff2[2];
     DelayLine m_comb[2];
     double m_delaySmooth = -1;
-    double m_lfoPhase = 0;
     double m_freePos = 0;
     double m_gateGain = 1;
     int m_loopLen = 0;

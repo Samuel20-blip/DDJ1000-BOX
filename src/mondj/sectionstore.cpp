@@ -229,6 +229,7 @@ void SectionStore::saveAnalysis(const QString& location, const SectionAnalysis& 
 }
 
 void SectionStore::reset(const QString& location) {
+    garderVersion(location);
     QFile f(fileFor(location) + QStringLiteral(".auto"));
     if (f.open(QIODevice::ReadOnly)) {
         SectionData d = parse(f.readAll());
@@ -245,10 +246,29 @@ void SectionStore::reset(const QString& location) {
     emit changed(location);
 }
 
+// DDJ-1000BOX (22 dec.) : avant de tout refaire (Re-analyze, Reset to analysis), garder une copie
+// datee des sections corrigees OU seulement restructurees (flip), pour « Restore my sections ».
+void SectionStore::garderVersion(const QString& location) {
+    if (location.isEmpty()) {
+        return;
+    }
+    QFile actuel(fileFor(location));
+    if (!actuel.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QByteArray contenu = actuel.readAll();
+    actuel.close();
+    const SectionData d = parse(contenu);
+    if (d.edited || !d.order.empty()) {
+        pushHistory(location, contenu);
+    }
+}
+
 void SectionStore::forget(const QString& location) {
     if (location.isEmpty()) {
         return;
     }
+    garderVersion(location);
     QFile::remove(fileFor(location));
     QFile::remove(fileFor(location) + QStringLiteral(".auto"));
     {

@@ -222,3 +222,13 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - A FAIRE (version compilee) : donner tempo ET position du temps au MASTER (TEST D), et caler la phase du
   LFO du phaser sur le temps au lieu du moment de l'appui.
 - Le DJ entend quand meme une difference au PITCH : verifier si le DDJ ajoute son propre effet sur MASTER.
+
+## 22 dec. 22 h (v85, VERSION COMPILEE a tester)
+- Moteur : code de la 604 qui bloquait le chargement RETIRE (fichiers de TEST D). Slip suit les
+  deplacements a l'arret ; MASTER recoit tempo + position du temps. [Master],mondj_master_tempo = 1 dit au
+  mapping de ne plus convertir (le meme mapping marche avec TEST A).
+- Couleurs : deck 3 corail #ff7a5c, deck 4 vert lime #9bdc4a (jog, numeros, tranches, etiquette editeur).
+- Editeur : Re-analyze demande toujours confirmation. BUG corrige : Re-analyze effacait les corrections SANS
+  garder de copie (forget) ; Reset aussi garde maintenant une copie, meme pour un simple flip.
+- Menage : modes MonDJ 4, 7, 8 retires (autres modes identiques au bit pres, 176 essais).
+- Phaser : NON modifie (partage avec le pad).

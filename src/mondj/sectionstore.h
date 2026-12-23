@@ -84,6 +84,7 @@ class SectionStore : public QObject {
     QString fileFor(const QString& location) const;
     QStringList historyFiles(const QString& location) const;
     void pushHistory(const QString& location, const QByteArray& contenu);
+    void garderVersion(const QString& location);
     static constexpr int kHistory = 3;
     SectionData parse(const QByteArray& json) const;
     QByteArray serialize(const SectionData& data) const;

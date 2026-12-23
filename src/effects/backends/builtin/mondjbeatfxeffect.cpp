@@ -25,8 +25,8 @@ EffectManifestPointer MondjBeatFxEffect::getManifest() {
     mode->setName(QObject::tr("Mode"));
     mode->setShortName(QObject::tr("Mode"));
     mode->setDescription(QObject::tr(
-            "0 Low Cut Echo, 1 Echo, 2 MT Delay, 3 Spiral, 4 Reverb, 5 Trans, "
-            "6 Enigma Jet, 7 Flanger, 8 Phaser, 9 Slip Roll, 10 Roll"));
+            "0 Low Cut Echo, 1 Echo, 2 MT Delay, 3 Spiral, 5 Trans, "
+            "6 Enigma Jet, 9 Slip Roll, 10 Roll, 11 Mobius Saw, 12 Mobius Tri, 13 Vinyl"));
     mode->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
     mode->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
     mode->setRange(0, 1, mondjfx::kNumModes - 1);

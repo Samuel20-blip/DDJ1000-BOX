@@ -1021,11 +1021,13 @@
         });
     }
     // Sur MASTER (micro, sampler), le moteur ne donne pas le tempo a l'effet : il lit alors le
-    // temps en SECONDES. On convertit, et la conversion suit le BPM. A METTRE A false quand la
-    // version compilee donnera le tempo au MASTER (approche TEST D).
-    var MASTER_SANS_TEMPO = true;
+    // temps en SECONDES. On convertit, et la conversion suit le BPM. Depuis la version du 22 dec.,
+    // le moteur donne le tempo a MASTER ([Master],mondj_master_tempo = 1) : plus rien a convertir
+    // pour MASTER quand un deck joue ; micro et sampler gardent la conversion.
+    var masterATempo = engine.getValue("[Master]", "mondj_master_tempo") > 0;
     function tempsPourEffet(temps) {
-        if (!MASTER_SANS_TEMPO || typeof P.beatFx.target === "number") { return temps; }
+        if (typeof P.beatFx.target === "number") { return temps; }
+        if (masterATempo && P.beatFx.target === "master") { return temps; }
         return Math.max(0.25, temps * 60 / Math.max(40, bpmCible()));
     }
     engine.beginTimer(500, function() {

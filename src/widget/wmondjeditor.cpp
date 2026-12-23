@@ -1466,6 +1466,8 @@ QLabel#Dim { color: #a4a7b0; }
 QLabel#Mini { color: #8b8e97; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
 QLabel#DeckA { background-color: #8b6cf6; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
 QLabel#DeckB { background-color: #22c3b5; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
+QLabel#DeckC { background-color: #ff7a5c; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
+QLabel#DeckD { background-color: #9bdc4a; color: #0d0d10; font-size: 10px; font-weight: 700; padding: 3px 7px; border-radius: 4px; }
 QLabel#Saved { color: #33d14a; }
 QLabel#Pos { font-size: 15px; font-weight: 600; }
 QPushButton { background-color: #26272c; border: 0; border-radius: 6px; padding: 5px 8px; font-weight: 600; color: #e9eaee; }
@@ -1709,9 +1711,9 @@ void WMondjEditor::build() {
             : m_group.contains(QLatin1Char('2'))                  ? QStringLiteral("B")
             : m_group.contains(QLatin1Char('3'))                  ? QStringLiteral("C")
                                                                   : QStringLiteral("D");
-    const bool deckB = deckLetter == QStringLiteral("B") || deckLetter == QStringLiteral("D");
     m_pDeckTag = makeLabel(m_group == kPreview ? QStringLiteral("LIBRARY") : QStringLiteral("DECK ") + deckLetter,
-            deckB ? QStringLiteral("DeckB") : QStringLiteral("DeckA"));
+            // chaque deck a sa couleur ; la bibliotheque (pre-ecoute) garde le violet
+            m_group == kPreview ? QStringLiteral("DeckA") : QStringLiteral("Deck") + deckLetter);
     tl->addWidget(m_pDeckTag);
     m_pTitle = makeLabel(QString(), QStringLiteral("TrackTitle"));
     m_pTitle->setMaximumWidth(560);
@@ -2417,10 +2419,19 @@ void WMondjEditor::suivreRestructure(double t, bool playing) {
 
 bool WMondjEditor::confirmerEcrasement(bool reanalyse) {
     mondj::SectionControl* c = m_pSession->sections();
-    if (!c || !c->data().edited) {
+    // DDJ-1000BOX (22 dec.) : Re-analyze demande toujours une confirmation. L'etat est aussi lu
+    // dans le fichier : le deck peut ne pas encore avoir les dernieres corrections.
+    bool corrige = c && (c->data().edited || c->isFlipped());
+    if (TrackPointer t = m_pSession->track(); t && !corrige) {
+        const mondj::SectionData d = mondj::SectionStore::instance()->load(t->getLocation());
+        corrige = d.valid && (d.edited || !d.order.empty());
+    }
+    if (!corrige && !reanalyse) {
         return true;
     }
-    const QString texte = reanalyse
+    const QString texte = !corrige
+            ? tr("Réanalyser refait une analyse toute neuve de la chanson.\n\nRéanalyser ?")
+            : reanalyse
             ? tr("Réanalyser refait une analyse toute neuve de la chanson.\n\n"
                  "Tes corrections (sections, noms, flip) vont être PERDUES dans la version "
                  "actuelle. Les 3 dernières versions corrigées restent dans "
@@ -2429,7 +2440,7 @@ bool WMondjEditor::confirmerEcrasement(bool reanalyse) {
                  "Tu pourras les ravoir avec « Restore my sections ▾ » "
                  "(les 3 dernières versions, datées).\n\nContinuer ?");
     return QMessageBox::question(this,
-                   tr("Sections corrigées à la main"),
+                   corrige ? tr("Sections corrigées à la main") : tr("Réanalyser la chanson"),
                    texte,
                    QMessageBox::Yes | QMessageBox::No,
                    QMessageBox::No) == QMessageBox::Yes;

@@ -502,15 +502,10 @@ void EngineBuffer::setNewPlaypos(mixxx::audio::FramePos position) {
     }
 
     m_playPos = position;
-    // DDJ-1000BOX : slip laisse allume (comme Virtual DJ) : un vrai deplacement (CUE,
-    // chargement, clic dans la waveform, hot cue, retour au debut) deplace aussi la position
-    // slip. Avant, elle restait a l'ancien endroit (parfois la fin de la piste) : compteurs a
-    // -0:00, piste qui clignote en rouge, et retour a l'ancien endroit apres un scratch.
-    // Pendant une boucle ou un roll, on garde le comportement slip (retour au relachement).
-    if (m_bSlipEnabledProcessing && m_pSlipButton->toBool() &&
-            (!m_playButton->toBool() ||
-                    (!m_pLoopingControl->isLoopingEnabled() &&
-                            !m_pLoopingControl->isLoopRollActive()))) {
+    // DDJ-1000BOX : slip laisse allume : un deplacement fait platine ARRETEE (CUE, chargement,
+    // clic, retour au debut) deplace aussi la position slip. Avant, elle restait a l'ancien
+    // endroit (parfois la fin de la piste) : compteurs a -0:00 et piste qui clignote en rouge.
+    if (m_bSlipEnabledProcessing && !m_playButton->toBool()) {
         m_slipPos = position;
     }
 
@@ -1320,9 +1315,6 @@ void EngineBuffer::processSlip(std::size_t bufferSize) {
         }
     }
 
-    // DDJ-1000BOX : ecart des sauts du flip depuis le dernier bloc (toujours vide, meme hors slip)
-    const double mondjShift = m_pLoopingControl->takeMondjSlipShift();
-
     // Increment slip position even if it was just toggled -- this ensures the position is correct.
     if (enabled) {
         // `bufferSize` originates from `SoundManager::onDeviceOutputCallback`
@@ -1353,10 +1345,6 @@ void EngineBuffer::processSlip(std::size_t bufferSize) {
         } else {
             m_slipPos += slipDelta;
             m_slipModeState = SlipModeState::Running;
-        }
-        // DDJ-1000BOX : sauts du flip (version restructuree) -> la position slip suit
-        if (mondjShift != 0.0) {
-            m_slipPos = mixxx::audio::FramePos(m_slipPos.value() + mondjShift);
         }
     } else {
         m_slipModeState = SlipModeState::Disabled;

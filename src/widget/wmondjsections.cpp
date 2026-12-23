@@ -492,8 +492,11 @@ WMondjPlatter::WMondjPlatter(QWidget* pParent, const QString& group)
 void WMondjPlatter::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const bool deckB = m_group.contains(QLatin1Char('2')) || m_group.contains(QLatin1Char('4'));
-    const QColor ring = deckB ? QColor("#22c3b5") : QColor("#8b6cf6");
+    // une couleur par deck : 1 violet, 2 turquoise, 3 corail, 4 vert lime
+    const QColor ring = m_group.contains(QLatin1Char('4')) ? QColor("#9bdc4a")
+            : m_group.contains(QLatin1Char('3'))           ? QColor("#ff7a5c")
+            : m_group.contains(QLatin1Char('2'))           ? QColor("#22c3b5")
+                                                           : QColor("#8b6cf6");
     const int side = std::min(width(), height()) - 8;
     const QRectF outer((width() - side) / 2.0, (height() - side) / 2.0, side, side);
     auto* c = control();

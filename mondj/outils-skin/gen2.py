@@ -6,7 +6,7 @@ import os
 S = "skins:MonDJ/"
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "res", "skins", "MonDJ")
 CENTRE = 372                               # largeur du centre (infos, mixeur, crossfader)
-COUL = {1: "#8b6cf6", 2: "#22c3b5", 3: "#8b6cf6", 4: "#22c3b5"}  # violet a gauche (1, 3), turquoise a droite (2, 4)
+COUL = {1: "#8b6cf6", 2: "#22c3b5", 3: "#ff7a5c", 4: "#9bdc4a"}  # violet, turquoise, corail, vert lime
 VAGUE = {1: ("#c8e8a317", "#c88b6cf6"), 2: ("#c83b82f6", "#c822c3b5")}  # translucide (alpha c8)
 VAGUE[3], VAGUE[4] = VAGUE[1], VAGUE[2]
 
@@ -654,8 +654,10 @@ QMenu::item:selected { background-color: #2f6bff; }
 #InfoRow, #DeckRow, #TransportRow { border-bottom: 1px solid #26272c; }
 #Info1, #Info2, #Info3, #Info4 { padding: 6px 10px 4px 10px; }
 WLabel#DeckNum1, WLabel#DeckNum2, WLabel#DeckNum3, WLabel#DeckNum4 { font-size: 11px; font-weight: 700; qproperty-alignment: AlignCenter; }
-WLabel#DeckNum1, WLabel#DeckNum3 { color: #8b6cf6; }
-WLabel#DeckNum2, WLabel#DeckNum4 { color: #22c3b5; }
+WLabel#DeckNum1 { color: #8b6cf6; }
+WLabel#DeckNum2 { color: #22c3b5; }
+WLabel#DeckNum3 { color: #ff7a5c; }
+WLabel#DeckNum4 { color: #9bdc4a; }
 WPushButton#ViewBtn, WPushButton#ViewBtn[displayValue="0"], WPushButton#ViewBtn[displayValue="1"] {
   font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; }
 WPushButton#ViewBtn:hover { background-color: #33353c; }
@@ -742,8 +744,10 @@ WPushButton#PageArr:pressed { color: #e8a317; }
 #KnobLblFx { font-size: 8px; font-weight: bold; color: #e8a317; qproperty-alignment: AlignCenter; }
 #Pfl { font-size: 10px; border-radius: 4px; }
 WLabel#ChanNum1, WLabel#ChanNum2, WLabel#ChanNum3, WLabel#ChanNum4 { font-size: 10px; font-weight: 700; qproperty-alignment: AlignCenter; }
-WLabel#ChanNum1, WLabel#ChanNum3 { color: #8b6cf6; }
-WLabel#ChanNum2, WLabel#ChanNum4 { color: #22c3b5; }
+WLabel#ChanNum1 { color: #8b6cf6; }
+WLabel#ChanNum2 { color: #22c3b5; }
+WLabel#ChanNum3 { color: #ff7a5c; }
+WLabel#ChanNum4 { color: #9bdc4a; }
 #Pfl[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #TransportRow { padding: 0px 0px; }
 #Play { font-size: 13px; border: 2px solid #33d14a; background-color: #121314; border-radius: 6px; }
