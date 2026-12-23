@@ -831,9 +831,6 @@ void EngineMixer::applyMainEffects(std::size_t bufferSize) {
         for (const ChannelInfo* pInfo : std::as_const(m_activeChannels)) {
             // La place 0 est reservee au deck maitre du tempo : elle est VIDE (nullptr) quand il
             // n'y en a pas. Sans ce test, le moteur audio plantait des l'ouverture (604, 629).
-            if (!pInfo) {
-                continue;
-            }
             const GroupFeatureState& f = pInfo->m_features;
             if (f.beat_length.has_value() && f.beat_length->seconds > 0.05 &&
                     std::abs(f.beat_length->scratch_rate) > 0.5) {
