@@ -248,3 +248,13 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Demandes en attente (version compilee) : zoom +/- de l'editeur comme la molette ; waveform lisse au zoom max.
 - PISTE : le projet GitHub DJVega70/vega-dj dit que les Beat FX MATERIELS du DDJ-1000 agissent sur MASTER avec
   un logiciel MIDI. A verifier avec notre connexion rekordbox (couper notre effet sur MASTER et ecouter).
+
+## 22 dec. 22 h 45 (v87, version compilee)
+- Panne 604/629 corrigee (place vide du deck maitre). Test automatique MondjMoteurTest : ouvrir le moteur,
+  charger et jouer une chanson ; BLOQUE la version si echec. Branche « preuve-panne » = meme code avec la
+  panne remise, pour verifier que le test l'attrape (a supprimer ensuite).
+- Editeur : boutons et touches +/- = crans de molette autour de la tete de lecture, repetition si on garde
+  enfonce ; waveform en courbe lisse au zoom serre (moins d'un point par pixel).
+- MASTER sur le DDJ (fil VirtualDJ 227597) : effets du logiciel si tout est USB ; le DDJ prend le controle des
+  qu'une source analogique entre dans le master. Chez le DJ : tout sur USB A.
+- Idees retenues a proposer : ECHO chaud (repetitions filtrees + saturation), effet sur la voix seulement (stems).

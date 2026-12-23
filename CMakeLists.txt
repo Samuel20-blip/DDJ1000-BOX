@@ -2992,6 +2992,7 @@ if(BUILD_TESTING)
     src/test/seratomarkerstest.cpp
     src/test/seratomarkers2test.cpp
     src/test/seratotagstest.cpp
+    src/test/mondjmoteur_test.cpp
     src/test/signalpathtest.cpp
     src/test/skincontext_test.cpp
     src/test/softtakeover_test.cpp

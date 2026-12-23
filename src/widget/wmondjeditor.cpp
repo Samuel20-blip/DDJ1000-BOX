@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmap>
+#include <QPolygonF>
 #include <QPushButton>
 #include <QSettings>
 #include <QSlider>
@@ -926,7 +927,86 @@ void MondjEditorView::paintStatic(QPainter& p) {
         if (pWave && pWave->getDataSize() > 4) {
             const int n = pWave->getDataSize();
             const double perSec = n / dur;
-            for (int x = 0; x < w.width(); ++x) {
+            // (22 dec.) zoom serre : moins d'un point de waveform par pixel. Au lieu de blocs,
+            // courbe lisse (Catmull-Rom) entre les points, remplie avec des bords adoucis.
+            const bool lisse = m_span * perSec / 2.0 < w.width();
+            if (lisse) {
+                const int paires = n / 2;
+                auto haut = [&](int k, bool bas) {
+                    const int i = std::clamp(k, 0, paires - 1) * 2;
+                    return bas ? static_cast<double>(pWave->getLow(i)) + pWave->getLow(i + 1)
+                               : static_cast<double>(pWave->getAll(i)) + pWave->getAll(i + 1);
+                };
+                auto courbe = [&](double u, bool bas) {
+                    const int k = static_cast<int>(std::floor(u));
+                    const double f1 = u - k;
+                    const double v0 = haut(k - 1, bas);
+                    const double v1 = haut(k, bas);
+                    const double v2 = haut(k + 1, bas);
+                    const double v3 = haut(k + 2, bas);
+                    const double v = v1 +
+                            0.5 * f1 *
+                                    (v2 - v0 +
+                                            f1 *
+                                                    (2.0 * v0 - 5.0 * v1 + 4.0 * v2 - v3 +
+                                                            f1 * (3.0 * (v1 - v2) + v3 - v0)));
+                    return std::clamp(v * half / 420.0, 0.0, static_cast<double>(half));
+                };
+                p.setRenderHint(QPainter::Antialiasing, true);
+                p.setPen(Qt::NoPen);
+                QPolygonF dessus[2];
+                QPolygonF dessous[2];
+                QColor couleur;
+                auto vider = [&]() {
+                    for (int b = 0; b < 2; ++b) {
+                        if (dessus[b].size() > 1) {
+                            for (qsizetype i = dessous[b].size() - 1; i >= 0; --i) {
+                                dessus[b] << dessous[b].at(i);
+                            }
+                            p.setBrush(b == 0 ? withAlpha(couleur, 150)
+                                              : withAlpha(couleur.lighter(130), 255));
+                            p.drawPolygon(dessus[b]);
+                        }
+                        dessus[b].clear();
+                        dessous[b].clear();
+                    }
+                };
+                auto ajouter = [&](double x, double u) {
+                    for (int b = 0; b < 2; ++b) {
+                        const double h = courbe(u, b == 1);
+                        dessus[b] << QPointF(w.left() + x, mid - h);
+                        dessous[b] << QPointF(w.left() + x, mid + h);
+                    }
+                };
+                const double saut = 4.0 * m_span / std::max(1, width());
+                double precedent = -1.0;
+                for (int x = 0; x <= w.width(); ++x) {
+                    const double s = secAtX(x);
+                    if (s < 0.0 || s > dur) {
+                        vider();
+                        precedent = -1.0;
+                        continue;
+                    }
+                    const double u = s * perSec / 2.0 - 0.5;
+                    const QColor col = colorAt(s);
+                    // changement de couleur, ou saut (vue restructuree) : nouveau morceau
+                    const bool coupe = precedent >= 0.0 && std::abs(s - precedent) > saut;
+                    if (dessus[0].isEmpty()) {
+                        couleur = col;
+                    } else if (coupe || col != couleur) {
+                        if (!coupe) {
+                            ajouter(x, u);
+                        }
+                        vider();
+                        couleur = col;
+                    }
+                    ajouter(x, u);
+                    precedent = s;
+                }
+                vider();
+                p.setRenderHint(QPainter::Antialiasing, false);
+            }
+            for (int x = 0; !lisse && x < w.width(); ++x) {
                 const double s0 = secAtX(x);
                 const double s1 = s0 + m_span / std::max(1, width());
                 if (s1 < 0.0 || s0 > dur) {
@@ -1426,6 +1506,26 @@ void MondjEditorView::followPlayhead(bool playing) {
     }
 }
 
+// un cran = 20 % ; l'instant viewSec reste au meme endroit de l'ecran
+void MondjEditorView::zoomAround(double steps, double viewSec) {
+    const double dur = durationSec();
+    if (dur <= 0.0) {
+        return;
+    }
+    const double span = std::clamp(m_span * std::pow(0.8, steps), 0.5, std::max(1.0, dur));
+    m_t0 = viewSec - (viewSec - m_t0) * span / m_span;
+    m_span = span;
+    ensureView();
+    update();
+    emit zoomChanged();
+}
+
+void MondjEditorView::zoomSteps(double steps) {
+    const double head = toView(playheadSec());
+    const bool visible = head >= m_t0 && head <= m_t0 + m_span;
+    zoomAround(steps, visible ? head : m_t0 + m_span / 2.0);
+}
+
 void MondjEditorView::wheelEvent(QWheelEvent* e) {
     m_lastUserMoveMs = QDateTime::currentMSecsSinceEpoch();
     const double steps = e->angleDelta().y() / 120.0;
@@ -1433,12 +1533,7 @@ void MondjEditorView::wheelEvent(QWheelEvent* e) {
         const double d = (e->angleDelta().x() != 0 ? e->angleDelta().x() : e->angleDelta().y()) / 120.0;
         m_t0 -= d * m_span * 0.15;
     } else {
-        const double around = m_t0 + e->position().x() / std::max(1, width()) * m_span;
-        const double factor = std::pow(0.8, steps);
-        m_span *= factor;
-        ensureView();
-        m_t0 = around - (around - m_t0) * factor;
-        emit zoomChanged();
+        zoomAround(steps, m_t0 + e->position().x() / std::max(1, width()) * m_span);
     }
     ensureView();
     update();
@@ -2296,11 +2391,17 @@ void WMondjEditor::build() {
 
     // ---- zoom
     connect(zIn, &QPushButton::clicked, this, [this]() {
-        m_pView->setSpanBars(std::max(1.0, m_pView->spanBars() / 2.0));
+        m_pView->zoomSteps(1.0);
     });
     connect(zOut, &QPushButton::clicked, this, [this]() {
-        m_pView->setSpanBars(std::min(128.0, m_pView->spanBars() * 2.0));
+        m_pView->zoomSteps(-1.0);
     });
+    // bouton garde enfonce : le zoom continue
+    for (QPushButton* pButton : {zIn, zOut}) {
+        pButton->setAutoRepeat(true);
+        pButton->setAutoRepeatDelay(300);
+        pButton->setAutoRepeatInterval(60);
+    }
     connect(m_pView, &MondjEditorView::selected, this, [this](const MondjSelection& s) { select(s); });
     connect(m_pView, &MondjEditorView::seekRequested, this, [this](double sec) { seek(sec); });
 }
@@ -2829,10 +2930,10 @@ void WMondjEditor::keyPressEvent(QKeyEvent* e) {
         break;
     case Qt::Key_Plus:
     case Qt::Key_Equal:
-        m_pView->setSpanBars(std::max(1.0, m_pView->spanBars() / 2.0));
+        m_pView->zoomSteps(1.0);
         break;
     case Qt::Key_Minus:
-        m_pView->setSpanBars(std::min(128.0, m_pView->spanBars() * 2.0));
+        m_pView->zoomSteps(-1.0);
         break;
     case Qt::Key_Escape:
         if (m_pView->hasRange()) {

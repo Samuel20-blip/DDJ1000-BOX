@@ -97,6 +97,9 @@ class MondjEditorView : public QWidget {
         return std::max(m_rangeA, m_rangeB);
     }
     void clearRange();
+    // zoom par crans de molette (boutons - / +) : autour de la tete de lecture si elle est
+    // visible, sinon autour du centre
+    void zoomSteps(double steps);
     // court message affiche dans la waveform (2,5 s)
     void flash(const QString& text);
     // MonDJ : vue de la version restructuree (flip) au lieu de l'ordre du fichier
@@ -141,6 +144,7 @@ class MondjEditorView : public QWidget {
     double playheadSec() const;
     double durationSec() const;
     void ensureView();
+    void zoomAround(double steps, double viewSec);
     void computeAccuracy(const std::vector<double>& beats);
     MondjSelection hit(const QPoint& p, double* pTime) const;
     QString describe(double sec) const;

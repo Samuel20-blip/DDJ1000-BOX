@@ -341,6 +341,22 @@ jobs:
           # Also matches caches made with an outdated build environment
           KEY_PREFIX: ${{ matrix.os }}-${{ matrix.compiler_cache_id }}-${{ inputs.branch }}-
 
+      # DDJ-1000BOX : ouvrir le moteur, charger et jouer une chanson. Si ca echoue, la version
+      # n'est pas publiee (pannes des versions 604 et 629).
+      - name: "MonDJ : le moteur charge et joue une chanson"
+        run: ctest --timeout 60 --output-on-failure --no-tests=error -R "MondjMoteurTest"
+        working-directory: build
+        env:
+          CTEST_PARALLEL_LEVEL: 1
+
+      - name: "MonDJ : autres tests du moteur (information)"
+        continue-on-error: true
+        timeout-minutes: 8
+        run: ctest --timeout 45 --output-on-failure -R "MondjInfoTest|SignalPath|EngineMixerTest|EngineBuffer|EngineSyncTest|LoopingControl|EngineEffect"
+        working-directory: build
+        env:
+          CTEST_PARALLEL_LEVEL: 1
+
       - name: "Test"
         if: false   # MonDJ : tests desactives pour gagner du temps
         run: ctest --timeout 45 ${{ matrix.ctest_args }}
