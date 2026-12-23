@@ -316,6 +316,12 @@
         var c = BEAT_FX_COMBO[positionNom()];
         return !!(c && c.mondj !== undefined);
     }
+    // ENIGMA JET : valeurs BEAT negatives = le son descend, comme Pioneer (-32 ... -1/16, 1/16 ... 32).
+    // Seulement si la version compilee connait ce mode ([Mondj],jet_down, a partir du 23 dec.).
+    var JET_DESCEND = engine.getValue("[Mondj]", "jet_down") > 0;
+    var jetBas = false;
+    function jetNegatif() { return jetBas && positionNom() === "ENIGMA JET"; }
+    function modeMondj() { return jetNegatif() ? 14 : BEAT_FX_COMBO[positionNom()].mondj; }
     function indexMondj() { return engine.getValue("[Mondj]", "beatfx_effect"); }
     function mondjOn(on) {
         if (!estMondj()) { return; }
@@ -329,6 +335,7 @@
     }
     function mondjReglages() {
         if (!estMondj()) { return; }
+        engine.setValue(SLOT_BFX, "parameter1", modeMondj());
         engine.setValue(SLOT_BFX, "parameter2", P.beatValue());
         engine.setValue(SLOT_BFX, "parameter3", niveauBfx);
         engine.setValue(SLOT_BFX, "parameter4", Math.max(40, Math.min(250, bpmCible())));
@@ -366,8 +373,28 @@
         }
         // (la valeur haute resolution est deja lue : on fait ici ce que fait la base)
         P.beatFx.levelMoved = true;
-        engine.setParameter(P.beatFxUnit, "mix", niveau);
+        engine.setParameter(P.beatFxUnit, "mix", mixBfx());
+        if (positionNom() === "FLANGER" && engine.getValue(SLOT_BFX, "loaded_effect") === E.flanger) {
+            var f = reglagesBfx(E.flanger);
+            engine.setParameter(SLOT_BFX, "parameter4", f.parameter4);
+            engine.setParameter(SLOT_BFX, "parameter5", f.parameter5);
+        }
     };
+    // FLANGER du BEAT FX (23 dec. : « trop faible, et graduel de 0 a 100 % ») : le dosage ET la
+    // resonance montent avec LEVEL/DEPTH. 50 % = le maximum d'avant ; 100 % = bien plus marque.
+    // Le pad FLANGER garde ses reglages (REGLAGES).
+    function mixBfx() {
+        return positionNom() === "FLANGER" ? Math.sin(Math.PI / 2 * Math.min(1, 2 * niveauBfx)) : niveauBfx;
+    }
+    function reglagesBfx(eff) {
+        if (eff !== E.flanger) { return REGLAGES[eff]; }
+        var r = {};
+        Object.keys(REGLAGES[eff]).forEach(function(k) { r[k] = REGLAGES[eff][k]; });
+        var haut = Math.max(0, niveauBfx - 0.5);
+        r.parameter4 = 0.2 + 0.4 * niveauBfx + 0.4 * haut;      // resonance : 0,2 -> 0,4 -> 0,8
+        r.parameter5 = 0.7 + 0.6 * haut;                        // melange : 0,7 -> 1
+        return r;
+    }
 
     // ---- Reglages choisis dans la skin (clic droit sur les pads) ---------------------
     var TEMPS_ECHO = [0.25, 0.5, 0.75, 1];       // [Skin],mondj_echo (21 dec. soir)
@@ -992,7 +1019,7 @@
                 mondjOn(P.beatFx.on);
             } else {
                 if (P.beatFxPositions[position] !== "PITCH") {
-                    engine.setParameter(P.beatFxUnit, "mix", niveauBfx);   // le knob reprend la main
+                    engine.setParameter(P.beatFxUnit, "mix", mixBfx());   // le knob reprend la main
                 }
                 // le reverb ne rend que la queue : Dry+Wet (LEVEL/DEPTH dose la queue) ; le
                 // flanger et le phaser rendent deja le son entier : sec/humide
@@ -1004,7 +1031,7 @@
             appliquerTemps(P.beatValue());
             if (P.beatFxPositions[position] === "PITCH") { appliquerPitch(); }
             afficherBeat();
-            if (effetDePad()) { planifierReglagesBfx(); }
+            planifierReglagesBfx();
         }
     }
 
@@ -1018,6 +1045,13 @@
         return eff === E.reverb || eff === E.flanger || eff === E.phaser ? eff : 0;
     }
     function reglerBfxCommePad() {
+        if (estMondj()) {                          // meme precaution : mode, BEAT et niveau
+            if (engine.getValue(SLOT_BFX, "loaded_effect") === indexMondj()) {
+                mondjReglages();
+                engine.setValue(SLOT_BFX, "button_parameter1", P.beatFx.on ? 1 : 0);
+            }
+            return;
+        }
         var eff = effetDePad();
         if (!eff) { return; }
         if (engine.getValue(SLOT_BFX, "loaded_effect") !== eff) {
@@ -1030,7 +1064,7 @@
         if (!reverbEnCours && Math.abs(engine.getParameter(SLOT_BFX, "meta") - 1) > 0.01) {
             engine.setParameter(SLOT_BFX, "meta", 1);
         }
-        var r = REGLAGES[eff];
+        var r = reglagesBfx(eff);
         Object.keys(r).forEach(function(k) {
             if (reverbEnCours && k === "parameter4") { return; }   // l'envoi suit la montee / la queue
             if (Math.abs(engine.getParameter(SLOT_BFX, k) - r[k]) > 0.002) {
@@ -1134,9 +1168,11 @@
     }
     function afficherBeat() {
         engine.setValue("[Skin]", "ddj_fx_beat",
-            positionNom() === "PITCH" ? NB_BEATS_SKIN + 20 + pagePitch() : P.beatFx.beatIndex);
+            positionNom() === "PITCH" ? NB_BEATS_SKIN + 20 + pagePitch() : pageBeat());
         ecranDdj();
     }
+    // pages de la skin : 0-10 = temps, 11-51 = PITCH, 52-62 = temps negatifs (ENIGMA JET)
+    function pageBeat() { return P.beatFx.beatIndex + (jetNegatif() ? NB_BEATS_SKIN + 41 : 0); }
 
     // ---- Ecran BEAT FX du DDJ (decode d'apres VirtualDJ) ------------------------------
     // 00 0A 00 28 00 26 + nom de l'effet, 00 0B + valeur BEAT ; texte ASCII range en 7 bits.
@@ -1163,7 +1199,8 @@
         if (!P.rbConnecte || !rb.ecranPret) { return; }
         var nom = positionNom() || "";
         var pc = Math.round(pagePitch() * 5);
-        var beat = nom === "PITCH" ? (pc > 0 ? "+" + pc : String(pc)) + "%" : texteBeat(P.beatValue());
+        var beat = nom === "PITCH" ? (pc > 0 ? "+" + pc : String(pc)) + "%"
+            : (jetNegatif() ? "-" : "") + texteBeat(P.beatValue());
         envoyer([0x00, 0x0A, 0x00, 0x28, 0x00, 0x26].concat(ranger7([0x00].concat(ascii(nom)), 38)));
         var b = ascii(beat);
         envoyer([0x00, 0x0B].concat(ranger7(b, Math.max(6, Math.ceil(b.length * 8 / 7) + 2))));
@@ -1181,13 +1218,20 @@
             if (positionNom() === "PITCH") {
                 return;                            // une seule plage (comme Virtual DJ)
             }
-            fx.beatIndex = P.clamp(fx.beatIndex + direction, 0, P.config.beatValues.length - 1);
+            if (JET_DESCEND && positionNom() === "ENIGMA JET"
+                    && fx.beatIndex === 0 && direction === (jetBas ? 1 : -1)) {
+                jetBas = !jetBas;                  // 1/16 <-> -1/16
+                engine.setValue(SLOT_BFX, "parameter1", modeMondj());
+            } else {
+                fx.beatIndex = P.clamp(fx.beatIndex + (jetNegatif() ? -direction : direction),
+                    0, P.config.beatValues.length - 1);
+            }
             var temps = P.beatValue();
             appliquerTemps(temps);
 
-            engine.setValue("[Skin]", "ddj_fx_beat", fx.beatIndex);
+            engine.setValue("[Skin]", "ddj_fx_beat", pageBeat());
             ecranDdj();
-            journal("BEAT : " + temps);
+            journal("BEAT : " + (jetNegatif() ? "-" : "") + temps);
         };
     }
     P.beatDown = pasBeat(-1, P.beatFxNote.beatDown);

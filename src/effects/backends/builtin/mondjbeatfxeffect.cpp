@@ -26,7 +26,8 @@ EffectManifestPointer MondjBeatFxEffect::getManifest() {
     mode->setShortName(QObject::tr("Mode"));
     mode->setDescription(QObject::tr(
             "0 Low Cut Echo, 1 Echo, 2 MT Delay, 3 Spiral, 5 Trans, "
-            "6 Enigma Jet, 9 Slip Roll, 10 Roll, 11 Mobius Saw, 12 Mobius Tri, 13 Vinyl"));
+            "6 Enigma Jet, 9 Slip Roll, 10 Roll, 11 Mobius Saw, 12 Mobius Tri, 13 Vinyl, "
+            "14 Enigma Jet down"));
     mode->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
     mode->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
     mode->setRange(0, 1, mondjfx::kNumModes - 1);
@@ -104,16 +105,16 @@ void MondjBeatFxEffect::processChannel(
     double beatPos = -1.0;
     if (groupFeatures.beat_fraction_buffer_end.has_value()) {
         const double frac = *groupFeatures.beat_fraction_buffer_end;
-        if (pState->lastFrac >= 0.0 && frac < pState->lastFrac - 0.5) {
-            pState->beatCount += 1.0;
-        } else if (pState->lastFrac >= 0.0 && frac > pState->lastFrac + 0.5) {
-            pState->beatCount -= 1.0; // lecture en arriere
+        if (m_lastFrac >= 0.0 && frac < m_lastFrac - 0.5) {
+            m_beatCount += 1.0;
+        } else if (m_lastFrac >= 0.0 && frac > m_lastFrac + 0.5) {
+            m_beatCount -= 1.0; // lecture en arriere
         }
-        pState->lastFrac = frac;
-        if (pState->beatCount > 1.0e6 || pState->beatCount < 0.0) {
-            pState->beatCount = 0.0;
+        m_lastFrac = frac;
+        if (m_beatCount > 1.0e6 || m_beatCount < 0.0) {
+            m_beatCount = 0.0;
         }
-        beatPos = std::max(0.0, pState->beatCount + frac - frames / (beatSec * sr));
+        beatPos = std::max(0.0, m_beatCount + frac - frames / (beatSec * sr));
     }
     const int mode = static_cast<int>(std::lround(m_pMode ? m_pMode->value() : 1.0));
     pState->fx.setSpeed(groupFeatures.beat_length.has_value()

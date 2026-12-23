@@ -219,6 +219,8 @@ FX_CH = ["CH1", "CH2", "CH3", "CH4", "MASTER", "MIC", "SAMPLER"]
 BEATS = ["1/16", "1/8", "1/4", "1/2", "3/4", "1", "2", "4", "8", "16", "32"]
 # PITCH : pourcentage comme Virtual DJ (-100 % ... 0 ... +100 %, pas de 5)
 BEATS += [("+" if t > 0 else "") + str(t) + " %" for t in range(-100, 101, 5)]
+# ENIGMA JET qui descend : valeurs BEAT negatives (rien d'autre ne change dans la skin)
+BEATS += ["\u2212" + b for b in BEATS[:11]]
 COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 
 

@@ -22,8 +22,6 @@ class MondjBeatFxState : public EffectState {
     ~MondjBeatFxState() override = default;
 
     mondjfx::BeatFx fx;
-    double beatCount = 0.0;
-    double lastFrac = -1.0;
 };
 
 class MondjBeatFxEffect : public EffectProcessorImpl<MondjBeatFxState> {
@@ -49,6 +47,12 @@ class MondjBeatFxEffect : public EffectProcessorImpl<MondjBeatFxState> {
     QString debugString() const {
         return getId();
     }
+
+    // Position musicale commune a toutes les destinations (channels, MASTER, casque) : un cycle
+    // de plus d'un temps (TRANS, ENIGMA JET a 2, 4, 8...) tombe au meme endroit partout.
+    // Utilise seulement par le fil audio.
+    double m_beatCount = 0.0;
+    double m_lastFrac = -1.0;
 
     EngineEffectParameterPointer m_pMode;
     EngineEffectParameterPointer m_pBeats;

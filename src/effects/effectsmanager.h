@@ -115,6 +115,7 @@ class EffectsManager {
     // DDJ-1000BOX : numero (1 = premier) de l'effet « MonDJ Beat FX » dans la liste des
     // effets visibles, lu par le mapping du DDJ ([Mondj],beatfx_effect)
     std::unique_ptr<ControlObject> m_pMondjBeatFxIndex;
+    std::unique_ptr<ControlObject> m_pMondjJetDown;
     void updateMondjBeatFxIndex();
     EffectPresetManagerPointer m_pEffectPresetManager;
     EffectChainPresetManagerPointer m_pChainPresetManager;

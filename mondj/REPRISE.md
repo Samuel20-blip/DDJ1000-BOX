@@ -258,3 +258,19 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - MASTER sur le DDJ (fil VirtualDJ 227597) : effets du logiciel si tout est USB ; le DDJ prend le controle des
   qu'une source analogique entre dans le master. Chez le DJ : tout sur USB A.
 - Idees retenues a proposer : ECHO chaud (repetitions filtrees + saturation), effet sur la voix seulement (stems).
+
+## 23 dec. 18 h (v88, mapping deploye + version compilee)
+- BUG du TRANS / ENIGMA JET (depuis le 21 dec. au soir) : en venant de REVERB, FLANGER, PHASER ou PITCH, l'effet
+  MonDJ se recharge APRES le script avec ses valeurs d'usine (mode 1) : la roulette disait TRANS, on entendait
+  l'ECHO (metallique a 1/16, continue fader ferme). Corrige : mode renvoye a ON et a 60/200/500/1000 ms.
+- FLANGER du Beat FX : dosage et resonance montent de 0 a 100 % (50 % = maximum d'avant). Pad inchange.
+- TRANS facon Pioneer : doux en bas, net en haut, duree des coupures par LEVEL/DEPTH, bords de 9 ms minimum.
+- ENIGMA JET refait : flanger sans fin a trois voix (methode « barberpole », DAFx-15). BEAT = une octave. Valeurs
+  negatives = descend (mode 14, [Mondj],jet_down ; pages 52-62 de la skin).
+- PITCH refait (mondjpitchdsp.h) : une seule tete de lecture, raccords par ressemblance, attaques protegees.
+  Avant : deux tetes a 30 ms = tout en double. Il reste des doublons courts aux extremes (+5 demi-tons).
+- TRANS / JET : meme compte de temps pour les channels et MASTER.
+- Test bloquant EffetsSains ajoute.
+- Idees du projet lewinfox/earshot (MIT) : courbes de LEVEL/DEPTH du flanger et du trans ; aucun code copie.
+- Casque : TRANS, FLANGER, PHASER, PITCH s'entendent au CUE sur le vrai DDJ ; ECHO, REVERB, ENIGMA JET non.
+- SUITE : les stems (demande du DJ, il en a assez des effets).

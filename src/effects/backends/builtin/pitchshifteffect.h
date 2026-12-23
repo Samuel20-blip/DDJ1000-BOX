@@ -2,40 +2,22 @@
 
 #include <QMap>
 
+#include "effects/backends/builtin/mondjpitchdsp.h"
 #include "effects/backends/effectprocessor.h"
 #include "util/class.h"
 #include "util/types.h"
 
-// MonDJ : moteur de changement de hauteur a faible latence (granulaire, deux tetes de
-// lecture en fondu croise). Remplace RubberBand, trop lourd pour un tampon audio court :
-// plus de craquements ni de coupure a l'activation. Memes parametres qu'avant.
-constexpr SINT kMonDjPitchMaxFrames = 96000 / 5; // 200 ms a 96 kHz
-
+// DDJ-1000BOX : moteur de changement de hauteur a une seule tete de lecture (voir
+// mondjpitchdsp.h). Memes parametres que l'effet d'origine de Mixxx.
 class PitchShiftGroupState : public EffectState {
   public:
     PitchShiftGroupState(const mixxx::EngineParameters& engineParameters)
             : EffectState(engineParameters) {
-        clear();
+        dsp.init(engineParameters.sampleRate().toDouble());
     }
     ~PitchShiftGroupState() override = default;
 
-    void clear() {
-        for (SINT i = 0; i < kMonDjPitchMaxFrames; ++i) {
-            bufferLeft[i] = 0;
-            bufferRight[i] = 0;
-        }
-        writePos = 0;
-        phase = 0.0;
-        previousRatio = 1.0;
-        wetGain = 0.0f;
-    }
-
-    CSAMPLE bufferLeft[kMonDjPitchMaxFrames];
-    CSAMPLE bufferRight[kMonDjPitchMaxFrames];
-    SINT writePos;
-    double phase;
-    double previousRatio;
-    CSAMPLE_GAIN wetGain;
+    mondjfx::PitchDsp dsp;
 };
 
 class PitchShiftEffect final : public EffectProcessorImpl<PitchShiftGroupState> {

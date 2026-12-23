@@ -8,8 +8,11 @@
 #include <QTest>
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "control/controlobject.h"
+#include "effects/backends/builtin/mondjbeatfxdsp.h"
+#include "effects/backends/builtin/mondjpitchdsp.h"
 #include "test/signalpathtest.h"
 
 class MondjMoteurTest : public BaseSignalPathTest {
@@ -57,6 +60,52 @@ TEST_F(MondjMoteurTest, ChargeEtJoueUneChanson) {
         EXPECT_GT(pic, 0.001f) << qPrintable(groupe);
         ControlObject::set(ConfigKey(groupe, "play"), 0.0);
         blocs(10);
+    }
+}
+
+// Effets : rien d'infini ni de trop fort, et le son d'origine intact quand le bouton est a 0.
+TEST_F(MondjMoteurTest, EffetsSains) {
+    constexpr int kFrames = 256;
+    std::vector<float> in(kFrames * 2);
+    std::vector<float> out(kFrames * 2);
+    const auto remplir = [&](int bloc) {
+        for (int i = 0; i < kFrames; ++i) {
+            const double t = (bloc * kFrames + i) / 44100.0;
+            in[2 * i] = static_cast<float>(0.5 * std::sin(2 * 3.14159265 * 110.0 * t));
+            in[2 * i + 1] = static_cast<float>(0.5 * std::sin(2 * 3.14159265 * 1500.0 * t));
+        }
+    };
+    for (const int mode : {5, 6, 14}) {
+        for (const double level : {0.0, 0.5, 1.0}) {
+            mondjfx::BeatFx fx;
+            fx.init(44100);
+            for (int b = 0; b < 400; ++b) {
+                remplir(b);
+                fx.process(in.data(), out.data(), kFrames, mode, 1.0, level, 0.47, b * kFrames / 44100.0 / 0.47, true);
+                for (int i = 0; i < kFrames * 2; ++i) {
+                    ASSERT_TRUE(std::isfinite(out[i])) << mode;
+                    ASSERT_LT(std::abs(out[i]), 2.0f) << mode;
+                    if (level == 0.0) {
+                        ASSERT_NEAR(in[i], out[i], 1.0e-4f) << mode;
+                    }
+                }
+            }
+        }
+    }
+    for (const double ratio : {1.0, 1.335, 0.749}) {
+        mondjfx::PitchDsp pitch;
+        pitch.init(44100);
+        for (int b = 0; b < 400; ++b) {
+            remplir(b);
+            pitch.process(in.data(), out.data(), kFrames, ratio);
+            for (int i = 0; i < kFrames * 2; ++i) {
+                ASSERT_TRUE(std::isfinite(out[i]));
+                ASSERT_LT(std::abs(out[i]), 1.5f);
+                if (ratio == 1.0) {
+                    ASSERT_EQ(in[i], out[i]);
+                }
+            }
+        }
     }
 }
 

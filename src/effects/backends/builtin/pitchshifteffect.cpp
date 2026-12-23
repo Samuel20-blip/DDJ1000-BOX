@@ -5,34 +5,15 @@
 
 #include "effects/backends/effectmanifest.h"
 #include "engine/effects/engineeffectparameter.h"
-#include "util/math.h"
 
 namespace {
 static constexpr double kSemitonesPerOctave = 12.0;
-// Longueur d'un grain : assez long pour garder les graves propres, assez court pour
-// que le decalage reste discret.
-static constexpr double kWindowSeconds = 0.060;
 
 static const QString kPitchParameterId = QStringLiteral("pitch");
 static const QString kRangeParameterId = QStringLiteral("range");
 static const QString kSemitonesModeParameterId = QStringLiteral("semitonesMode");
 static const QString kFormantPreservingParameterId = QStringLiteral("formantPreserving");
 
-inline CSAMPLE readInterpolated(const CSAMPLE* pBuffer, SINT writePos, double delayFrames) {
-    const double readPos = static_cast<double>(writePos) - delayFrames;
-    double base = std::floor(readPos);
-    const auto frac = static_cast<CSAMPLE>(readPos - base);
-    SINT i0 = static_cast<SINT>(base);
-    i0 %= kMonDjPitchMaxFrames;
-    if (i0 < 0) {
-        i0 += kMonDjPitchMaxFrames;
-    }
-    SINT i1 = i0 + 1;
-    if (i1 >= kMonDjPitchMaxFrames) {
-        i1 = 0;
-    }
-    return pBuffer[i0] + frac * (pBuffer[i1] - pBuffer[i0]);
-}
 } // anonymous namespace
 
 // static
@@ -40,7 +21,7 @@ QString PitchShiftEffect::getId() {
     return QStringLiteral("org.mixxx.effects.pitchshift");
 }
 
-//static
+// static
 EffectManifestPointer PitchShiftEffect::getManifest() {
     EffectManifestPointer pManifest(new EffectManifest());
 
@@ -123,54 +104,12 @@ void PitchShiftEffect::processChannel(
         octaves = std::round(octaves * kSemitonesPerOctave) / kSemitonesPerOctave;
     }
     const double ratio = std::pow(2.0, octaves);
-    const double windowFrames = math_min(
-            kWindowSeconds * engineParameters.sampleRate(),
-            static_cast<double>(kMonDjPitchMaxFrames - 4));
-
-    const SINT frames = engineParameters.framesPerBuffer();
-    const double ratioStep = (ratio - pState->previousRatio) / static_cast<double>(frames);
-    double currentRatio = pState->previousRatio;
-    // fondu entre son direct et son decale : evite tout clic a l'activation et au neutre
-    const CSAMPLE_GAIN wetTarget = std::abs(ratio - 1.0) < 1e-4 ? 0.0f : 1.0f;
-    const CSAMPLE_GAIN wetStep = (wetTarget - pState->wetGain) / static_cast<CSAMPLE_GAIN>(frames);
-    CSAMPLE_GAIN wet = pState->wetGain;
-
-    SINT i = 0;
-    for (SINT f = 0; f < frames; ++f, i += engineParameters.channelCount()) {
-        currentRatio += ratioStep;
-        wet += wetStep;
-
-        pState->bufferLeft[pState->writePos] = pInput[i];
-        pState->bufferRight[pState->writePos] = pInput[i + 1];
-
-        // deux tetes de lecture decalees d'une demi-fenetre, en fondu sin^2 (somme = 1)
-        pState->phase -= (currentRatio - 1.0) / windowFrames;
-        pState->phase -= std::floor(pState->phase);
-        double phaseB = pState->phase + 0.5;
-        phaseB -= std::floor(phaseB);
-        const double gainA = std::pow(std::sin(M_PI * pState->phase), 2.0);
-        const double gainB = 1.0 - gainA;
-        const double delayA = 1.0 + pState->phase * windowFrames;
-        const double delayB = 1.0 + phaseB * windowFrames;
-
-        const auto left = static_cast<CSAMPLE>(
-                gainA * readInterpolated(pState->bufferLeft, pState->writePos, delayA) +
-                gainB * readInterpolated(pState->bufferLeft, pState->writePos, delayB));
-        const auto right = static_cast<CSAMPLE>(
-                gainA * readInterpolated(pState->bufferRight, pState->writePos, delayA) +
-                gainB * readInterpolated(pState->bufferRight, pState->writePos, delayB));
-
-        pOutput[i] = pInput[i] * (1.0f - wet) + left * wet;
-        pOutput[i + 1] = pInput[i + 1] * (1.0f - wet) + right * wet;
-
-        if (++pState->writePos >= kMonDjPitchMaxFrames) {
-            pState->writePos = 0;
-        }
-    }
-    pState->previousRatio = ratio;
-    pState->wetGain = wetTarget;
+    pState->dsp.process(pInput,
+            pOutput,
+            static_cast<int>(engineParameters.framesPerBuffer()),
+            ratio);
 
     if (enableState == EffectEnableState::Disabling) {
-        pState->clear();
+        pState->dsp.reset();
     }
 }

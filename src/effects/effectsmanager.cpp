@@ -50,6 +50,10 @@ EffectsManager::EffectsManager(
     m_pVisibleEffectsList = VisibleEffectsListPointer(new VisibleEffectsList());
     m_pMondjBeatFxIndex = std::make_unique<ControlObject>(
             ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("beatfx_effect")));
+    // le mapping sait ainsi que le mode 14 (ENIGMA JET qui descend) existe
+    m_pMondjJetDown = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("jet_down")));
+    m_pMondjJetDown->forceSet(1.0);
     // EffectsManager n'est pas un QObject : la liste sert de contexte
     QObject::connect(m_pVisibleEffectsList.get(),
             &VisibleEffectsList::visibleEffectsListChanged,

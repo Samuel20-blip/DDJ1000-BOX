@@ -13,9 +13,9 @@
 //               plus fort vers 100 %, silence complet a 100 %.
 //  SPIRAL       repetitions diffuses avec resonance 300-600 Hz ; a 100 % la boucle tient
 //               puis s'eteint (~5 dB/s).
-//  TRANS        coupure carree : ouvert la 1re moitie de chaque BEAT (sur le temps), coupure
-//               totale, bords < 10 ms, +3 dB quand c'est ouvert (a 100 %).
-//  ENIGMA JET   resonance etroite qui balaie 0,6-2 kHz (un cycle = BEAT/4), le reste atteint.
+//  TRANS        (refait le 23 dec., facon Pioneer, voir trans()) ouvert la 1re moitie de chaque
+//               BEAT a 100 %, +3 dB quand c'est ouvert ; doux en bas du bouton.
+//  ENIGMA JET   (refait le 23 dec., facon Pioneer, voir enigma()) flanger qui monte sans fin.
 //  ROLL / SLIP ROLL  vraie boucle exacte de la longueur du BEAT, captee a l'appui.
 //  MOBIUS SAW/TRI  (mesure 21 dec.) : un son qui monte sans fin (ton de Shepard) AJOUTE a la
 //               musique, partiels a l'octave (~300/600/1200/2400 Hz), une octave en 5 s (SAW)
@@ -27,11 +27,6 @@
 #include <vector>
 
 namespace mondjfx {
-
-#ifndef MONDJ_ENIGMA_DRYPOW
-#define MONDJ_ENIGMA_DRYPOW 5.0
-#endif
-constexpr double kEnigmaDryPow = MONDJ_ENIGMA_DRYPOW;
 
 enum Mode {
     kLowCutEcho = 0,
@@ -47,7 +42,8 @@ enum Mode {
     kMobiusSaw = 11,
     kMobiusTri = 12,
     kVinyl = 13, // bruit de vinyle (craquements + souffle) qui suit la vitesse du deck
-    kNumModes = 14,
+    kEnigmaJetDown = 14, // ENIGMA JET qui descend (valeurs BEAT negatives, comme Pioneer)
+    kNumModes = 15,
 };
 
 constexpr double kPi = 3.14159265358979323846;
@@ -100,15 +96,6 @@ struct Biquad {
         a1 = 2 * ((A - 1) - (A + 1) * c) / a0;
         a2 = ((A + 1) - (A - 1) * c - sa) / a0;
     }
-    void setBandPass(double f, double q, double sr) { // gain 0 dB au centre
-        const double w = 2 * kPi * f / sr, c = std::cos(w), s = std::sin(w), al = s / (2 * q);
-        const double a0 = 1 + al;
-        b0 = al / a0;
-        b1 = 0;
-        b2 = -al / a0;
-        a1 = -2 * c / a0;
-        a2 = (1 - al) / a0;
-    }
 };
 
 // ligne a retard d'un canal, lecture fractionnaire
@@ -152,7 +139,12 @@ class BeatFx {
             m_diff1[c].init(static_cast<int>(sampleRate * 0.05) + 8);
             m_diff2[c].init(static_cast<int>(sampleRate * 0.05) + 8);
             m_comb[c].init(static_cast<int>(sampleRate * 0.1) + 8);
+            for (auto& line : m_jet[c]) {
+                line.init(static_cast<int>(sampleRate * 0.012) + 8);
+            }
         }
+        m_jetGainCoef = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
+        m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
         configureFilters();
         reset();
     }
@@ -162,15 +154,20 @@ class BeatFx {
             m_delay[c].clear();
             m_hp[c].reset();
             m_peak[c].reset();
-            m_bp[c].reset();
             m_bp2[c].reset();
             m_diff1[c].clear();
             m_diff2[c].clear();
             m_comb[c].clear();
+            for (int v = 0; v < kJetVoices; ++v) {
+                m_jet[c][v].clear();
+                m_jetLp[c][v] = 0.0;
+            }
         }
         m_delaySmooth = -1;
         m_freePos = 0;
         m_gateGain = 1;
+        m_jetBeats = -1;
+        m_jetGain = 1.0;
         m_loopLen = 0;
         m_loopRec = 0;
         m_loopPos = 0;
@@ -309,11 +306,12 @@ class BeatFx {
                 mtDelay(xl, xr, yl, yr, L, periodSec);
                 break;
             case kTrans:
-                trans(xl, xr, yl, yr, L, pos, beats);
+                trans(xl, xr, yl, yr, L, pos, beats, periodSec);
                 trim(yl, yr, L, kTransTrimDb);
                 break;
             case kEnigmaJet:
-                enigma(xl, xr, yl, yr, L, pos, beats);
+            case kEnigmaJetDown:
+                enigma(mode == kEnigmaJetDown, xl, xr, yl, yr, L, pos, beats);
                 break;
             case kSlipRoll:
             case kRoll:
@@ -505,51 +503,88 @@ class BeatFx {
         yr = outv[1];
     }
 
-    void trans(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
+    // TRANS (refait le 23 dec., d'apres les manuels Pioneer : LEVEL/DEPTH regle la profondeur
+    // ET la duree des coupures). En bas du bouton : une vague douce ; en haut : ouvert la 1re
+    // moitie, coupe la 2e. La reouverture se termine PILE sur le temps, l'attaque du kick
+    // passe donc entiere. Les bords durent au moins 9 ms : a 1/16 et 1/8 la coupure devient
+    // une vague ronde au lieu d'un bourdonnement metallique.
+    void trans(double xl, double xr, double& yl, double& yr, double L, double pos, double beats, double periodSec) {
         double ph = std::fmod(pos / beats, 1.0);
         if (ph < 0) {
             ph += 1.0;
         }
-        const double open = dbToGain(3.0 * L);
-        const double closed = 1.0 - L;
-        const double target = ph < 0.5 ? open : closed;
-        m_gateGain += (target - m_gateGain) * (1.0 - std::exp(-1.0 / (0.0015 * m_sr)));
+        const double depth = 1.0 - std::pow(1.0 - L, 2.5);
+        const double duty = 0.70 - 0.20 * L; // part ouverte du cycle, bords compris au milieu
+        const double soft = 0.5 * std::pow(1.0 - L, 1.3);
+        const double edge = std::clamp(std::max(soft, 0.009 / std::max(1e-3, periodSec)),
+                0.0,
+                (1.0 - duty) / 1.5);
+        double g; // 1 = ouvert, 0 = coupe
+        if (ph < duty - 0.5 * edge) {
+            g = 1.0;
+        } else if (ph < duty + 0.5 * edge) {
+            g = 0.5 + 0.5 * std::cos(kPi * (ph - duty + 0.5 * edge) / edge);
+        } else if (ph < 1.0 - edge) {
+            g = 0.0;
+        } else {
+            g = 0.5 - 0.5 * std::cos(kPi * (ph - 1.0 + edge) / edge);
+        }
+        const double target = dbToGain(3.0 * L) * g * depth + dbToGain(3.0 * L) * (1.0 - depth);
+        m_gateGain += (target - m_gateGain) * (1.0 - std::exp(-1.0 / (0.0007 * m_sr)));
         yl = xl * m_gateGain;
         yr = xr * m_gateGain;
     }
 
-    static double triangle(double ph) {
-        ph = ph - std::floor(ph);
-        return ph < 0.5 ? ph * 2.0 : 2.0 - ph * 2.0;
-    }
-
-    void enigma(double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
-        const double t = triangle(pos / std::max(1.0 / 16.0, beats / 2.0));
-        const double f = 600.0 * std::pow(2000.0 / 600.0, t);
-        const double dMs = 0.6 + 1.4 * t;
+    // ENIGMA JET (refait le 23 dec.) : un flanger qui monte (ou descend) sans fin. Trois
+    // voix de flanger a une octave d'ecart balaient ensemble 8 ms -> 1 ms ; chacune apparait
+    // et disparait en douceur au bout de sa course (illusion de Shepard ; methode « barberpole »
+    // d'Esqueda, Valimaki et Parker, DAFx-15). BEAT = duree d'une octave. LEVEL/DEPTH :
+    // l'effet et sa resonance montent ensemble, la musique reste pleine.
+    void enigma(bool down, double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
         const double in[2] = {xl, xr};
-        double outv[2];
-        if ((m_coefTick++ & 15) == 0) {
+        // changer BEAT ou le sens deplace le balayage d'un coup : l'effet s'efface un instant,
+        // change, puis revient (pas de clic)
+        beats = std::max(1.0 / 16.0, beats);
+        if (m_jetBeats < 0) {
+            m_jetBeats = beats;
+            m_jetDown = down;
+        }
+        const bool change = m_jetBeats != beats || m_jetDown != down;
+        m_jetGain += ((change || m_jetHold > 0 ? 0.0 : 1.0) - m_jetGain) * m_jetGainCoef;
+        m_jetHold = std::max(0, m_jetHold - 1);
+        if (change && m_jetGain < 0.002) {
+            m_jetBeats = beats;
+            m_jetDown = down;
+            m_jetHold = static_cast<int>(0.010 * m_sr); // la memoire du flanger se vide
+        }
+        double cycle = pos / (m_jetBeats * kJetVoices);
+        cycle -= std::floor(cycle);
+        if (m_jetDown) {
+            cycle = 1.0 - cycle;
+        }
+        const double wet = std::sin(0.5 * kPi * std::min(1.0, L / 0.6)) * kJetWet * m_jetGain;
+        const double fb = L * kJetFb;
+        const double comp = std::sqrt(1.0 - fb * fb);
+        double sum[2] = {0.0, 0.0};
+        for (int v = 0; v < kJetVoices; ++v) {
+            double p = cycle + static_cast<double>(v) / kJetVoices;
+            p -= std::floor(p);
+            const double s = std::sin(kPi * p);
+            const double amp = s * s;
+            const double delay = std::max(1.0, 0.008 * std::exp2(-p * kJetVoices) * m_sr);
             for (int c = 0; c < 2; ++c) {
-                const double z1 = m_bp[c].z1, z2 = m_bp[c].z2;
-                m_bp[c].setBandPass(f, 3.0, m_sr);
-                m_bp[c].z1 = z1;
-                m_bp[c].z2 = z2;
+                DelayLine& line = m_jet[c][v];
+                const double d = line.read(delay);
+                // la resonance perd un peu d'aigus a chaque tour : chaud, pas metallique
+                m_jetLp[c][v] += (d - m_jetLp[c][v]) * m_jetLpCoef;
+                const double back = in[c] + fb * m_jetGain * amp * m_jetLp[c][v];
+                line.write(back / (1.0 + 0.08 * std::abs(back))); // plafond doux
+                sum[c] += amp * d;
             }
         }
-        for (int c = 0; c < 2; ++c) {
-            const double band = m_bp[c].process(in[c]);
-            const double v = m_comb[c].read(std::max(1.0, dMs * 0.001 * m_sr));
-            m_comb[c].write(band + 0.6 * v);
-            const double wetv = kEnigmaGain * (band + 0.5 * v) + 0.03 * in[c];
-            // DDJ-1000BOX (mesure 21 dec.) : a 50 % Virtual DJ ne garde presque plus rien hors
-            // de la resonance (-20 dB) ; le sec part vite, la resonance prend la place
-            const double dry = std::pow(1.0 - L, kEnigmaDryPow);
-            const double wl = std::min(1.0, 2.0 * L);
-            outv[c] = in[c] * dry + wetv * wl;
-        }
-        yl = outv[0];
-        yr = outv[1];
+        const double g = 1.0 / std::sqrt(1.0 + kJetNorm * wet * wet);
+        yl = (in[0] + wet * comp * sum[0]) * g;
+        yr = (in[1] + wet * comp * sum[1]) * g;
     }
 
     void roll(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
@@ -647,7 +682,10 @@ class BeatFx {
     double kMobLargeurOct = 1.4;
     double kMobiusGain = 0.03;
     // reglages calibres hors ligne contre Virtual DJ
-    double kEnigmaGain = 2.5;
+    static constexpr int kJetVoices = 3;
+    double kJetWet = 1.0;
+    double kJetFb = 0.72;
+    double kJetNorm = 0.8;
     double kSpiralBoost = 2.2;
     double kTransTrimDb = -1.6;
 
@@ -665,11 +703,18 @@ class BeatFx {
     DelayLine m_delay[2];
     Biquad m_hp[2];
     Biquad m_peak[2];
-    Biquad m_bp[2];
     Biquad m_bp2[2];
     DelayLine m_diff1[2];
     DelayLine m_diff2[2];
     DelayLine m_comb[2];
+    DelayLine m_jet[2][kJetVoices];
+    double m_jetLp[2][kJetVoices] = {};
+    double m_jetLpCoef = 0.6;
+    double m_jetBeats = -1;
+    bool m_jetDown = false;
+    double m_jetGain = 1.0;
+    int m_jetHold = 0;
+    double m_jetGainCoef = 0.02;
     double m_delaySmooth = -1;
     double m_freePos = 0;
     double m_gateGain = 1;
