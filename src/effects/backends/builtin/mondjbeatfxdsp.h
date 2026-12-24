@@ -753,7 +753,7 @@ class BeatFx {
     double kJetNorm = 0.7;
     double kJetDry = 0.5;
     double kJetMakeup = 0.4;
-    double kJetAir = 1.1;
+    double kJetAir = 0.4;
     double kTransTrimDb = -1.6;
 
     void configureFilters() {

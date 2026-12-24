@@ -307,3 +307,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - SPIRAL : 75 % = ancien 25 %. ENIGMA JET : souffle (kJetAir) qui part et revient une fois par BEAT.
 - Approuves : PHASER, rolls quantizes, logo + icones. NOM : KILOBOX propose, pas encore choisi.
 - Fader 4 du DDJ : fausses valeurs confirmees par le journal (0 -> 5 -> 0 %) ; il va nettoyer au DeoxIT.
+
+## 23 dec. 22 h 45 (v94)
+- Approuves sur extraits : ECHO, LOW CUT ECHO, SPIRAL ; ENIGMA JET avec souffle leger, un peu plus bas (kJetAir 0,4).
+- Logo integre (mondj/logo/integrer.py [NOM] refait toutes les images) ; image de Noel de Mixxx retiree du demarrage.
+- NOM : le DJ cherche le sien ; garder DDJ-1000BOX en attendant.
