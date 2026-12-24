@@ -26,12 +26,15 @@
 #endif
 #include "mixxxmainwindow.h"
 #if defined(__WINDOWS__)
+#include <windows.h>
+
 #include "nativeeventhandlerwin.h"
 #endif
 #include "sources/soundsourceproxy.h"
 #include "util/cmdlineargs.h"
 #include "util/console.h"
 #include "util/logging.h"
+#include "util/mondjecran.h"
 #include "util/sandbox.h"
 #include "util/versionstore.h"
 
@@ -118,6 +121,49 @@ int runMixxx(MixxxApplication* pApp, const CmdlineArgs& args) {
     return exitCode;
 }
 
+#if defined(__WINDOWS__)
+/// Main monitor, before Qt starts. A thread that is not DPI aware is given the size already divided
+/// by the Windows scale factor, so there is no need to read that factor.
+double automaticScaleFactor() {
+    using SetContext = HANDLE(WINAPI*)(HANDLE);
+    const HMODULE hUser32 = GetModuleHandleW(L"user32.dll");
+    const auto setContext = hUser32
+            ? reinterpret_cast<SetContext>(reinterpret_cast<void*>(
+                      GetProcAddress(hUser32, "SetThreadDpiAwarenessContext")))
+            : nullptr;
+    if (!setContext) {
+        return 1.0; // before Windows 10 1607
+    }
+    const HANDLE unaware = reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-1));
+    const HANDLE previous = setContext(unaware);
+    if (!previous) {
+        return 1.0;
+    }
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    const bool found = GetMonitorInfoW(
+            MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY), &info);
+    setContext(previous);
+    if (!found) {
+        return 1.0;
+    }
+    const int logicalWidth = info.rcMonitor.right - info.rcMonitor.left;
+    const int logicalHeight = info.rcMonitor.bottom - info.rcMonitor.top;
+
+    DEVMODEW mode{};
+    mode.dmSize = sizeof(mode);
+    if (!EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &mode)) {
+        return 1.0;
+    }
+    const double factor = mondj::screenFactor(
+            static_cast<int>(mode.dmPelsWidth), logicalWidth, logicalHeight);
+    qInfo() << "[MonDJ] ecran" << mode.dmPelsWidth << "x" << mode.dmPelsHeight
+            << ", vu par Windows comme" << logicalWidth << "x" << logicalHeight
+            << "-> facteur" << factor;
+    return factor;
+}
+#endif
+
 void adjustScaleFactor(CmdlineArgs* pArgs) {
     if (qEnvironmentVariableIsSet(kScaleFactorEnvVar)) {
         bool ok;
@@ -142,6 +188,17 @@ void adjustScaleFactor(CmdlineArgs* pArgs) {
     QString strScaleFactor = config.getValue(
             ConfigKey(kConfigGroup, kScaleFactorKey));
     double scaleFactor = strScaleFactor.toDouble();
+#if defined(__WINDOWS__)
+    // 1 is what the preferences write when nobody changed anything
+    if (scaleFactor <= 0 || scaleFactor == 1.0) {
+        const double automatic = automaticScaleFactor();
+        if (automatic < 1.0) {
+            qputenv(kScaleFactorEnvVar, QByteArray::number(automatic, 'f', 4));
+            pArgs->setScaleFactor(automatic);
+            return;
+        }
+    }
+#endif
     if (scaleFactor > 0) {
         qDebug() << "Using preferences ScaleFactor" << scaleFactor;
         qputenv(kScaleFactorEnvVar, strScaleFactor.toLocal8Bit());

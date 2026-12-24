@@ -24,6 +24,7 @@
 #include "effects/backends/builtin/mondjpitchdsp.h"
 #include "recording/mondjrecstart.h"
 #include "test/signalpathtest.h"
+#include "util/mondjecran.h"
 
 class MondjMoteurTest : public BaseSignalPathTest {
   protected:
@@ -236,6 +237,16 @@ TEST_F(MondjMoteurTest, Egaliseur31Bandes) {
         }
     }
     EXPECT_NEAR(peak, 1.0f, 0.02f);
+}
+
+// TV 4K : la skin a toujours la place d'un 1080p ; les ecrans habituels ne changent pas.
+TEST_F(MondjMoteurTest, EcranTv4k) {
+    EXPECT_NEAR(mondj::screenFactor(3840, 1280, 720), 2.0 / 3.0, 1e-9);  // 4K a 300 %
+    EXPECT_NEAR(mondj::screenFactor(1920, 1280, 720), 2.0 / 3.0, 1e-9);  // 1080p a 150 %
+    EXPECT_EQ(mondj::screenFactor(1920, 1920, 1080), 1.0);
+    EXPECT_EQ(mondj::screenFactor(1920, 1536, 864), 1.0); // 1080p a 125 %
+    EXPECT_EQ(mondj::screenFactor(3840, 1920, 1080), 1.0); // 4K a 200 %
+    EXPECT_EQ(mondj::screenFactor(1366, 1366, 768), 1.0); // petit portable : jamais sous 100 %
 }
 
 // Bouton REC : rien ne part dans le silence, l'attaque du premier son est complete, et si la musique

@@ -281,6 +281,8 @@ DlgPrefWaveform::DlgPrefWaveform(
     // DDJ-1000BOX (24 dec.) : seulement l'essentiel (zoom, hauteur, grille, avertissement de fin) ;
     // le reste garde ses reglages.
     const std::initializer_list<QWidget*> hidden = {useWaveformCheckBox,
+            splitLeftRightCheckBox,
+            highDetailCheckBox,
             frameRateLabel,
             frameRateSlider,
             frameRateSpinBox,
