@@ -383,3 +383,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   Apres le limiteur, hors REC, volume = -(sommet de la courbe) - 0,05 dB. Prereglages : %LOCALAPPDATA%\Mixxx\mondj-egaliseur.json.
   PIEGE : l'effet reste HORS de VisibleEffects (sinon EFFET{} du mapping se decale). 31 parametres seulement pour [OutputEffectRack_[Master]_Effect1].
 - 12 h 16 : GO compile + Preferences au ton du logiciel : res/mondj/preferences.qss + mondjPalette() (dlgpreferences.cpp). Apercu : mondj/banc-eq/apercu-preferences.py.
+- v108 = version 661 (run 51635319865, commit eb68dec) compilee, a installer par lui. Suite proposee : essai des stems (attendre son go).
