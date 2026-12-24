@@ -146,6 +146,9 @@ class BpmControl : public EngineControl {
 
     // The average bpm around the current playposition;
     std::unique_ptr<ControlObject> m_pLocalBpm;
+    // MonDJ : place reelle dans le temps (0 a 1). beat_distance, lui, cache le decalage fait
+    // au jog quand SYNC est allume ; le voyant SYNC du jog a besoin de la vraie valeur.
+    std::unique_ptr<ControlObject> m_pMondjBeatPhase;
     std::unique_ptr<ControlPushButton> m_pAdjustBeatsFaster;
     std::unique_ptr<ControlPushButton> m_pAdjustBeatsSlower;
     std::unique_ptr<ControlPushButton> m_pTranslateBeatsEarlier;

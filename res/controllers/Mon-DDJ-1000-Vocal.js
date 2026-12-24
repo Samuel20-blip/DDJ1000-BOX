@@ -2176,6 +2176,7 @@
                         midi.sendShortMsg(0x94, 0x4D, P.beatFx.on ? 0x7F : 0x00);
                         P.beatFxLed(P.beatFxNote.on, P.beatFx.on);
                         P.decks.forEach(function(d) { P.updateModeLeds(d); });
+                        P.renvoyerTousLesPads();
                     }, true);
                 });
             }
@@ -2897,6 +2898,129 @@
                 return original.apply(P, arguments);
             };
         });
+
+    // ---- (24 dec. 18 h) PADS BLANCS au premier appui d'un mode -------------------------------
+    // P.send saute les couleurs qu'il croit deja sur le DDJ ; or le DDJ les oublie (connexion,
+    // changement de mode) et montre des pads blancs. On les renvoie donc pour de vrai a chaque
+    // appui sur un bouton de mode ou sur PAGE, une fois tout de suite et une fois quand le DDJ a
+    // fini de changer de mode.
+    function forcerPads(deck, mode) {
+        [false, true].forEach(function(shift) {
+            for (var i = 0; i < 16; i++) { delete P.sent[P.padStatus(deck, shift) + ":" + (mode * 16 + i)]; }
+        });
+        P.renderMode(deck, mode);
+    }
+    function forcerPadsDeuxFois(deck, mode) {
+        forcerPads(deck, mode);
+        engine.beginTimer(120, function() {
+            if (P.deck[deck].mode === mode) { forcerPads(deck, mode); }
+        }, true);
+    }
+    P.renvoyerTousLesPads = function() {
+        P.decks.forEach(function(deck) {
+            for (var mode = 0; mode < 8; mode++) {
+                [false, true].forEach(function(shift) {
+                    for (var i = 0; i < 16; i++) { delete P.sent[P.padStatus(deck, shift) + ":" + (mode * 16 + i)]; }
+                });
+            }
+        });
+        P.queueAllPads();
+    };
+    var padModeBlancs = P.padMode;
+    P.padMode = function(_channel, control, value, _status, group) {
+        padModeBlancs.apply(P, arguments);
+        var mode = P.modeButtons.indexOf(control);
+        if (value && mode >= 0) { forcerPadsDeuxFois(P.deckFromGroup(group), mode); }
+    };
+    [["pagePrev", "pagePrevNotes"], ["pageNext", "pageNextNotes"]].forEach(function(n) {
+        var pageBlancs = P[n[0]];
+        P[n[0]] = function(_channel, control, value, _status, group) {
+            pageBlancs.apply(P, arguments);
+            var mode = P[n[1]].indexOf(control);
+            if (value && mode >= 0) { forcerPadsDeuxFois(P.deckFromGroup(group), mode); }
+        };
+    });
+    var initBlancs = P.init;
+    P.init = function() {
+        initBlancs.apply(P, arguments);
+        engine.beginTimer(4000, function() { P.renvoyerTousLesPads(); }, true);
+    };
+    // Des pages seulement pour BEAT JUMP (3) et HOT CUE (2). Ailleurs, la page 2 du DDJ fait la
+    // meme chose que la page 1, celle qui est ecrite a l'ecran (PAD FX : deja fait plus haut).
+    P.beatLoopBeats[1] = P.beatLoopBeats[0];
+    P.semitones[1] = P.semitones[0];
+
+    // ---- (24 dec. 18 h) MASTER : le deck de reference ----------------------------------------
+    // Choisi tout seul (le deck qui joue ; s'il s'arrete 2 s pendant qu'un autre joue, l'autre
+    // le devient), ou par le bouton MASTER de la skin / SHIFT + BEAT SYNC. C'est un repere : il
+    // ne touche ni au son ni au tempo. [Skin],mondj_master_<deck> allume le bouton de la skin et,
+    // par le script des ecrans, le voyant MASTER du jog.
+    var maitre = {deck: 0, arret: 0, depuis: {}, branche: false};
+    function deckJoue(d) {
+        return engine.getValue(groupe(d), "track_loaded") > 0 && engine.getValue(groupe(d), "play") > 0;
+    }
+    function montrerMaitre() {
+        P.decks.forEach(function(d) {
+            var v = d === maitre.deck ? 1 : 0;
+            if (engine.getValue("[Skin]", "mondj_master_" + d) !== v) { engine.setValue("[Skin]", "mondj_master_" + d, v); }
+        });
+    }
+    function poserMaitre(deck, pourquoi) {
+        maitre.arret = 0;
+        if (deck !== maitre.deck) {
+            maitre.deck = deck;
+            journal("MASTER : deck " + deck + " (" + pourquoi + ")");
+        }
+        montrerMaitre();
+    }
+    function choisirMaitre(deck, pourquoi) {
+        // un deck arrete ne peut pas etre la reference pendant qu'un autre joue
+        if (deckJoue(deck) || !P.decks.some(deckJoue)) { poserMaitre(deck, pourquoi); } else { montrerMaitre(); }
+    }
+    function suivreMaitre(maintenant) {
+        var plusAncien = 0;
+        P.decks.forEach(function(d) {
+            if (!deckJoue(d)) { delete maitre.depuis[d]; return; }
+            maitre.depuis[d] = maitre.depuis[d] || maintenant;
+            if (!plusAncien || maitre.depuis[d] < maitre.depuis[plusAncien]) { plusAncien = d; }
+        });
+        if (maitre.deck && maitre.depuis[maitre.deck]) {
+            maitre.arret = 0;
+        } else if (plusAncien) {
+            maitre.arret = maitre.arret || maintenant;
+            if (!maitre.deck || maintenant - maitre.arret >= 2000) { poserMaitre(plusAncien, "automatique"); }
+        }
+        P.decks.forEach(function(d) { P.deckLed(d, P.deckNote.syncLeader, d === maitre.deck); });
+    }
+    P.syncMaster = function(_channel, _control, value, _status, group) {
+        if (value && maitre.branche) { choisirMaitre(P.deckFromGroup(group), "DDJ"); }
+    };
+    var initMaitre = P.init;
+    P.init = function() {
+        initMaitre.apply(P, arguments);
+        var essais = 0;
+        engine.beginTimer(200, function() {
+            if (!maitre.branche) {
+                // la skin arrive apres le mapping ; une ancienne skin n'a pas de bouton MASTER
+                if (essais > 300 || essais++ % 5) { return; }
+                var c = engine.makeConnection("[Skin]", "mondj_master_4", function(v) { clicMaitre(4, v); });
+                if (!c) { return; }
+                [1, 2, 3].forEach(function(d) {
+                    engine.makeConnection("[Skin]", "mondj_master_" + d, function(v) { clicMaitre(d, v); });
+                });
+                maitre.branche = true;
+                montrerMaitre();
+            }
+            suivreMaitre(Date.now());
+        });
+    };
+    function clicMaitre(deck, v) {
+        if (v > 0 && deck !== maitre.deck) {
+            choisirMaitre(deck, "skin");
+        } else if (!(v > 0) && deck === maitre.deck) {
+            montrerMaitre();              // recliquer le MASTER ne l'eteint pas
+        }
+    }
 
     // ---- (22 dec.) AFFICHAGE : suit le deck que le DDJ joue vraiment (voir suivreDeck) ------
     // Seulement les commandes qui changent avec le bouton DECK ; pas les tranches du mixeur

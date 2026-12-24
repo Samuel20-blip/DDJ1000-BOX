@@ -65,6 +65,7 @@ B = {
     "platter": [("Jog", "Jog"), ("Shows the needle, the BPM and the current section.", "Montre l'aiguille, le BPM et la section en cours.")],
     "quantize": [("QUANTIZE", "QUANTIZE"), ("Cues, loops and jumps land right on the beat.", "Les cues, les loops et les sauts tombent sur le temps.")],
     "sync": [("SYNC", "SYNC"), ("Matches the tempo and beats of the other deck.", "Suit le tempo et les temps de l'autre deck.")],
+    "master": [("MASTER", "MASTER"), ("The reference deck. Click to pick another one.", "Le deck de référence. Clique pour en choisir un autre.")],
     # --- pads
     "page_prev": [("Previous page", "Page précédente")],
     "page_next": [("Next page", "Page suivante")],
@@ -128,7 +129,7 @@ CLES = [(r"\],waveform_zoom_up<", "zoom_out"), (r"\],waveform_zoom_down<", "zoom
         (r"\],keylock<", "keylock"), (r"ddj_\w+page_\d_moins", "page_prev"), (r"ddj_\w+page_\d_plus", "page_next"),
         (r"mondj_pad_mode", "pad_mode"), (r"mondj_section_q", "section_jump"), (r">PadArr<.*_moins<", "length_less"), (r">PadArr<.*_plus<", "length_more"),
         (r"beatjump_\d+_backward", "jump_back"), (r"beatjump_\d+_forward", "jump_forward"), (r"_Stem\d\],mute", "stem"), (r"_Stem\d\],volume", "stem_volume"),
-        (r"\],beatloop_[\d.]+_toggle", "loop_pad"), (r"mondj_ks_", "keyshift"), (r"mondj_vinyl_\d<", "vinyl"), (r"\],quantize<", "quantize"),
+        (r"\],beatloop_[\d.]+_toggle", "loop_pad"), (r"mondj_ks_", "keyshift"), (r"mondj_vinyl_\d<", "vinyl"), (r"mondj_master_\d<", "master"), (r"\],quantize<", "quantize"),
         (r"sync_enabled", "sync"), (r"\],pfl<", "pfl"), (r"\],play<", "play"), (r"cue_default", "cue"), (r"loop_halve", "loop_half"),
         (r"loop_double", "loop_double"), (r"beatloop_activate", "loop"), (r"\],rate<", "tempo"), (r"crossfader", "crossfader"),
         (r"\[Channel\d\],volume<", "volume"), (r"\],pregain<", "gain"), (r"parameter3<", "high"), (r"parameter2<", "mid"), (r"parameter1<", "low"),

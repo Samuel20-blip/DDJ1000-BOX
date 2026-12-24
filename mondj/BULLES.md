@@ -37,6 +37,7 @@
 | **Jog** : Montre l'aiguille, le BPM et la section en cours. | **Jog**: Shows the needle, the BPM and the current section. |
 | **QUANTIZE** : Les cues, les loops et les sauts tombent sur le temps. | **QUANTIZE**: Cues, loops and jumps land right on the beat. |
 | **SYNC** : Suit le tempo et les temps de l'autre deck. | **SYNC**: Matches the tempo and beats of the other deck. |
+| **MASTER** : Le deck de référence. Clique pour en choisir un autre. | **MASTER**: The reference deck. Click to pick another one. |
 | **Page précédente** :  | **Previous page**:  |
 | **Page suivante** :  | **Next page**:  |
 | **TRIGGER / TOGGLE** : TRIGGER : le pad agit tant que tu le tiens. TOGGLE : un coup allume, un autre éteint. | **TRIGGER / TOGGLE**: TRIGGER: the pad works while you hold it. TOGGLE: press once for on, again for off. |

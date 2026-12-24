@@ -38,6 +38,39 @@ MAGIC_CUES = [0x7D, 0x44, 0x32]
 MAX_JPEG = 32 * 58 - 2
 TICK, IDLE_EVERY = 0.01, 10
 MAX_EXTRAPOLATION, SNAP_MS, CORRECTION_GAIN, MAX_CORRECTION = 0.25, 100.0, 1 / 800.0, 0.05
+# Voyant SYNC du jog (en face de MASTER) : (octet, bit) de la trame d'etat. Inconnu pour l'instant,
+# a trouver avec l'essai ci-dessous ; None = jamais allume.
+VOYANT_SYNC = None
+# ESSAI DES VOYANTS : si le fichier essai-voyants.txt apparait a cote de ce programme, chaque jog
+# allume un signal inconnu a la fois, 4 s chacun, et montre son NUMERO a la place du BPM. Le
+# numero 0 allume MASTER (deja connu). Le fichier est efface au debut : l'essai ne revient pas.
+ESSAI_FICHIER, ESSAI_DUREE = os.path.join(ICI, "essai-voyants.txt"), 4.0
+ESSAI = ([(5, 1 << b) for b in (6, 5, 4, 3, 2, 1)] + [(3, 1 << b) for b in (0, 2, 4, 5, 6, 7)] +
+         [(4, 1 << b) for b in (1, 2, 3)] + [(2, 1 << b) for b in (0, 5, 6, 7)] +
+         [(6, 1 << b) for b in range(8)] + [(10, 1 << b) for b in (4, 5, 6, 7)] +
+         [(7, 0xFF), (8, 0xFF), (20, 0xFF)])
+ESSAI_PAR_JOG = (len(ESSAI) + 1) // 2      # jog gauche : 1 a 17 ; jog droit : 18 a 34
+
+
+def trame_essai(trame, deck, ecoule):
+    """Trame d'etat modifiee pour l'essai ; None quand l'essai est fini."""
+    pas = int(ecoule // ESSAI_DUREE)
+    if pas > ESSAI_PAR_JOG:
+        return None
+    f = bytearray(trame)
+    numero = 0 if pas == 0 else pas + (0 if deck in (1, 3) else ESSAI_PAR_JOG)
+    f[3], f[5] = 0x08, 0x01
+    if numero == 0:
+        f[3], f[5] = 0x0A, 0x81
+    elif numero <= len(ESSAI):
+        octet, bits = ESSAI[numero - 1]
+        f[octet] |= bits
+    f[9], f[58] = 0xB4, 0x01
+    f[21], f[22] = numero, 0
+    f[38], f[39] = numero, 0
+    return bytes(f)
+
+
 CUE_SLOTS = bytes.fromhex("0a00") + bytes.fromhex("9e2f270100") * 10
 KEY_CODES = [0x00, 0x01, 0x03, 0x05, 0x07, 0x09, 0x0B, 0x0D, 0x0F, 0x11, 0x13, 0x15, 0x17,
              0x08, 0x0A, 0x0C, 0x0E, 0x10, 0x12, 0x14, 0x16, 0x18, 0x02, 0x04, 0x06]
@@ -305,6 +338,8 @@ class Deck:
         self.bpm = self.file_bpm = self.pitch = 0.0
         self.key = self.shift = self.phase = 0
         self.cue = -1
+        self.chanson = 0         # numero de la chanson dans la bibliotheque (0 = inconnu)
+        self.cale = False        # beat grid aligne avec le MASTER (voyant SYNC)
         self.plage = 1           # 0 = ±6 %, 1 = ±10 %, 2 = ±16 %, 3 = WIDE
         self.hotcues = ()
         self.structure = None    # chanson restructuree (flip) : temps de la version restructuree
@@ -315,6 +350,10 @@ class Deck:
         # scratch / spin (24 dec.) : vitesse du disque (1 = normale) envoyee par Mixxx, sinon None
         self.disque = None
         self.vue = self.t_vue = self.pub = self.t_pub = self.t_disque = 0.0
+
+    def cle_piste(self):
+        # deux chansons differentes peuvent avoir exactement la meme duree
+        return (self.duration, self.chanson) if self.loaded else None
 
     def speed(self):
         return 1 + self.pitch / 100
@@ -422,6 +461,8 @@ class Deck:
         f[2] = 0x18 if self.playing or not self.loaded or at_cue else 0x1A
         f[3] = 0x0A if self.leader else 0x08
         f[5] = 0x81 if self.leader else 0x01
+        if self.cale and VOYANT_SYNC:
+            f[VOYANT_SYNC[0]] |= VOYANT_SYNC[1]
         f[27], f[61], f[60] = 0x80, 0x0D, 0x80
         if not self.loaded:
             f[9] = 0x10
@@ -460,6 +501,7 @@ class Ecrans:
         self.last_state = 0
         self.renvois = []        # instants ou tout est renvoye aux ecrans (demarrage de Mixxx)
         self.reouvertures = []   # instants ou la connexion HID des ecrans est rouverte
+        self.essai = None        # heure de debut de l'essai des voyants
         self.covers = {}
         self.waves = {}
         self.sections_vues = {}  # deck -> (piste, date du fichier de sections) : recolorer si on les edite
@@ -538,6 +580,9 @@ class Ecrans:
             if len(v) > 28:
                 deck.plage = max(0, min(3, v[28]))
             disque = (num(29, 3) - 1000000) / 1000 if v[1] & 16 and len(v) >= 32 else None
+            deck.cale = bool(v[1] & 32)
+            suite = 32 if v[1] & 16 else 29
+            deck.chanson = num(suite, 4) if v[1] & 64 and len(v) >= suite + 4 else 0
             deck.observe(time.monotonic(), disque)
         if time.time() - self.last_state > 2:
             log.info("etat des decks recu de Mixxx")
@@ -578,6 +623,16 @@ class Ecrans:
     def chercher_piste(self, deck):
         try:
             db = sqlite3.connect("file:%s?mode=ro" % MIXXX_DB.replace("\\", "/"), uri=True, timeout=2)
+            if deck.chanson:
+                # (24 dec.) Mixxx dit exactement quelle chanson joue. La duree est comparee
+                # largement : pendant un chargement, le numero peut etre celui d'avant.
+                exacte = db.execute(
+                    "SELECT t.location, l.bpm, l.coverart_location, l.duration * 1000 FROM library l "
+                    "JOIN track_locations t ON l.location = t.id WHERE l.id = ?", (deck.chanson,)).fetchone()
+                if exacte and abs((exacte[3] or 0) - deck.duration) < 1000:
+                    db.close()
+                    return exacte[:3]
+                log.info("deck %d : chanson %d pas encore confirmee, recherche par duree", deck.number, deck.chanson)
             rows = db.execute(
                 "SELECT t.location, l.bpm, l.coverart_location, abs(l.duration * 1000 - ?) FROM library l "
                 "JOIN track_locations t ON l.location = t.id "
@@ -674,8 +729,8 @@ class Ecrans:
             numero, cle, path = self.jobs.get()
             try:
                 data = waveform_cache(path)
-                # cle = duree de la piste en ms (voir envoyer_piste)
-                duree = cle if isinstance(cle, (int, float)) else 0
+                # cle = (duree de la piste en ms, numero de la chanson), voir Deck.cle_piste
+                duree = cle[0] if isinstance(cle, tuple) else 0
                 data = avec_sections(data, lire_sections(path), duree)
                 structure = lire_structure(path, duree)
                 if structure:
@@ -790,12 +845,12 @@ class Ecrans:
                         if d.playing or d.disque is not None or abs(getattr(d, "vit", 0.0)) > 1 or bouge or tick % IDLE_EVERY == 0:
                             d.tempo_envoye = tempo
                             frames.append(d.status(mono))
-                    # une piste = sa duree ; l'analyse du BPM ne doit pas la faire "changer"
-                    changes = [d for d in decks if d.track != (d.duration if d.loaded else None)
+                    # une piste = sa duree et son numero ; l'analyse du BPM ne doit pas la faire "changer"
+                    changes = [d for d in decks if d.track != d.cle_piste()
                                or (d.loaded and d.file_bpm > 0 and not d.grille_envoyee)]
                     for d in changes:
                         d.grille_envoyee = d.loaded and d.file_bpm > 0
-                        d.track = d.duration if d.loaded else None
+                        d.track = d.cle_piste()
                 for d in changes:
                     self.envoyer_piste(d)
                 if tick % 100 == 0:
@@ -819,6 +874,17 @@ class Ecrans:
                 for n, data in a_redessiner:
                     self.ecrire(chunked(n, 0x30, data))
                     log.info("deck %d : %d hot cue(s) envoyee(s) a l'ecran", n, len(self.decks[n].hotcues))
+                if tick % 100 == 0 and self.essai is None and os.path.exists(ESSAI_FICHIER):
+                    os.remove(ESSAI_FICHIER)
+                    self.essai = mono
+                    log.info("essai des voyants : debut")
+                if self.essai is not None:
+                    essais = [trame_essai(f, f[0] >> 4, mono - self.essai) for f in frames]
+                    if None in essais:
+                        self.essai = None
+                        log.info("essai des voyants : fin")
+                    else:
+                        frames = essais
                 for f in frames:
                     self.ecrire([f])
                 prochain += TICK

@@ -59,6 +59,7 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
                 ConfigKey(group, QStringLiteral("mondj_section_pad_%1_type").arg(i + 1))));
     }
     m_pActivePad = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_section_pad_active")));
+    m_pTrackId = std::make_unique<ControlObject>(ConfigKey(group, QStringLiteral("mondj_track_id")));
     // garde d'une session a l'autre ; 4 temps par defaut
     m_pSectionQuant = std::make_unique<ControlObject>(
             ConfigKey(group, QStringLiteral("mondj_section_q")), true, false, true, 1.0);
@@ -91,6 +92,7 @@ SectionControl::SectionControl(const QString& group, QObject* pParent)
     registry().insert(group, this);
     TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(group);
     m_location = pTrack ? pTrack->getLocation() : QString();
+    m_pTrackId->set(pTrack && pTrack->getId().isValid() ? pTrack->getId().toVariant().toInt() : 0);
     watchTrack(pTrack);
     reload();
 }
@@ -123,6 +125,7 @@ void SectionControl::slotTrackChanged(const QString& group, TrackPointer pNew, T
         return;
     }
     m_location = pNew ? pNew->getLocation() : QString();
+    m_pTrackId->set(pNew && pNew->getId().isValid() ? pNew->getId().toVariant().toInt() : 0);
     clearJump();
     m_armedLoops.clear();
     watchTrack(pNew);

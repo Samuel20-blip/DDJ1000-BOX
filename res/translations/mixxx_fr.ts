@@ -13244,6 +13244,14 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
         <translation>Suit le tempo et les temps de l&apos;autre deck.</translation>
     </message>
     <message>
+        <source>MASTER</source>
+        <translation>MASTER</translation>
+    </message>
+    <message>
+        <source>The reference deck. Click to pick another one.</source>
+        <translation>Le deck de référence. Clique pour en choisir un autre.</translation>
+    </message>
+    <message>
         <source>Previous page</source>
         <translation>Page précédente</translation>
     </message>
@@ -13534,10 +13542,6 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
     <message>
         <source>Amount of the selected Color FX. Center: off.</source>
         <translation>Dosage du Color FX choisi. Au centre : rien.</translation>
-    </message>
-    <message>
-        <source>MASTER</source>
-        <translation>MASTER</translation>
     </message>
     <message>
         <source>Level sent to the speakers. Keep it out of the red.</source>

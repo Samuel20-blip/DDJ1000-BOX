@@ -414,3 +414,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   3. Pads blancs au 1er appui de chaque mode (16 h 55) : `sent` croit la couleur deja envoyee, et padMode ne redessine pas. Hypothese : forcer le renvoi a l'appui du mode + apres la connexion. A confirmer au journal.
   4. Lag waveform 17 h 00, CPU stable : cause inconnue, lire le journal (analyse KeyFinder au chargement ?).
   5. Demandes : voyant MASTER du jog + bouton MASTER dans la skin ; voyant SYNC du jog allume quand les grilles sont alignees au poil (comme VDJ). MASTER : bits deja dans status() (leader). SYNC : bit a trouver, essai sur le DDJ.
+- 24 dec. 18 h 10, son go pour coder (PAS compiler, rien copie sur son PC) : v111 dans /mnt/user-data/outputs/v111 (mapping, script ecrans, skin, ecrans_ddj1000.py).
+  * Jog : `[ChannelN],mondj_track_id` (C++, DEMANDE UNE COMPILATION) -> flag 64 du message -> recherche par numero. 184 erreurs possibles -> 0 sur sa bibliotheque. Sans compilation : comme avant.
+  * Pads : couleurs renvoyees pour de vrai a chaque appui de mode / PAGE (x2, 120 ms), 4 s apres l'ouverture et apres une reconnexion. Page 2 = page 1 partout sauf BEAT JUMP (3) et HOT CUE (2) : BEAT LOOP perd 1/32-1/8 et KEY SHIFT les tons negatifs sur le DDJ (dit a l'utilisateur).
+  * MASTER : `[Skin],mondj_master_d`, automatique (mapping) + bouton skin (image envoyee, A APPROUVER) + SHIFT + BEAT SYNC (ne touche plus sync_leader).
+  * SYNC du jog : calcul pret (8 ms allume / 12 ms eteint, contre le MASTER ; `mondj_beat_phase` en C++ pour la vraie phase quand SYNC est allume). BIT INCONNU : VOYANT_SYNC = None. Essai : deposer essai-voyants.txt dans le dossier ecrans ; chaque jog montre le numero du signal a la place du BPM (0 = MASTER, 1-17 gauche, 18-34 droite, 4 s chacun, 72 s). Capture usb1.pcap (VDJ) : f3 0x02 + f5 0x80 = MASTER confirmes.
+  * LOW / HIGH : il teste et garde les reglages ; ne pas y toucher, verrouillage plus tard avec son go.
+  * Lag de 17 h : journal pas encore lu, permission redemandee.

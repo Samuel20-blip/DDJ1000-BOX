@@ -117,6 +117,7 @@ class SectionControl : public QObject {
     std::unique_ptr<ControlObject> m_pSectionCount;
     std::vector<std::unique_ptr<ControlObject>> m_padTypes;
     std::unique_ptr<ControlObject> m_pActivePad;
+    std::unique_ptr<ControlObject> m_pTrackId; // numero de la chanson, pour l'ecran du jog
     // attente avant le saut d'un pad de section : 0 = 1 temps, 1 = 4, 2 = 16, 3 = 32 temps
     std::unique_ptr<ControlObject> m_pSectionQuant;
     std::unique_ptr<ControlProxy> m_pQuantize;

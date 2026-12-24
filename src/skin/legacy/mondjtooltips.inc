@@ -115,6 +115,9 @@ add("mondj_quantize")
 add("mondj_sync")
         << tr("SYNC")
         << tr("Matches the tempo and beats of the other deck.");
+add("mondj_master")
+        << tr("MASTER")
+        << tr("The reference deck. Click to pick another one.");
 add("mondj_page_prev")
         << tr("Previous page");
 add("mondj_page_next")

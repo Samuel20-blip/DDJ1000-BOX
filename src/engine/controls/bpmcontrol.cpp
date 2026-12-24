@@ -78,6 +78,8 @@ BpmControl::BpmControl(const QString& group,
                                       Qt::DirectConnection);
 
     m_pLocalBpm = std::make_unique<ControlObject>(ConfigKey(group, "local_bpm"));
+    m_pMondjBeatPhase = std::make_unique<ControlObject>(
+            ConfigKey(group, QStringLiteral("mondj_beat_phase")));
     m_pAdjustBeatsFaster = std::make_unique<ControlPushButton>(
             ConfigKey(group, "beats_adjust_faster"), false);
     m_pAdjustBeatsFaster->setKbdRepeatable(true);
@@ -1275,6 +1277,8 @@ double BpmControl::updateBeatDistance() {
 double BpmControl::updateBeatDistance(mixxx::audio::FramePos playpos) {
     double beatDistance = getBeatDistance(playpos);
     m_pThisBeatDistance.set(beatDistance);
+    const double phase = beatDistance + m_dUserOffset.getValue();
+    m_pMondjBeatPhase->set(phase - std::floor(phase));
     if (!isSynchronized() && m_dUserOffset.getValue() != 0.0) {
         m_dUserOffset.setValue(0.0);
     }

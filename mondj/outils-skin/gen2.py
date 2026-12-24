@@ -443,7 +443,11 @@ def platine(d):
     # a droite (miroir, comme SYNC / QUANTIZE) ; blanc quand il est actif
     vinyl = toggle("VINYL", f"[Skin],mondj_vinyl_{d}", "SyncText", "50f,16f").replace(
         "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
-    haut = H(SP + vinyl + gap, policy="me,min") if gauche(d) else H(gap + vinyl + SP, policy="me,min")
+    # MASTER (24 dec.) : deck de reference, en face de VINYL (vers 10 h a gauche, 2 h a droite)
+    master = toggle("MASTER", f"[Skin],mondj_master_{d}", "SyncText", "50f,16f").replace(
+        "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
+    haut = H(gap + master + SP + vinyl + gap, policy="me,min") if gauche(d) else \
+        H(gap + vinyl + SP + master + gap, policy="me,min")
     return V(haut + H(SP + jog + SP, policy="me,min") + bas + SPV, obj="PlatterBox", size="156f,0me")
 
 
@@ -580,6 +584,7 @@ def skin():
               '<attribute config_key="[Skin],mondj_echo_r">0</attribute>'
               '<attribute config_key="[Skin],mondj_echoout_r">0</attribute>')
     attrs += "".join(f'<attribute config_key="[Skin],mondj_vinyl_{d}">1</attribute>' for d in range(1, 5))
+    attrs += "".join(f'<attribute config_key="[Skin],mondj_master_{d}">0</attribute>' for d in range(1, 5))
     infos = H(selon_cote(1, deck_info, "i,me") + centre() + selon_cote(2, deck_info, "i,me"), obj="InfoRow", size="0me,96f")
     # bouton VIEW du DDJ ([Skin],show_maximized_library) : on cache les decks et le transport
     # (et les waveforms) pour agrandir la bibliotheque ; seules les infos des morceaux restent
