@@ -1,18 +1,23 @@
 #include "widget/wmainmenubar.h"
 
 #ifndef __APPLE__
+#include <QActionGroup>
 #include <QApplication>
+#include <QMessageBox>
 #include <QWindow>
 #endif
 #include <QUrl>
+#include <utility>
 
 #include "config.h"
+#include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "defs_urls.h"
 #include "moc_wmainmenubar.cpp"
 #include "util/cmdlineargs.h"
 #include "util/desktophelper.h"
 #include "util/experiment.h"
+#include "util/mondjtexte.h"
 #include "vinylcontrol/defs_vinylcontrol.h"
 
 namespace {
@@ -720,16 +725,45 @@ void WMainMenuBar::initialize() {
     });
     pHelpMenu->addAction(pHelpSettingsDir);
 
-    // Translate This Application
-    QString translateTitle = tr("&Translate This Application") + externalLinkSuffix;
-    QString translateText = tr("Help translate this application into your language.");
-    auto* pHelpTranslation = new QAction(translateTitle, this);
-    pHelpTranslation->setStatusTip(translateText);
-    pHelpTranslation->setWhatsThis(buildWhatsThis(translateTitle, translateText));
-    connect(pHelpTranslation, &QAction::triggered, this, [this] {
-        slotVisitUrl(QUrl(MIXXX_TRANSLATION_URL));
+    pHelpMenu->addSeparator();
+
+    // DDJ-1000BOX (24 dec.) : bulles d'aide, le meme reglage que le « ? » a droite du CPU
+    const ConfigKey helpKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_aide"));
+    auto* pHelpBubbles = new QAction(mondj::texte("Help &Bubbles"), this);
+    pHelpBubbles->setCheckable(true);
+    connect(pHelpMenu, &QMenu::aboutToShow, this, [pHelpBubbles, helpKey] {
+        pHelpBubbles->setChecked(ControlObject::get(helpKey) > 0.0);
     });
-    pHelpMenu->addAction(pHelpTranslation);
+    connect(pHelpBubbles, &QAction::triggered, this, [helpKey](bool on) {
+        ControlObject::set(helpKey, on ? 1.0 : 0.0);
+    });
+    pHelpMenu->addAction(pHelpBubbles);
+
+    // Langue. Le titre reste dans les deux langues, pour s'y retrouver si on s'est trompe.
+    const ConfigKey localeKey(QStringLiteral("[Config]"), QStringLiteral("Locale"));
+    auto* pLanguageMenu = pHelpMenu->addMenu(QStringLiteral("Langue / Language"));
+    auto* pLanguages = new QActionGroup(this);
+    const QString currentLocale = m_pConfig->getValue(localeKey, QString());
+    const std::pair<QString, QString> languages[] = {
+            {mondj::texte("Automatic (Windows language)"), QString()},
+            {QStringLiteral("English"), QStringLiteral("en_US")},
+            {QStringLiteral("Français"), QStringLiteral("fr")},
+    };
+    for (const auto& [languageTitle, locale] : languages) {
+        QAction* pLanguage = pLanguageMenu->addAction(languageTitle);
+        pLanguage->setCheckable(true);
+        pLanguage->setChecked(locale.isEmpty()
+                        ? currentLocale.isEmpty()
+                        : currentLocale.startsWith(locale.left(2)));
+        pLanguages->addAction(pLanguage);
+        connect(pLanguage, &QAction::triggered, this, [this, localeKey, chosen = locale] {
+            m_pConfig->setValue(localeKey, chosen);
+            m_pConfig->save();
+            QMessageBox::information(this,
+                    QStringLiteral("Langue / Language"),
+                    mondj::texte("The language will change the next time you open the software."));
+        });
+    }
 
     pHelpMenu->addSeparator();
 

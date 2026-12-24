@@ -60,6 +60,7 @@
 #include "util/db/dbconnectionpooled.h"
 #include "util/font.h"
 #include "util/logger.h"
+#include "util/mondjtexte.h"
 #include "util/screensavermanager.h"
 #include "util/statsmanager.h"
 #include "util/time.h"
@@ -535,7 +536,7 @@ void CoreServices::initialize(QApplication* pApp) {
             mixxx::DbConnectionPooled(m_pDbConnectionPool),
             [this](int fait, int total) {
                 emit initializationProgressUpdate(15,
-                        tr("recalage des MP3 (une seule fois) %1 / %2").arg(fait).arg(total));
+                        mondj::texte("Aligning MP3 files (one time only) %1 / %2").arg(fait).arg(total));
             });
 
     m_pControlIndicatorTimer = std::make_shared<mixxx::ControlIndicatorTimer>(this);

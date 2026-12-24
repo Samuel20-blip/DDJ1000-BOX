@@ -25,6 +25,7 @@
 #include "track/track.h"
 #include "waveform/waveformwidgetfactory.h"
 #include "mondj/sectioncontrol.h"
+#include "util/mondjtexte.h"
 #include "moc_wmondjsections.cpp"
 
 namespace {
@@ -64,10 +65,10 @@ void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& glob
     // --- structure
     if (idx >= 0) {
         const auto& s = c->data().sections[static_cast<size_t>(idx)];
-        menu.addSection(QObject::tr("Section : %1  (%2 temps)")
+        menu.addSection(mondj::texte("Section: %1  (%2 beats)")
                                 .arg(QString::fromStdString(s.label))
                                 .arg(s.bars * 4));
-        QMenu* type = menu.addMenu(QObject::tr("Changer le type"));
+        QMenu* type = menu.addMenu(mondj::texte("Change type"));
         type->setStyleSheet(QString::fromLatin1(kMenuStyle));
         for (const char* lbl : kLabels) {
             QPixmap px(10, 10);
@@ -76,55 +77,55 @@ void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& glob
             a->setEnabled(s.label != lbl);
             QObject::connect(a, &QAction::triggered, pOwner, [c, idx, lbl]() { c->editSetType(idx, lbl); });
         }
-        QObject::connect(menu.addAction(QObject::tr("Allonger d'une mesure  (+4 temps)")),
+        QObject::connect(menu.addAction(mondj::texte("Lengthen by one bar  (+4 beats)")),
                 &QAction::triggered, pOwner, [c, idx]() { c->editMoveEnd(idx, 1); });
-        QObject::connect(menu.addAction(QObject::tr("Raccourcir d'une mesure  (-4 temps)")),
+        QObject::connect(menu.addAction(mondj::texte("Shorten by one bar  (-4 beats)")),
                 &QAction::triggered, pOwner, [c, idx]() { c->editMoveEnd(idx, -1); });
-        QObject::connect(menu.addAction(QObject::tr("Couper la section ici")),
+        QObject::connect(menu.addAction(mondj::texte("Split the section here")),
                 &QAction::triggered, pOwner, [c, idx, atSec]() { c->editSplit(idx, atSec); });
-        QObject::connect(menu.addAction(QObject::tr("Supprimer la section")),
+        QObject::connect(menu.addAction(mondj::texte("Delete the section")),
                 &QAction::triggered, pOwner, [c, idx]() { c->editRemove(idx); });
-        QObject::connect(menu.addAction(QObject::tr("Ici c'est un « 1 » (temps fort)")),
+        QObject::connect(menu.addAction(mondj::texte("This is a “1” (downbeat)")),
                 &QAction::triggered, pOwner, [c, atSec]() { c->editDownbeatHere(atSec); });
         if (c->isFlipped()) {
-            QObject::connect(menu.addAction(QObject::tr("Annuler le flip (ordre d'origine)")),
+            QObject::connect(menu.addAction(mondj::texte("Undo the flip (original order)")),
                     &QAction::triggered, pOwner, [c]() { c->setOrder({}); });
         }
-        QObject::connect(menu.addAction(QObject::tr("Revenir a l'analyse automatique")),
+        QObject::connect(menu.addAction(mondj::texte("Return to the automatic analysis")),
                 &QAction::triggered, pOwner, [c]() { c->resetToAnalysis(); });
     } else {
-        menu.addSection(QObject::tr("Structure"));
-        QAction* a = menu.addAction(c && c->hasTrack() ? QObject::tr("Analyse des phrases en cours...")
-                                                       : QObject::tr("Aucune piste chargee"));
+        menu.addSection(mondj::texte("Structure"));
+        QAction* a = menu.addAction(c && c->hasTrack() ? mondj::texte("Analyzing sections…")
+                                                       : mondj::texte("No song loaded"));
         a->setEnabled(false);
     }
 
     // --- grille
-    menu.addSection(QObject::tr("Grille (beatgrid)"));
+    menu.addSection(mondj::texte("Beat grid"));
     const QString g = group;
     struct Item {
         const char* text;
         const char* key;
     };
     const Item items[] = {
-            {"Decaler la grille plus tot", "beats_translate_earlier"},
-            {"Decaler la grille plus tard", "beats_translate_later"},
-            {"BPM plus lent", "beats_adjust_slower"},
-            {"BPM plus rapide", "beats_adjust_faster"},
-            {"Placer un temps a la tete de lecture", "beats_translate_curpos"},
+            {"Move the grid earlier", "beats_translate_earlier"},
+            {"Move the grid later", "beats_translate_later"},
+            {"Slower BPM", "beats_adjust_slower"},
+            {"Faster BPM", "beats_adjust_faster"},
+            {"Put a beat at the playhead", "beats_translate_curpos"},
     };
     for (const auto& it : items) {
         const char* key = it.key;
-        QAction* a = menu.addAction(QObject::tr(it.text));
+        QAction* a = menu.addAction(mondj::texte(it.text));
         QObject::connect(a, &QAction::triggered, pOwner, [g, key]() { pulse(g, key); });
     }
-    QAction* lock = menu.addAction(QObject::tr("Verrouiller la grille"));
+    QAction* lock = menu.addAction(mondj::texte("Lock the grid"));
     lock->setCheckable(true);
     lock->setChecked(ControlObject::get(ConfigKey(g, QStringLiteral("bpm_lock"))) > 0.0);
     QObject::connect(lock, &QAction::toggled, pOwner, [g](bool on) {
         ControlObject::set(ConfigKey(g, QStringLiteral("bpm_lock")), on ? 1.0 : 0.0);
     });
-    QAction* panneau = menu.addAction(QObject::tr("Afficher les boutons de grille sous le deck"));
+    QAction* panneau = menu.addAction(mondj::texte("Show the grid buttons under the deck"));
     panneau->setCheckable(true);
     panneau->setChecked(ControlObject::get(ConfigKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_grille"))) > 0.0);
     QObject::connect(panneau, &QAction::toggled, pOwner, [](bool on) {
@@ -179,7 +180,7 @@ void WSectionStrip::paintEvent(QPaintEvent*) {
             QFont f = font();
             f.setPixelSize(std::max(9, height() - 6));
             p.setFont(f);
-            p.drawText(rect(), Qt::AlignCenter, tr("Analyse des phrases..."));
+            p.drawText(rect(), Qt::AlignCenter, mondj::texte("Analyzing…"));
         }
         return;
     }
@@ -324,7 +325,7 @@ void WMondjEditButton::paintEvent(QPaintEvent*) {
     f.setWeight(QFont::DemiBold);
     p.setFont(f);
     p.setPen(QColor("#c9ccd3"));
-    p.drawText(r, Qt::AlignCenter, QStringLiteral("✎  EDITER"));
+    p.drawText(r, Qt::AlignCenter, mondj::texte("✎  EDIT"));
 }
 
 void WMondjEditButton::mousePressEvent(QMouseEvent* e) {
@@ -475,10 +476,10 @@ void WMondjLimitButton::mousePressEvent(QMouseEvent* e) {
     auto* v = new QVBoxLayout(pBox);
     v->setContentsMargins(12, 10, 12, 10);
     v->setSpacing(6);
-    auto* pTitle = new QLabel(tr("Compresseur-limiteur du master"), pBox);
+    auto* pTitle = new QLabel(mondj::texte("Master compressor-limiter"), pBox);
     pTitle->setStyleSheet(QStringLiteral("font-weight: bold; color: #e9eaee;"));
     v->addWidget(pTitle);
-    auto* pOn = new QCheckBox(tr("Actif (rien ne peut clipper)"), pBox);
+    auto* pOn = new QCheckBox(mondj::texte("On (nothing can clip)"), pBox);
     pOn->setChecked(m_pEnabled->get() > 0.5);
     v->addWidget(pOn);
     auto* pCeilLbl = new QLabel(pBox);
@@ -498,14 +499,14 @@ void WMondjLimitButton::mousePressEvent(QMouseEvent* e) {
     v->addWidget(pRed);
     auto refreshLabels = [this, pCeil, pCeilLbl, pAmt, pAmtLbl, pRed]() {
         const double c = pCeil->value() / 2.0;
-        pCeilLbl->setText(tr("Plafond : %1 sur le vu-mètre").arg(
+        pCeilLbl->setText(mondj::texte("Ceiling: %1 on the VU meter").arg(
                 c > 0.01 ? QStringLiteral("+%1").arg(c, 0, 'f', 1) : QStringLiteral("0")));
         const int a = pAmt->value();
-        pAmtLbl->setText(tr("Compression : %1").arg(a == 0 ? tr("aucune (limiteur seul)")
-                                                       : (a < 40 ? tr("douce (%1 %)").arg(a)
-                                                                 : (a < 75 ? tr("moyenne (%1 %)").arg(a)
-                                                                           : tr("forte (%1 %)").arg(a)))));
-        pRed->setText(tr("Réduction en ce moment : %1 dB").arg(m_pReduction->get(), 0, 'f', 1));
+        pAmtLbl->setText(mondj::texte("Compression: %1").arg(a == 0 ? mondj::texte("none (limiter only)")
+                                                       : (a < 40 ? mondj::texte("soft (%1 %)").arg(a)
+                                                                 : (a < 75 ? mondj::texte("medium (%1 %)").arg(a)
+                                                                           : mondj::texte("strong (%1 %)").arg(a)))));
+        pRed->setText(mondj::texte("Current reduction: %1 dB").arg(m_pReduction->get(), 0, 'f', 1));
     };
     refreshLabels();
     connect(pOn, &QCheckBox::toggled, this, [this](bool on) {

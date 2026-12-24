@@ -192,9 +192,9 @@ def overview(d):
 def grille(d):
     ch = f"[Channel{d}]"
     b = lambda t, k, o="Grid": button(t, f"{ch},{k}", o, "0me,24f")
-    return H(label("GRILLE", "GridLbl", "50f,24f") + b("\u25c0 temps", "beats_translate_earlier") + b("temps \u25b6", "beats_translate_later")
+    return H(label("GRID", "GridLbl", "50f,24f") + b("\u25c0 beat", "beats_translate_earlier") + b("beat \u25b6", "beats_translate_later")
              + b("BPM \u2212", "beats_adjust_slower") + b("BPM +", "beats_adjust_faster")
-             + b("Temps ici", "beats_translate_curpos") + toggle("Verrou", f"{ch},bpm_lock", "Grid", "0me,24f"),
+             + b("Beat here", "beats_translate_curpos") + toggle("Lock", f"{ch},bpm_lock", "Grid", "0me,24f"),
              obj="GridEditor", policy="me,min",
              extra="<Connection><ConfigKey>[Skin],mondj_grille</ConfigKey><BindProperty>visible</BindProperty></Connection>")
 
@@ -235,7 +235,7 @@ COLORFX = ["—", "DUB ECHO", "PITCH", "VOCAL", "FILTER"]
 
 def centre():
     onglets = H(SP + button("PHRASES", "[Skin],mondj_centre_0", "TabL", "66f,17f") + label("", "Gap", "12f,10f") +
-                button("EFFETS", "[Skin],mondj_centre_1", "TabR", "66f,17f") + SP, policy="me,min")
+                button("EFFECTS", "[Skin],mondj_centre_1", "TabR", "66f,17f") + SP, policy="me,min")
     phrases = H(V(label("DECK A", "FxTitle", "0me,13f")
                   + f"<PhraseCounter><ObjectName>PhraseA</ObjectName><SizePolicy>me,me</SizePolicy><Channel>1</Channel></PhraseCounter>",
                   obj="FxCard", policy="me,me")
@@ -387,7 +387,7 @@ def pads(d):
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>78f,20f</Size><Channel>{d}</Channel></MondjEditMenu>"
     # page SECTIONS : attente du saut avec QUANTIZE (1/4/16/32 temps) ; aussi PARAMETER < > du DDJ
     qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>78f,20f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>4</NumberStates>"
-            + "".join(f"<State><Number>{i}</Number><Text>JUMP : {t} T</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
+            + "".join(f"<State><Number>{i}</Number><Text>JUMP : {t} B</Text></State>" for i, t in enumerate(["1", "4", "16", "32"]))
             + f"<Connection><ConfigKey>{ch},mondj_section_q</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     mode_btn = (f"<PushButton><ObjectName>PadModeBtn</ObjectName><Size>78f,20f</Size><NumberStates>2</NumberStates>"
                 "<State><Number>0</Number><Text>TRIGGER</Text></State><State><Number>1</Number><Text>TOGGLE</Text></State>"

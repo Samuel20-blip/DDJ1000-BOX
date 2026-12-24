@@ -28,6 +28,7 @@
 #include "moc_dlgprefmixer.cpp"
 #include "util/make_const_iterator.h"
 #include "util/math.h"
+#include "util/mondjtexte.h"
 #include "util/rescaler.h"
 
 namespace {
@@ -1252,7 +1253,7 @@ void DlgPrefMixer::slotMainEqEffectChanged(int effectIndex) {
     if (!pbResetMainEq->property("mondjText").isValid()) {
         pbResetMainEq->setProperty("mondjText", pbResetMainEq->text());
     }
-    pbResetMainEq->setText(eq31 ? QStringLiteral("Remettre à plat")
+    pbResetMainEq->setText(eq31 ? mondj::texte("Reset to flat")
                                 : pbResetMainEq->property("mondjText").toString());
     slidersGridLayout->setHorizontalSpacing(eq31 ? 1 : -1);
 
@@ -1374,13 +1375,13 @@ void DlgPrefMixer::mondjSetUpPresets() {
     m_pMondjPresetRow = new QWidget(this);
     auto* pLayout = new QHBoxLayout(m_pMondjPresetRow);
     pLayout->setContentsMargins(0, 6, 0, 0);
-    pLayout->addWidget(new QLabel(QStringLiteral("Préréglage :"), m_pMondjPresetRow));
+    pLayout->addWidget(new QLabel(mondj::texte("Preset:"), m_pMondjPresetRow));
     m_pMondjPresetBox = new QComboBox(m_pMondjPresetRow);
     m_pMondjPresetBox->setMinimumWidth(190);
     pLayout->addWidget(m_pMondjPresetBox);
-    auto* pSave = new QPushButton(QStringLiteral("Enregistrer sous…"), m_pMondjPresetRow);
+    auto* pSave = new QPushButton(mondj::texte("Save as…"), m_pMondjPresetRow);
     pLayout->addWidget(pSave);
-    m_pMondjDelete = new QPushButton(QStringLiteral("Supprimer"), m_pMondjPresetRow);
+    m_pMondjDelete = new QPushButton(mondj::texte("Delete"), m_pMondjPresetRow);
     pLayout->addWidget(m_pMondjDelete);
     pLayout->addStretch(1);
     m_pMondjVolume = new QLabel(m_pMondjPresetRow);
@@ -1435,8 +1436,8 @@ bool DlgPrefMixer::mondjWritePresets() {
         return true;
     }
     QMessageBox::warning(this,
-            QStringLiteral("Égaliseur"),
-            QStringLiteral("Le préréglage n'a pas pu être enregistré : %1").arg(file.errorString()));
+            mondj::texte("Equalizer"),
+            mondj::texte("The preset could not be saved: %1").arg(file.errorString()));
     return false;
 }
 
@@ -1448,7 +1449,7 @@ void DlgPrefMixer::mondjRefreshPresets() {
     const QList<double> gains = mondjCurrentGains();
     const QSignalBlocker blocker(m_pMondjPresetBox);
     m_pMondjPresetBox->clear();
-    m_pMondjPresetBox->addItem(QStringLiteral("Réglage actuel"));
+    m_pMondjPresetBox->addItem(mondj::texte("Current setting"));
     int current = 0;
     for (auto it = m_mondjPresets.constBegin(); it != m_mondjPresets.constEnd(); ++it) {
         m_pMondjPresetBox->addItem(it.key());
@@ -1474,9 +1475,9 @@ void DlgPrefMixer::mondjUpdateVolumeLabel() {
     curve.solve(gains);
     const double volume = curve.volumeDb();
     m_pMondjVolume->setText(volume < 0.0
-                    ? QStringLiteral("Volume général : %1 dB (pour ne pas saturer)")
+                    ? mondj::texte("Overall volume: %1 dB (to avoid clipping)")
                               .arg(volume, 0, 'f', 1)
-                    : QStringLiteral("Volume général : inchangé"));
+                    : mondj::texte("Overall volume: unchanged"));
 }
 
 void DlgPrefMixer::mondjApplyPreset(const QString& name) {
@@ -1499,8 +1500,8 @@ void DlgPrefMixer::mondjSavePreset() {
             ? m_pMondjPresetBox->currentText()
             : QString();
     const QString name = QInputDialog::getText(this,
-            QStringLiteral("Enregistrer le préréglage"),
-            QStringLiteral("Nom (par exemple Chapiteau) :"),
+            mondj::texte("Save preset"),
+            mondj::texte("Name (for example Tent):"),
             QLineEdit::Normal,
             proposed,
             &ok)
@@ -1510,8 +1511,8 @@ void DlgPrefMixer::mondjSavePreset() {
     }
     if (m_mondjPresets.contains(name) &&
             QMessageBox::question(this,
-                    QStringLiteral("Égaliseur"),
-                    QStringLiteral("« %1 » existe déjà. Le remplacer ?").arg(name)) !=
+                    mondj::texte("Equalizer"),
+                    mondj::texte("“%1” already exists. Replace it?").arg(name)) !=
                     QMessageBox::Yes) {
         return;
     }
@@ -1527,8 +1528,8 @@ void DlgPrefMixer::mondjDeletePreset() {
     const QString name = m_pMondjPresetBox->currentText();
     if (m_pMondjPresetBox->currentIndex() <= 0 ||
             QMessageBox::question(this,
-                    QStringLiteral("Égaliseur"),
-                    QStringLiteral("Supprimer « %1 » ?").arg(name)) != QMessageBox::Yes) {
+                    mondj::texte("Equalizer"),
+                    mondj::texte("Delete “%1”?").arg(name)) != QMessageBox::Yes) {
         return;
     }
     const auto before = m_mondjPresets;

@@ -18092,4 +18092,492 @@ Mixxx requires Qt with SQLite support. Please read the Qt SQL driver documentati
         <translation>Aucun effet chargé.</translation>
     </message>
 </context>
+<context>
+    <name>MonDJ</name>
+    <message>
+        <source>Help &amp;Bubbles</source>
+        <translation>&amp;Bulles d&apos;aide</translation>
+    </message>
+    <message>
+        <source>Automatic (Windows language)</source>
+        <translation>Automatique (langue de Windows)</translation>
+    </message>
+    <message>
+        <source>The language will change the next time you open the software.</source>
+        <translation>La langue changera à la prochaine ouverture du logiciel.</translation>
+    </message>
+    <message>
+        <source>Aligning MP3 files (one time only) %1 / %2</source>
+        <translation>recalage des MP3 (une seule fois) %1 / %2</translation>
+    </message>
+    <message>
+        <source>The DDJ-1000 is getting its audio ready…
+Trying again automatically, one moment.</source>
+        <translation>Le DDJ-1000 prépare son audio…
+Le logiciel réessaie tout seul, un instant.</translation>
+    </message>
+    <message>
+        <source>31-Band Equalizer</source>
+        <translation>Égaliseur 31 bandes</translation>
+    </message>
+    <message>
+        <source>31 bands</source>
+        <translation>31 bandes</translation>
+    </message>
+    <message>
+        <source>31-band room equalizer (third octave), after the limiter. The volume drops just enough to avoid clipping when a band is raised.</source>
+        <translation>Égaliseur de salle à 31 bandes (tiers d&apos;octave), après le limiteur. Le volume baisse juste assez pour ne pas saturer quand une bande est montée.</translation>
+    </message>
+    <message>
+        <source>Reset to flat</source>
+        <translation>Remettre à plat</translation>
+    </message>
+    <message>
+        <source>Preset:</source>
+        <translation>Préréglage :</translation>
+    </message>
+    <message>
+        <source>Save as…</source>
+        <translation>Enregistrer sous…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Supprimer</translation>
+    </message>
+    <message>
+        <source>The preset could not be saved: %1</source>
+        <translation>Le préréglage n&apos;a pas pu être enregistré : %1</translation>
+    </message>
+    <message>
+        <source>Current setting</source>
+        <translation>Réglage actuel</translation>
+    </message>
+    <message>
+        <source>Overall volume: %1 dB (to avoid clipping)</source>
+        <translation>Volume général : %1 dB (pour ne pas saturer)</translation>
+    </message>
+    <message>
+        <source>Overall volume: unchanged</source>
+        <translation>Volume général : inchangé</translation>
+    </message>
+    <message>
+        <source>Save preset</source>
+        <translation>Enregistrer le préréglage</translation>
+    </message>
+    <message>
+        <source>Name (for example Tent):</source>
+        <translation>Nom (par exemple Chapiteau) :</translation>
+    </message>
+    <message>
+        <source>Equalizer</source>
+        <translation>Égaliseur</translation>
+    </message>
+    <message>
+        <source>“%1” already exists. Replace it?</source>
+        <translation>« %1 » existe déjà. Le remplacer ?</translation>
+    </message>
+    <message>
+        <source>Delete “%1”?</source>
+        <translation>Supprimer « %1 » ?</translation>
+    </message>
+    <message>
+        <source>Section: %1  (%2 beats)</source>
+        <translation>Section : %1  (%2 temps)</translation>
+    </message>
+    <message>
+        <source>Change type</source>
+        <translation>Changer le type</translation>
+    </message>
+    <message>
+        <source>Lengthen by one bar  (+4 beats)</source>
+        <translation>Allonger d&apos;une mesure  (+4 temps)</translation>
+    </message>
+    <message>
+        <source>Shorten by one bar  (-4 beats)</source>
+        <translation>Raccourcir d&apos;une mesure  (-4 temps)</translation>
+    </message>
+    <message>
+        <source>Split the section here</source>
+        <translation>Couper la section ici</translation>
+    </message>
+    <message>
+        <source>Delete the section</source>
+        <translation>Supprimer la section</translation>
+    </message>
+    <message>
+        <source>This is a “1” (downbeat)</source>
+        <translation>Ici c&apos;est un « 1 » (temps fort)</translation>
+    </message>
+    <message>
+        <source>Undo the flip (original order)</source>
+        <translation>Annuler le flip (ordre d&apos;origine)</translation>
+    </message>
+    <message>
+        <source>Return to the automatic analysis</source>
+        <translation>Revenir a l&apos;analyse automatique</translation>
+    </message>
+    <message>
+        <source>Structure</source>
+        <translation>Structure</translation>
+    </message>
+    <message>
+        <source>Analyzing sections…</source>
+        <translation>Analyse des phrases en cours...</translation>
+    </message>
+    <message>
+        <source>No song loaded</source>
+        <translation>Aucune piste chargee</translation>
+    </message>
+    <message>
+        <source>Beat grid</source>
+        <translation>Grille (beatgrid)</translation>
+    </message>
+    <message>
+        <source>Move the grid earlier</source>
+        <translation>Decaler la grille plus tot</translation>
+    </message>
+    <message>
+        <source>Move the grid later</source>
+        <translation>Decaler la grille plus tard</translation>
+    </message>
+    <message>
+        <source>Slower BPM</source>
+        <translation>BPM plus lent</translation>
+    </message>
+    <message>
+        <source>Faster BPM</source>
+        <translation>BPM plus rapide</translation>
+    </message>
+    <message>
+        <source>Put a beat at the playhead</source>
+        <translation>Placer un temps a la tete de lecture</translation>
+    </message>
+    <message>
+        <source>Lock the grid</source>
+        <translation>Verrouiller la grille</translation>
+    </message>
+    <message>
+        <source>Show the grid buttons under the deck</source>
+        <translation>Afficher les boutons de grille sous le deck</translation>
+    </message>
+    <message>
+        <source>Analyzing…</source>
+        <translation>Analyse des phrases...</translation>
+    </message>
+    <message>
+        <source>✎  EDIT</source>
+        <translation>✎  EDITER</translation>
+    </message>
+    <message>
+        <source>Master compressor-limiter</source>
+        <translation>Compresseur-limiteur du master</translation>
+    </message>
+    <message>
+        <source>On (nothing can clip)</source>
+        <translation>Actif (rien ne peut clipper)</translation>
+    </message>
+    <message>
+        <source>Ceiling: %1 on the VU meter</source>
+        <translation>Plafond : %1 sur le vu-mètre</translation>
+    </message>
+    <message>
+        <source>Compression: %1</source>
+        <translation>Compression : %1</translation>
+    </message>
+    <message>
+        <source>none (limiter only)</source>
+        <translation>aucune (limiteur seul)</translation>
+    </message>
+    <message>
+        <source>soft (%1 %)</source>
+        <translation>douce (%1 %)</translation>
+    </message>
+    <message>
+        <source>medium (%1 %)</source>
+        <translation>moyenne (%1 %)</translation>
+    </message>
+    <message>
+        <source>strong (%1 %)</source>
+        <translation>forte (%1 %)</translation>
+    </message>
+    <message>
+        <source>Current reduction: %1 dB</source>
+        <translation>Réduction en ce moment : %1 dB</translation>
+    </message>
+    <message>
+        <source>No song in this deck</source>
+        <translation>Aucune piste dans ce deck</translation>
+    </message>
+    <message>
+        <source>● Saved</source>
+        <translation>● Enregistré</translation>
+    </message>
+    <message>
+        <source>Slip: the whole grid earlier (2 ms, Shift = 20 ms). Everything follows.</source>
+        <translation>Slip : toute la grille plus tôt (2 ms, Maj = 20 ms). Tout suit.</translation>
+    </message>
+    <message>
+        <source>Slip: the whole grid later (2 ms, Shift = 20 ms). Everything follows.</source>
+        <translation>Slip : toute la grille plus tard (2 ms, Maj = 20 ms). Tout suit.</translation>
+    </message>
+    <message>
+        <source>The beat under the playhead becomes a “1”, right here (X).
+The grid is corrected from this point on; what comes before does not move.
+Hot cues, loops, sections and phrases follow.</source>
+        <translation>Le temps sous la tête de lecture devient un « 1 », pile ici (X).
+La grille se corrige à partir de ce point ; ce qui est avant ne bouge pas.
+Hot cues, loops, sections et phrases suivent.</translation>
+    </message>
+    <message>
+        <source>Grid with a constant tempo (electro, house)</source>
+        <translation>Grille à tempo constant (électro, house)</translation>
+    </message>
+    <message>
+        <source>Grid that follows every real beat (live musicians, changing tempo)</source>
+        <translation>Grille qui suit chaque vrai temps (musiciens, tempo qui varie)</translation>
+    </message>
+    <message>
+        <source>Original: the order of the file (edit the grid and sections here).
+Restructured: the rearranged version, as it plays.</source>
+        <translation>Original : l&apos;ordre du fichier (on y corrige la grille et les sections).
+Restructured : la version restructurée, comme elle joue.</translation>
+    </message>
+    <message>
+        <source>Previous marker</source>
+        <translation>Repère précédent</translation>
+    </message>
+    <message>
+        <source>Next marker</source>
+        <translation>Repère suivant</translation>
+    </message>
+    <message>
+        <source>Average gap between the grid and the kick drum</source>
+        <translation>Écart moyen entre la grille et les coups de grosse caisse</translation>
+    </message>
+    <message>
+        <source>Selected area</source>
+        <translation>Zone sélectionnée</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Nom</translation>
+    </message>
+    <message>
+        <source>Analyzes the sections and phrases again (brand new analysis; your corrections are replaced)</source>
+        <translation>Refait l&apos;analyse des sections et des phrases (nouvelle analyse, tes corrections sont remplacées)</translation>
+    </message>
+    <message>
+        <source>Puts the grid and structure back to what the analysis first found</source>
+        <translation>Remet la grille et la structure comme l&apos;analyse les avait trouvées</translation>
+    </message>
+    <message>
+        <source>Brings back one of the last 3 versions of the sections you corrected by hand</source>
+        <translation>Ravoir une des 3 dernières versions de tes sections corrigées à la main</translation>
+    </message>
+    <message>
+        <source>  (most recent)</source>
+        <translation>  (la plus récente)</translation>
+    </message>
+    <message>
+        <source>Analyzing again starts a brand new analysis of the song.
+
+Analyze again?</source>
+        <translation>Réanalyser refait une analyse toute neuve de la chanson.
+
+Réanalyser ?</translation>
+    </message>
+    <message>
+        <source>Analyzing again starts a brand new analysis of the song.
+
+Your corrections (sections, names, flip) will be LOST in the current version. The last 3 corrected versions stay in “Restore my sections ▾”, with their dates.
+
+Analyze again?</source>
+        <translation>Réanalyser refait une analyse toute neuve de la chanson.
+
+Tes corrections (sections, noms, flip) vont être PERDUES dans la version actuelle. Les 3 dernières versions corrigées restent dans « Restore my sections ▾ », datées.
+
+Réanalyser ?</translation>
+    </message>
+    <message>
+        <source>Returning to the analysis replaces your corrections with the original analysis.
+
+You can bring them back with “Restore my sections ▾” (the last 3 versions, with their dates).
+
+Continue?</source>
+        <translation>Revenir à l&apos;analyse remplace tes corrections par l&apos;analyse d&apos;origine.
+
+Tu pourras les ravoir avec « Restore my sections ▾ » (les 3 dernières versions, datées).
+
+Continuer ?</translation>
+    </message>
+    <message>
+        <source>Sections corrected by hand</source>
+        <translation>Sections corrigées à la main</translation>
+    </message>
+    <message>
+        <source>Analyze the song again</source>
+        <translation>Réanalyser la chanson</translation>
+    </message>
+    <message>
+        <source>No song</source>
+        <translation>Aucune piste</translation>
+    </message>
+    <message>
+        <source>Editor — %1 — %2</source>
+        <translation>Éditeur — %1 — %2</translation>
+    </message>
+    <message>
+        <source>Undo: %1</source>
+        <translation>Annuler : %1</translation>
+    </message>
+    <message>
+        <source>Redo: %1</source>
+        <translation>Rétablir : %1</translation>
+    </message>
+    <message>
+        <source>Choose a marker</source>
+        <translation>Choisis un repère</translation>
+    </message>
+    <message>
+        <source>All 8 Hot Cues (A to H) are already used</source>
+        <translation>Les 8 Hot Cues (A à H) sont déjà pris</translation>
+    </message>
+    <message>
+        <source>Space: play / pause
+← →: one beat (the selected marker, or the playhead)
+Shift + ← →: one bar
+Ctrl + ← →: Slip by 1 ms (Shift: 10 ms)
+X: Set Downbeat at the playhead
+1 to 8: hot cue A to H (sets it if empty)
+Delete: remove the selected marker
+Ctrl + Z / Ctrl + Y: Undo / Redo
+Wheel: zoom · Shift + wheel: scroll
+Alt + drag on the waveform: Slip
+Overview: click = move the view, double-click = play from here
+Double-click in the cue track: new hot cue</source>
+        <translation>Espace : lecture / pause
+← → : un temps (le repère choisi, sinon la lecture)
+Maj + ← → : une mesure
+Ctrl + ← → : Slip de 1 ms (Maj : 10 ms)
+X : Set Downbeat sous la tête de lecture
+1 à 8 : hot cue A à H (le pose s&apos;il est vide)
+Suppr : effacer le repère choisi
+Ctrl + Z / Ctrl + Y : Undo / Redo
+Molette : zoom · Maj + molette : défiler
+Alt + glisser sur la waveform : Slip
+Vue d&apos;ensemble : clic = déplacer la vue, double-clic = lecture ici
+Double-clic dans la piste des cues : nouveau hot cue</translation>
+    </message>
+    <message>
+        <source>Downbeat moved</source>
+        <translation>Downbeat déplacé</translation>
+    </message>
+    <message>
+        <source>Downbeat deleted</source>
+        <translation>Downbeat supprimé</translation>
+    </message>
+    <message>
+        <source>Hot Cue %1 added</source>
+        <translation>Hot Cue %1 ajouté</translation>
+    </message>
+    <message>
+        <source>%1 %2 added</source>
+        <translation>%1 %2 ajoutée</translation>
+    </message>
+    <message>
+        <source>%1 moved</source>
+        <translation>%1 déplacé</translation>
+    </message>
+    <message>
+        <source>%1 renamed</source>
+        <translation>%1 renommé</translation>
+    </message>
+    <message>
+        <source>%1 deleted</source>
+        <translation>%1 supprimé</translation>
+    </message>
+    <message>
+        <source>Start of %1 moved</source>
+        <translation>Début de %1 déplacé</translation>
+    </message>
+    <message>
+        <source>This song has no sections yet</source>
+        <translation>Pas encore de sections pour ce morceau</translation>
+    </message>
+    <message>
+        <source>Outside the sections: move the playhead into the song</source>
+        <translation>Hors des sections : place la lecture dans le morceau</translation>
+    </message>
+    <message>
+        <source>A section already starts here</source>
+        <translation>Une section commence déjà ici</translation>
+    </message>
+    <message>
+        <source>Section %1 added</source>
+        <translation>Section %1 ajoutée</translation>
+    </message>
+    <message>
+        <source>Selection too short</source>
+        <translation>Sélection trop courte</translation>
+    </message>
+    <message>
+        <source>Section %1 deleted</source>
+        <translation>Section %1 supprimée</translation>
+    </message>
+    <message>
+        <source>Phrase added</source>
+        <translation>Phrase ajoutée</translation>
+    </message>
+    <message>
+        <source>Phrase moved</source>
+        <translation>Phrase déplacée</translation>
+    </message>
+    <message>
+        <source>Phrase deleted</source>
+        <translation>Phrase supprimée</translation>
+    </message>
+</context>
+<context>
+    <name>MonDJSkin</name>
+    <message>
+        <source>GRID</source>
+        <translation>GRILLE</translation>
+    </message>
+    <message>
+        <source>◀ beat</source>
+        <translation>◀ temps</translation>
+    </message>
+    <message>
+        <source>beat ▶</source>
+        <translation>temps ▶</translation>
+    </message>
+    <message>
+        <source>Beat here</source>
+        <translation>Temps ici</translation>
+    </message>
+    <message>
+        <source>Lock</source>
+        <translation>Verrou</translation>
+    </message>
+    <message>
+        <source>EFFECTS</source>
+        <translation>EFFETS</translation>
+    </message>
+    <message>
+        <source>JUMP : 1 B</source>
+        <translation>JUMP : 1 T</translation>
+    </message>
+    <message>
+        <source>JUMP : 4 B</source>
+        <translation>JUMP : 4 T</translation>
+    </message>
+    <message>
+        <source>JUMP : 16 B</source>
+        <translation>JUMP : 16 T</translation>
+    </message>
+    <message>
+        <source>JUMP : 32 B</source>
+        <translation>JUMP : 32 T</translation>
+    </message>
+</context>
 </TS>

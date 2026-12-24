@@ -48,6 +48,7 @@
 #include "track/cue.h"
 #include "track/track.h"
 #include "util/color/rgbcolor.h"
+#include "util/mondjtexte.h"
 #include "waveform/waveform.h"
 
 
@@ -711,7 +712,7 @@ void MondjEditorView::paintStatic(QPainter& p) {
     TrackPointer t = m_pSession->track();
     if (!t || dur <= 0.0) {
         p.setPen(QColor("#8b8e97"));
-        p.drawText(rect(), Qt::AlignCenter, tr("Aucune piste dans ce deck"));
+        p.drawText(rect(), Qt::AlignCenter, mondj::texte("No song in this deck"));
         return;
     }
     const std::vector<double> beats = m_pSession->beats();
@@ -1639,19 +1640,21 @@ QIcon swatch(const QColor& c) {
     return QIcon(pm);
 }
 
-const QString kShortcuts = QStringLiteral(
-        "Espace : lecture / pause\n"
-        "← → : un temps (le repère choisi, sinon la lecture)\n"
-        "Maj + ← → : une mesure\n"
-        "Ctrl + ← → : Slip de 1 ms (Maj : 10 ms)\n"
-        "X : Set Downbeat sous la tête de lecture\n"
-        "1 à 8 : hot cue A à H (le pose s'il est vide)\n"
-        "Suppr : effacer le repère choisi\n"
-        "Ctrl + Z / Ctrl + Y : Undo / Redo\n"
-        "Molette : zoom · Maj + molette : défiler\n"
-        "Alt + glisser sur la waveform : Slip\n"
-        "Vue d'ensemble : clic = déplacer la vue, double-clic = lecture ici\n"
-        "Double-clic dans la piste des cues : nouveau hot cue");
+// traduit a l'ouverture (les traductions ne sont pas chargees au lancement du programme)
+QString shortcuts() {
+    return mondj::texte("Space: play / pause\n"
+                "← →: one beat (the selected marker, or the playhead)\n"
+                "Shift + ← →: one bar\n"
+                "Ctrl + ← →: Slip by 1 ms (Shift: 10 ms)\n"
+                "X: Set Downbeat at the playhead\n"
+                "1 to 8: hot cue A to H (sets it if empty)\n"
+                "Delete: remove the selected marker\n"
+                "Ctrl + Z / Ctrl + Y: Undo / Redo\n"
+                "Wheel: zoom · Shift + wheel: scroll\n"
+                "Alt + drag on the waveform: Slip\n"
+                "Overview: click = move the view, double-click = play from here\n"
+                "Double-click in the cue track: new hot cue");
+}
 } // namespace
 
 void WMondjEditor::openFor(const QString& group, QWidget* pAnyWidget) {
@@ -1817,7 +1820,7 @@ void WMondjEditor::build() {
     tl->addWidget(m_pTitle);
     tl->addWidget(m_pArtist);
     tl->addStretch(1);
-    m_pSaved = makeLabel(tr("● Enregistré"), QStringLiteral("Saved"));
+    m_pSaved = makeLabel(mondj::texte("● Saved"), QStringLiteral("Saved"));
     tl->addWidget(m_pSaved);
     root->addWidget(top);
 
@@ -1940,11 +1943,11 @@ void WMondjEditor::build() {
     slipL->setContentsMargins(2, 2, 2, 2);
     slipL->setSpacing(2);
     auto* slipLeft = makeButton(QStringLiteral("◀"), QStringLiteral("Seg"));
-    slipLeft->setToolTip(tr("Slip : toute la grille plus tôt (2 ms, Maj = 20 ms). Tout suit."));
+    slipLeft->setToolTip(mondj::texte("Slip: the whole grid earlier (2 ms, Shift = 20 ms). Everything follows."));
     auto* slipLbl = makeLabel(QStringLiteral("Slip"));
     slipLbl->setStyleSheet(QStringLiteral("font-weight: 600; padding: 0 2px;"));
     auto* slipRight = makeButton(QStringLiteral("▶"), QStringLiteral("Seg"));
-    slipRight->setToolTip(tr("Slip : toute la grille plus tard (2 ms, Maj = 20 ms). Tout suit."));
+    slipRight->setToolTip(mondj::texte("Slip: the whole grid later (2 ms, Shift = 20 ms). Everything follows."));
     auto slipBy = [this](double dir) {
         if (bloqueEnRestructure()) {
             return;
@@ -1959,9 +1962,9 @@ void WMondjEditor::build() {
     slipL->addWidget(slipRight);
     ol->addWidget(slipBox);
     auto* setDown = makeButton(QStringLiteral("+ Set Downbeat"), QStringLiteral("Downbeat"));
-    setDown->setToolTip(tr("Le temps sous la tête de lecture devient un « 1 », pile ici (X).\n"
-                           "La grille se corrige à partir de ce point ; ce qui est avant ne bouge pas.\n"
-                           "Hot cues, loops, sections et phrases suivent."));
+    setDown->setToolTip(mondj::texte("The beat under the playhead becomes a “1”, right here (X).\n"
+                "The grid is corrected from this point on; what comes before does not move.\n"
+                "Hot cues, loops, sections and phrases follow."));
     connect(setDown, &QPushButton::clicked, this, [this]() {
         if (!bloqueEnRestructure()) {
             m_pSession->addDownbeat(playheadSec());
@@ -1978,9 +1981,9 @@ void WMondjEditor::build() {
     al->setContentsMargins(2, 2, 2, 2);
     al->setSpacing(2);
     auto* fixed = makeButton(QStringLiteral("Fixed"), QStringLiteral("Seg"));
-    fixed->setToolTip(tr("Grille à tempo constant (électro, house)"));
+    fixed->setToolTip(mondj::texte("Grid with a constant tempo (electro, house)"));
     auto* dynamic = makeButton(QStringLiteral("Dynamic"), QStringLiteral("Seg"));
-    dynamic->setToolTip(tr("Grille qui suit chaque vrai temps (musiciens, tempo qui varie)"));
+    dynamic->setToolTip(mondj::texte("Grid that follows every real beat (live musicians, changing tempo)"));
     connect(fixed, &QPushButton::clicked, this, [this]() {
         if (!bloqueEnRestructure()) {
             m_pSession->analyzeFixed();
@@ -2017,8 +2020,8 @@ void WMondjEditor::build() {
             m_pVueGroup->addButton(b, i);
             vl->addWidget(b);
         }
-        m_pVueBox->setToolTip(tr("Original : l'ordre du fichier (on y corrige la grille et les sections).\n"
-                                 "Restructured : la version restructurée, comme elle joue."));
+        m_pVueBox->setToolTip(mondj::texte("Original: the order of the file (edit the grid and sections here).\n"
+                "Restructured: the rearranged version, as it plays."));
     }
     connect(m_pVueGroup, &QButtonGroup::idClicked, this, [this](int id) {
         m_pView->setRestructured(id == 1);
@@ -2058,7 +2061,7 @@ void WMondjEditor::build() {
     trl->setContentsMargins(12, 0, 12, 0);
     trl->setSpacing(8);
     auto* prev = makeButton(QStringLiteral("⏮"));
-    prev->setToolTip(tr("Repère précédent"));
+    prev->setToolTip(mondj::texte("Previous marker"));
     m_pPlay = makeButton(QString(), QStringLiteral("Play"));
     m_pPlay->setCheckable(true);
     m_pPlay->setIconSize(QSize(12, 12));
@@ -2066,7 +2069,7 @@ void WMondjEditor::build() {
     m_pPlay->setProperty("icone", 1);
     m_pPlay->setFixedWidth(48);
     auto* next = makeButton(QStringLiteral("⏭"));
-    next->setToolTip(tr("Repère suivant"));
+    next->setToolTip(mondj::texte("Next marker"));
     m_pLoop = makeButton(QStringLiteral("⟳ Loop 4 beats"), QStringLiteral("LoopBtn"));
     m_pLoop->setCheckable(true);
     connect(prev, &QPushButton::clicked, this, [this]() { stepMarker(-1); });
@@ -2096,11 +2099,11 @@ void WMondjEditor::build() {
     m_pAccuracy = makeLabel(QString());
     m_pAccuracy->setFixedWidth(90);
     m_pAccuracy->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_pAccuracy->setToolTip(tr("Écart moyen entre la grille et les coups de grosse caisse"));
+    m_pAccuracy->setToolTip(mondj::texte("Average gap between the grid and the kick drum"));
     trl->addWidget(m_pAccuracy);
     auto* help = makeButton(QStringLiteral("?"), QStringLiteral("Help"));
     help->setFixedSize(24, 24);
-    help->setToolTip(kShortcuts);
+    help->setToolTip(shortcuts());
     trl->addWidget(help);
     work->addWidget(trans);
     body->addLayout(work);
@@ -2129,7 +2132,7 @@ void WMondjEditor::build() {
         QMenu menu(this);
         const bool zone = m_pView->hasRange();
         if (zone) {
-            QAction* head = menu.addAction(QStringLiteral("Zone sélectionnée"));
+            QAction* head = menu.addAction(mondj::texte("Selected area"));
             head->setEnabled(false);
         }
         menu.addAction(QStringLiteral("Hot Cue"), this, [this]() { addAtPlayhead(0); });
@@ -2231,7 +2234,7 @@ void WMondjEditor::build() {
     m_pType = new QComboBox();
     m_pType->setFocusPolicy(Qt::ClickFocus);
     m_pName = new QLineEdit();
-    m_pName->setPlaceholderText(tr("Nom"));
+    m_pName->setPlaceholderText(mondj::texte("Name"));
     fields->addWidget(m_pType, 1);
     fields->addWidget(m_pName, 1);
     il->addLayout(fields);
@@ -2339,7 +2342,7 @@ void WMondjEditor::build() {
     fl->addWidget(m_pRedo);
     fl->addStretch(1);
     auto* reanalyze = makeButton(QStringLiteral("Re-analyze sections"), QStringLiteral("Ghost"));
-    reanalyze->setToolTip(tr("Refait l'analyse des sections et des phrases (nouvelle analyse, tes corrections sont remplacées)"));
+    reanalyze->setToolTip(mondj::texte("Analyzes the sections and phrases again (brand new analysis; your corrections are replaced)"));
     connect(reanalyze, &QPushButton::clicked, this, [this]() {
         if (!confirmerEcrasement(true)) {
             return;
@@ -2348,7 +2351,7 @@ void WMondjEditor::build() {
         m_previewLocation.clear();
     });
     auto* reset = makeButton(QStringLiteral("Reset to analysis"), QStringLiteral("Outline"));
-    reset->setToolTip(tr("Remet la grille et la structure comme l'analyse les avait trouvées"));
+    reset->setToolTip(mondj::texte("Puts the grid and structure back to what the analysis first found"));
     connect(reset, &QPushButton::clicked, this, [this]() {
         if (confirmerEcrasement(false)) {
             m_pSession->resetToAnalysis();
@@ -2357,7 +2360,7 @@ void WMondjEditor::build() {
     // MonDJ : ravoir ses sections corrigees a la main (copie gardee avant une reanalyse)
     // (21 dec. soir) menu des 3 dernieres versions corrigees, datees
     m_pRestaurer = makeButton(QStringLiteral("Restore my sections ▾"), QStringLiteral("Outline"));
-    m_pRestaurer->setToolTip(tr("Ravoir une des 3 dernières versions de tes sections corrigées à la main"));
+    m_pRestaurer->setToolTip(mondj::texte("Brings back one of the last 3 versions of the sections you corrected by hand"));
     connect(m_pRestaurer, &QPushButton::clicked, this, [this]() {
         const TrackPointer t = m_pSession->track();
         if (!t) {
@@ -2369,11 +2372,11 @@ void WMondjEditor::build() {
             return;
         }
         QMenu menu(this);
-        const QLocale fr(QLocale::French, QLocale::Canada);
+        const QLocale langue; // celle du logiciel
         for (int i = 0; i < versions.size(); ++i) {
-            QString nom = fr.toString(versions.at(i), QStringLiteral("d MMMM yyyy, HH:mm"));
+            QString nom = langue.toString(versions.at(i), QStringLiteral("d MMMM yyyy, HH:mm"));
             if (i == 0) {
-                nom += tr("  (la plus récente)");
+                nom += mondj::texte("  (most recent)");
             }
             QAction* a = menu.addAction(nom);
             connect(a, &QAction::triggered, this, [this, loc, i]() {
@@ -2531,17 +2534,22 @@ bool WMondjEditor::confirmerEcrasement(bool reanalyse) {
         return true;
     }
     const QString texte = !corrige
-            ? tr("Réanalyser refait une analyse toute neuve de la chanson.\n\nRéanalyser ?")
+            ? mondj::texte("Analyzing again starts a brand new analysis of the song.\n"
+                "\n"
+                "Analyze again?")
             : reanalyse
-            ? tr("Réanalyser refait une analyse toute neuve de la chanson.\n\n"
-                 "Tes corrections (sections, noms, flip) vont être PERDUES dans la version "
-                 "actuelle. Les 3 dernières versions corrigées restent dans "
-                 "« Restore my sections ▾ », datées.\n\nRéanalyser ?")
-            : tr("Revenir à l'analyse remplace tes corrections par l'analyse d'origine.\n\n"
-                 "Tu pourras les ravoir avec « Restore my sections ▾ » "
-                 "(les 3 dernières versions, datées).\n\nContinuer ?");
+            ? mondj::texte("Analyzing again starts a brand new analysis of the song.\n"
+                "\n"
+                "Your corrections (sections, names, flip) will be LOST in the current version. The last 3 corrected versions stay in “Restore my sections ▾”, with their dates.\n"
+                "\n"
+                "Analyze again?")
+            : mondj::texte("Returning to the analysis replaces your corrections with the original analysis.\n"
+                "\n"
+                "You can bring them back with “Restore my sections ▾” (the last 3 versions, with their dates).\n"
+                "\n"
+                "Continue?");
     return QMessageBox::question(this,
-                   corrige ? tr("Sections corrigées à la main") : tr("Réanalyser la chanson"),
+                   corrige ? mondj::texte("Sections corrected by hand") : mondj::texte("Analyze the song again"),
                    texte,
                    QMessageBox::Yes | QMessageBox::No,
                    QMessageBox::No) == QMessageBox::Yes;
@@ -2554,7 +2562,7 @@ void WMondjEditor::refresh() {
         m_pRestaurer->setVisible(t && mondj::SectionStore::instance()->hasManualBackup(t->getLocation()));
     }
     const QFontMetrics fmT(m_pTitle->font());
-    m_pTitle->setText(t ? fmT.elidedText(t->getTitle(), Qt::ElideRight, 540) : tr("Aucune piste"));
+    m_pTitle->setText(t ? fmT.elidedText(t->getTitle(), Qt::ElideRight, 540) : mondj::texte("No song"));
     if (t) {
         const int secs = static_cast<int>(t->getDuration());
         const QFontMetrics fmA(m_pArtist->font());
@@ -2567,7 +2575,7 @@ void WMondjEditor::refresh() {
     } else {
         m_pArtist->setText(QString());
     }
-    setWindowTitle(QStringLiteral("Éditeur — %1 — %2").arg(m_pDeckTag->text(), t ? t->getTitle() : QString()));
+    setWindowTitle(mondj::texte("Editor — %1 — %2").arg(m_pDeckTag->text(), t ? t->getTitle() : QString()));
     {
         // toujours a jour (apres Undo / Redo aussi), sauf pendant qu'on y tape
         QLineEdit* pEdit = m_pBpm->findChild<QLineEdit*>();
@@ -2597,8 +2605,8 @@ void WMondjEditor::refresh() {
     updateInspector();
     m_pUndo->setEnabled(m_pSession->canUndo());
     m_pRedo->setEnabled(m_pSession->canRedo());
-    m_pUndo->setToolTip(m_pSession->canUndo() ? tr("Annuler : %1").arg(m_pSession->nextUndo()) : QString());
-    m_pRedo->setToolTip(m_pSession->canRedo() ? tr("Rétablir : %1").arg(m_pSession->nextRedo()) : QString());
+    m_pUndo->setToolTip(m_pSession->canUndo() ? mondj::texte("Undo: %1").arg(m_pSession->nextUndo()) : QString());
+    m_pRedo->setToolTip(m_pSession->canRedo() ? mondj::texte("Redo: %1").arg(m_pSession->nextRedo()) : QString());
     m_updating = false;
 }
 
@@ -2673,7 +2681,7 @@ void WMondjEditor::updateInspector() {
     m_pType->clear();
     if (!m) {
         m_pSelTag->setStyleSheet(QStringLiteral("background-color: #26272c; border-radius: 2px;"));
-        m_pSelName->setText(tr("Choisis un repère"));
+        m_pSelName->setText(mondj::texte("Choose a marker"));
         m_pSelWhere->setText(QString());
         m_pName->setText(QString());
         m_updating = was;
@@ -2769,7 +2777,7 @@ void WMondjEditor::addAtPlayhead(int what, const QString& label) {
             s.kind = MondjMarker::HotCue;
             s.idx = h;
         } else {
-            err = QStringLiteral("Les 8 Hot Cues (A à H) sont déjà pris");
+            err = mondj::texte("All 8 Hot Cues (A to H) are already used");
         }
         break;
     }
@@ -2780,7 +2788,7 @@ void WMondjEditor::addAtPlayhead(int what, const QString& label) {
             s.kind = MondjMarker::Loop;
             s.idx = h;
         } else {
-            err = QStringLiteral("Les 8 Hot Cues (A à H) sont déjà pris");
+            err = mondj::texte("All 8 Hot Cues (A to H) are already used");
         }
         break;
     }

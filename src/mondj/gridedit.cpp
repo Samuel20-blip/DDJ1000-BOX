@@ -15,6 +15,7 @@
 #include "moc_gridedit.cpp"
 #include "track/cue.h"
 #include "track/track.h"
+#include "util/mondjtexte.h"
 
 namespace mondj {
 
@@ -477,7 +478,7 @@ void EditSession::moveDownbeat(int index, double sec) {
     if (index < 0 || index >= static_cast<int>(pins.size())) {
         return;
     }
-    begin(QStringLiteral("Downbeat déplacé"));
+    begin(mondj::texte("Downbeat moved"));
     pins[static_cast<size_t>(index)].second = sec; // garde son temps de la grille
     rebuildFromPins(pins, d);
 }
@@ -489,7 +490,7 @@ void EditSession::removeDownbeat(int index) {
     if (index < 0 || index >= static_cast<int>(pins.size())) {
         return;
     }
-    begin(QStringLiteral("Downbeat supprimé"));
+    begin(mondj::texte("Downbeat deleted"));
     pins.erase(pins.begin() + index);
     rebuildFromPins(pins, d);
 }
@@ -672,7 +673,7 @@ int EditSession::addHotCue(double sec, int index) {
             continue;
         }
         if (!t->findHotcueByIndex(i)) {
-            begin(QStringLiteral("Hot Cue %1 ajouté").arg(cueLetter(i)));
+            begin(mondj::texte("Hot Cue %1 added").arg(cueLetter(i)));
             t->createAndAddCue(mixxx::CueType::HotCue,
                     i,
                     mixxx::audio::FramePos(std::round(sec * sr)),
@@ -693,7 +694,7 @@ int EditSession::addLoop(double sec, double lengthSec, bool active) {
     }
     for (int i = 0; i < kHotcueCount; ++i) {
         if (!t->findHotcueByIndex(i)) {
-            begin(QStringLiteral("%1 %2 ajoutée")
+            begin(mondj::texte("%1 %2 added")
                             .arg(active ? QStringLiteral("Active Loop") : QStringLiteral("Saved Loop"),
                                     cueLetter(i)));
             t->createAndAddCue(mixxx::CueType::Loop,
@@ -726,7 +727,7 @@ void EditSession::moveCue(int hotcue, double sec) {
     if (!pCue || sr <= 0.0) {
         return;
     }
-    begin(QStringLiteral("%1 déplacé").arg(cueLetter(hotcue)));
+    begin(mondj::texte("%1 moved").arg(cueLetter(hotcue)));
     const auto pos = pCue->getStartAndEndPosition();
     const auto start = mixxx::audio::FramePos(std::round(sec * sr));
     auto end = mixxx::audio::kInvalidFramePos;
@@ -743,7 +744,7 @@ void EditSession::setCueLabel(int hotcue, const QString& label) {
     if (!pCue || pCue->getLabel() == label) {
         return;
     }
-    begin(QStringLiteral("%1 renommé").arg(cueLetter(hotcue)));
+    begin(mondj::texte("%1 renamed").arg(cueLetter(hotcue)));
     pCue->setLabel(label);
     emit changed();
 }
@@ -754,7 +755,7 @@ void EditSession::deleteCue(int hotcue) {
     if (!pCue) {
         return;
     }
-    begin(QStringLiteral("%1 supprimé").arg(cueLetter(hotcue)));
+    begin(mondj::texte("%1 deleted").arg(cueLetter(hotcue)));
     t->removeCue(pCue);
     SectionData d = currentData();
     const auto before = d.activeLoops.size();
@@ -827,7 +828,7 @@ void EditSession::moveSectionStart(int index, double sec) {
     } else if (sec < 0.0) {
         return;
     }
-    begin(QStringLiteral("Début de %1 déplacé").arg(QString::fromStdString(s.label)));
+    begin(mondj::texte("Start of %1 moved").arg(QString::fromStdString(s.label)));
     s.startSec = sec;
     SectionControl::normalizeData(&d);
     storeData(d);
@@ -854,18 +855,18 @@ void EditSession::setSectionType(int index, const QString& label) {
 QString EditSession::addSection(double sec, const QString& label) {
     SectionControl* c = sections();
     if (!c || !c->data().valid) {
-        return QStringLiteral("Pas encore de sections pour ce morceau");
+        return mondj::texte("This song has no sections yet");
     }
     SectionData d = c->data();
     const int idx = d.sectionAt(sec);
     if (idx < 0) {
-        return QStringLiteral("Hors des sections : place la lecture dans le morceau");
+        return mondj::texte("Outside the sections: move the playhead into the song");
     }
     Section first = d.sections[static_cast<size_t>(idx)];
     if (sec <= first.startSec + 0.1 || sec >= first.endSec - 0.1) {
-        return QStringLiteral("Une section commence déjà ici");
+        return mondj::texte("A section already starts here");
     }
-    begin(QStringLiteral("Section %1 ajoutée").arg(label));
+    begin(mondj::texte("Section %1 added").arg(label));
     Section second = first;
     first.endSec = sec;
     second.startSec = sec;
@@ -888,7 +889,7 @@ QString EditSession::addSection(double sec, const QString& label) {
 QString EditSession::addSectionRange(double a, double b, const QString& label) {
     SectionControl* c = sections();
     if (!c || !c->data().valid) {
-        return QStringLiteral("Pas encore de sections pour ce morceau");
+        return mondj::texte("This song has no sections yet");
     }
     if (a > b) {
         std::swap(a, b);
@@ -899,9 +900,9 @@ QString EditSession::addSectionRange(double a, double b, const QString& label) {
         b = std::min(b, durationSec());
     }
     if (b - a < 0.2) {
-        return QStringLiteral("Sélection trop courte");
+        return mondj::texte("Selection too short");
     }
-    begin(QStringLiteral("Section %1 ajoutée").arg(label));
+    begin(mondj::texte("Section %1 added").arg(label));
     std::vector<Section> out;
     Section mine;
     mine.startSec = a;
@@ -966,7 +967,7 @@ void EditSession::deleteSection(int index) {
     if (d.sections.size() < 2 || index < 0 || index >= static_cast<int>(d.sections.size())) {
         return;
     }
-    begin(QStringLiteral("Section %1 supprimée")
+    begin(mondj::texte("Section %1 deleted")
                     .arg(QString::fromStdString(d.sections[static_cast<size_t>(index)].label)));
     if (index > 0) {
         d.sections[static_cast<size_t>(index - 1)].endSec = d.sections[static_cast<size_t>(index)].endSec;
@@ -993,7 +994,7 @@ void EditSession::addPhrase(double sec) {
     if (sec <= s.startSec + 0.1 || sec >= s.endSec - 0.1) {
         return;
     }
-    begin(QStringLiteral("Phrase ajoutée"));
+    begin(mondj::texte("Phrase added"));
     s.phrases.push_back(sec);
     SectionControl::normalizeData(&d);
     storeData(d);
@@ -1014,7 +1015,7 @@ void EditSession::movePhrase(int section, int phrase, double sec) {
             sec <= s.startSec + 0.1 || sec >= s.endSec - 0.1) {
         return;
     }
-    begin(QStringLiteral("Phrase déplacée"));
+    begin(mondj::texte("Phrase moved"));
     s.phrases[static_cast<size_t>(phrase)] = sec;
     SectionControl::normalizeData(&d);
     storeData(d);
@@ -1034,7 +1035,7 @@ void EditSession::deletePhrase(int section, int phrase) {
     if (phrase < 0 || phrase >= static_cast<int>(s.phrases.size())) {
         return;
     }
-    begin(QStringLiteral("Phrase supprimée"));
+    begin(mondj::texte("Phrase deleted"));
     s.phrases.erase(s.phrases.begin() + phrase);
     SectionControl::normalizeData(&d);
     storeData(d);

@@ -4,6 +4,7 @@
 
 #include "effects/backends/effectmanifest.h"
 #include "engine/effects/engineeffectparameter.h"
+#include "util/mondjtexte.h"
 
 namespace {
 QString bandId(int band) {
@@ -20,13 +21,11 @@ QString MondjEq31Effect::getId() {
 EffectManifestPointer MondjEq31Effect::getManifest() {
     EffectManifestPointer pManifest(new EffectManifest());
     pManifest->setId(getId());
-    pManifest->setName(QStringLiteral("Égaliseur 31 bandes"));
-    pManifest->setShortName(QStringLiteral("31 bandes"));
+    pManifest->setName(mondj::texte("31-Band Equalizer"));
+    pManifest->setShortName(mondj::texte("31 bands"));
     pManifest->setAuthor(QStringLiteral("DDJ-1000BOX"));
     pManifest->setVersion(QStringLiteral("1.0"));
-    pManifest->setDescription(QStringLiteral(
-            "Égaliseur de salle à 31 bandes (tiers d'octave), après le limiteur. "
-            "Le volume baisse juste assez pour ne pas saturer quand une bande est montée."));
+    pManifest->setDescription(mondj::texte("31-band room equalizer (third octave), after the limiter. The volume drops just enough to avoid clipping when a band is raised."));
     pManifest->setEffectRampsFromDry(true);
     pManifest->setIsMainEQ(true);
 

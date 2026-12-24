@@ -65,6 +65,7 @@
 #include "track/track.h"
 #include "util/debug.h"
 #include "util/desktophelper.h"
+#include "util/mondjtexte.h"
 #include "util/sandbox.h"
 #include "util/scopedoverridecursor.h"
 #include "util/timer.h"
@@ -424,7 +425,8 @@ void MixxxMainWindow::initialize() {
         // (« Unanticipated host error » dans mixxx.log). On reessaie tout seul pendant
         // 60 s au plus, avec un petit message, avant d'afficher la fenetre d'erreur.
         if (result != SoundDeviceStatus::Ok) {
-            QLabel attente(tr("Le DDJ-1000 prépare son audio…\nMixxx réessaie tout seul, un instant."));
+            QLabel attente(mondj::texte("The DDJ-1000 is getting its audio ready…\n"
+                "Trying again automatically, one moment."));
             attente.setWindowFlags(Qt::SplashScreen | Qt::WindowStaysOnTopHint | Qt::FramelessWindowHint);
             attente.setAlignment(Qt::AlignCenter);
             attente.setStyleSheet(QStringLiteral(
