@@ -77,6 +77,17 @@ EffectManifestPointer PhaserEffect::getManifest() {
     depth->setDefaultLinkType(EffectManifestParameter::LinkType::Linked);
     depth->setRange(0.5, 0.5, 1.0);
 
+    // DDJ-1000BOX : rend le volume que les creux du phaser enlevent (Beat FX seulement ; 0 =
+    // comme avant)
+    EffectManifestParameterPointer makeup = pManifest->addParameter();
+    makeup->setId("makeup");
+    makeup->setName(QObject::tr("Makeup"));
+    makeup->setShortName(QObject::tr("Makeup"));
+    makeup->setDescription(QObject::tr("Restores the loudness lost in the notches."));
+    makeup->setValueScaler(EffectManifestParameter::ValueScaler::Linear);
+    makeup->setUnitsHint(EffectManifestParameter::UnitsHint::Unknown);
+    makeup->setRange(0.0, 0.0, 1.0);
+
     EffectManifestParameterPointer triplet = pManifest->addParameter();
     triplet->setId("triplet");
     triplet->setName(QObject::tr("Triplets"));
@@ -108,6 +119,7 @@ void PhaserEffect::loadEngineEffectParameters(
     m_pDepthParameter = parameters.value("depth");
     m_pFeedbackParameter = parameters.value("feedback");
     m_pRangeParameter = parameters.value("range");
+    m_pMakeupParameter = parameters.value("makeup");
     m_pTripletParameter = parameters.value("triplet");
     m_pStereoParameter = parameters.value("stereo");
 }
@@ -172,6 +184,11 @@ void PhaserEffect::processChannel(
     const CSAMPLE_GAIN depthDelta = (depth - oldDepth) / engineParameters.framesPerBuffer();
     const CSAMPLE_GAIN depthStart = oldDepth + depthDelta;
 
+    // jusqu'a +2,6 dB, fondu sur le bloc
+    const auto makeup = static_cast<CSAMPLE_GAIN>(1.0 + 0.35 * m_pMakeupParameter->value());
+    const CSAMPLE_GAIN oldMakeup = pState->oldMakeup;
+    const CSAMPLE_GAIN makeupDelta = (makeup - oldMakeup) / engineParameters.framesPerBuffer();
+
     const bool stereo = m_pStereoParameter->toBool();
     int counter = 0;
 
@@ -205,11 +222,14 @@ void PhaserEffect::processChannel(
 
         const CSAMPLE_GAIN depth = depthStart + depthDelta * (i / engineParameters.channelCount());
 
-        pOutput[i] = pInput[i] * (1.0f - 0.5f * depth) + left * depth * 0.5f;
-        pOutput[i + 1] = pInput[i + 1] * (1.0f - 0.5f * depth) + right * depth * 0.5f;
+        const CSAMPLE_GAIN gain = oldMakeup + makeupDelta * (i / engineParameters.channelCount() + 1);
+
+        pOutput[i] = (pInput[i] * (1.0f - 0.5f * depth) + left * depth * 0.5f) * gain;
+        pOutput[i + 1] = (pInput[i + 1] * (1.0f - 0.5f * depth) + right * depth * 0.5f) * gain;
     }
 
     pState->lastLeft = left;
     pState->lastRight = right;
     pState->oldDepth = depth;
+    pState->oldMakeup = makeup;
 }

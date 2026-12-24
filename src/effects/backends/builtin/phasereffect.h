@@ -20,6 +20,7 @@ class PhaserGroupState final : public EffectState {
         lastLeft = 0;
         lastRight = 0;
         oldDepth = 0;
+        oldMakeup = 1.0f;
         SampleUtil::clear(oldInLeft, MAXSTAGES);
         SampleUtil::clear(oldOutLeft, MAXSTAGES);
         SampleUtil::clear(oldInRight, MAXSTAGES);
@@ -34,6 +35,7 @@ class PhaserGroupState final : public EffectState {
     CSAMPLE lastLeft;
     CSAMPLE lastRight;
     CSAMPLE_GAIN oldDepth;
+    CSAMPLE_GAIN oldMakeup;
 };
 
 class PhaserEffect : public EffectProcessorImpl<PhaserGroupState> {
@@ -63,6 +65,7 @@ class PhaserEffect : public EffectProcessorImpl<PhaserGroupState> {
     EngineEffectParameterPointer m_pStagesParameter;
     EngineEffectParameterPointer m_pLFOPeriodParameter;
     EngineEffectParameterPointer m_pDepthParameter;
+    EngineEffectParameterPointer m_pMakeupParameter;
     EngineEffectParameterPointer m_pFeedbackParameter;
     EngineEffectParameterPointer m_pRangeParameter;
     EngineEffectParameterPointer m_pTripletParameter;

@@ -166,6 +166,9 @@ class BeatFx {
         m_delaySmooth = -1;
         m_freePos = 0;
         m_gateGain = 1;
+        m_since = 0.0;
+        m_memory = 0.0;
+        m_firstBeat = false;
         m_jetBeats = -1;
         m_jetGain = 1.0;
         m_loopLen = 0;
@@ -192,6 +195,16 @@ class BeatFx {
         const bool tailMode = mode == kEcho || mode == kLowCutEcho || mode == kSpiral ||
                 mode == kMtDelay;
         if (on != m_wasOn) {
+            // ECHO et LOW CUT ECHO (23 dec., comme le pad ECHO OUT) : a ON, l'echo part vide et
+            // ramasse au complet le premier BEAT joue APRES l'appui, meme a 100 %.
+            // Compte des echantillons depuis ce ON : rien de plus vieux ne ressort.
+            if (on) {
+                m_since = 0.0;
+                m_firstBeat = true;
+                if (!m_tailActive) {
+                    m_memory = 0.0;
+                }
+            }
             m_wasOn = on;
             // DDJ-1000BOX (21 dec.) : a l'arret, les echos et la reverb ne coupent plus sec :
             // la memoire n'est plus nourrie mais ce qui y est deja continue de s'eteindre
@@ -205,7 +218,7 @@ class BeatFx {
         // eteint et fondu termine : la memoire enregistre, le son passe tel quel
         if (!on && m_onGain <= 1e-4 && !m_tailActive) {
             m_onGain = 0.0;
-            const bool history = mode == kEcho || mode == kLowCutEcho || mode == kSpiral || mode == kMtDelay;
+            const bool history = mode == kSpiral || mode == kMtDelay;
             if (beatSec <= 0.01) {
                 beatSec = 0.5;
             }
@@ -383,7 +396,7 @@ class BeatFx {
     }
 
     void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
-        const double d = smoothDelay(periodSec * m_sr);
+        const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
         double dry, send, fb, wet;
         // 0 -> 50 % : l'echo monte jusqu'a -6 dB ; 50 -> 100 % : le son d'origine part et
         // l'echo prend toute la place (gel, ou longue queue pour le Low Cut Echo)
@@ -411,10 +424,33 @@ class BeatFx {
                 wet = 0.5 + 0.5 * u;
             }
         }
+        double memory = 1.0;
+        if (mode != kSpiral && !m_inTail) {
+            const double fade = 0.003 * m_sr;
+            if (m_since < d) {
+                // premier BEAT apres l'appui : tout entre, la musique reste entiere. Une queue
+                // encore audible du ON precedent s'efface en 5 ms.
+                m_memory = std::max(0.0, m_memory - 1.0 / (0.005 * m_sr));
+                fb = 0.0; // elle ne rentre pas dans la nouvelle boucle
+                send = std::min(1.0, m_since / fade);
+                dry = 1.0;
+            } else {
+                // le beat ramasse revient : plein volume tout de suite, son attaque reste nette
+                m_memory = m_firstBeat ? 1.0 : std::min(1.0, m_memory + 1.0 / fade);
+                m_firstBeat = false;
+                if (m_since < d + fade) {
+                    const double k = 1.0 - (m_since - d) / fade; // raccord de la boucle
+                    send += (1.0 - send) * k;
+                    dry += (1.0 - dry) * k;
+                }
+            }
+            memory = m_memory;
+            m_since += 1.0;
+        }
         const double in[2] = {xl, xr};
         double outv[2];
         for (int c = 0; c < 2; ++c) {
-            const double v = m_delay[c].read(d);
+            const double v = m_delay[c].read(d) * memory;
             double s = in[c] * send;
             if (mode == kLowCutEcho) {
                 s = m_hp[c].process(s);
@@ -582,9 +618,12 @@ class BeatFx {
                 sum[c] += amp * d;
             }
         }
-        const double g = 1.0 / std::sqrt(1.0 + kJetNorm * wet * wet);
-        yl = (in[0] + wet * comp * sum[0]) * g;
-        yr = (in[1] + wet * comp * sum[1]) * g;
+        // (23 dec. au soir : « trop faible a 100 % ») la musique recule un peu dans le haut du
+        // bouton pour laisser passer l'effet, et le volume est rendu
+        const double dry = 1.0 - kJetDry * L * L;
+        const double g = (1.0 + kJetMakeup * L * L) / std::sqrt(1.0 + kJetNorm * wet * wet);
+        yl = (in[0] * dry + wet * comp * sum[0]) * g;
+        yr = (in[1] * dry + wet * comp * sum[1]) * g;
     }
 
     void roll(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
@@ -683,9 +722,11 @@ class BeatFx {
     double kMobiusGain = 0.03;
     // reglages calibres hors ligne contre Virtual DJ
     static constexpr int kJetVoices = 3;
-    double kJetWet = 1.0;
-    double kJetFb = 0.72;
-    double kJetNorm = 0.8;
+    double kJetWet = 1.4;
+    double kJetFb = 0.84;
+    double kJetNorm = 0.7;
+    double kJetDry = 0.5;
+    double kJetMakeup = 0.4;
     double kSpiralBoost = 2.2;
     double kTransTrimDb = -1.6;
 
@@ -714,6 +755,9 @@ class BeatFx {
     bool m_jetDown = false;
     double m_jetGain = 1.0;
     int m_jetHold = 0;
+    double m_since = 0.0;   // ECHO : echantillons depuis le dernier ON
+    double m_memory = 1.0;  // ECHO : 0 = ce qui date d'avant l'appui reste muet
+    bool m_firstBeat = false;
     double m_jetGainCoef = 0.02;
     double m_delaySmooth = -1;
     double m_freePos = 0;

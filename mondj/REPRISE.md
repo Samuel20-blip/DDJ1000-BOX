@@ -274,3 +274,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Idees du projet lewinfox/earshot (MIT) : courbes de LEVEL/DEPTH du flanger et du trans ; aucun code copie.
 - Casque : TRANS, FLANGER, PHASER, PITCH s'entendent au CUE sur le vrai DDJ ; ECHO, REVERB, ENIGMA JET non.
 - SUITE : les stems (demande du DJ, il en a assez des effets).
+
+## 23 dec. 20 h 30 (v89 : mapping deploye ; moteur PRET mais PAS pousse, le DJ veut ajouter d'autres choses)
+- Approuves : FILTER, DUB ECHO, FLANGER, TRANS. Ne plus y toucher.
+- PITCH : l'arrondi au demi-ton est button_parameter1 (on ecrivait dans parameter3) ; courbe x^1,5.
+- PHASER du Beat FX : 50 % = ancien 100 %, puis resonance ; gain de rattrapage (parametre 6, moteur [Mondj],jet_down = 2).
+- ENIGMA JET : force 5,7 -> ~8,4 dB a 100 %, musique qui recule, volume rendu.
+- ECHO / LOW CUT ECHO : a ON, part vide et ramasse le premier BEAT apres l'appui (comme le pad ECHO OUT).

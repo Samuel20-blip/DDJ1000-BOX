@@ -166,7 +166,7 @@
             if (engine.getValue(slot, "loaded_effect") === E.pitch) {
                 // (22 dec. 22 h 30) meme pitch que le BEAT FX : +/- PITCH_MAX demi-tons, meme courbe
                 engine.setValue(slot, "parameter2", 1);      // plage : 1 octave
-                engine.setValue(slot, "parameter3", 0);      // glissement continu
+                engine.setValue(slot, "button_parameter1", 0);   // glissement continu (pas de demi-tons)
                 engine.setValue(slot, "parameter1", signe * courbePitch(intensite) * PITCH_MAX / 12);
             } else {
                 engine.setParameter(unit, "super1", 0.5 + signe * 0.5 * intensite * intensite);
@@ -318,7 +318,9 @@
     }
     // ENIGMA JET : valeurs BEAT negatives = le son descend, comme Pioneer (-32 ... -1/16, 1/16 ... 32).
     // Seulement si la version compilee connait ce mode ([Mondj],jet_down, a partir du 23 dec.).
-    var JET_DESCEND = engine.getValue("[Mondj]", "jet_down") > 0;
+    // (la valeur est aussi le numero du moteur d'effets : 2 = gain du PHASER)
+    var MOTEUR_FX = engine.getValue("[Mondj]", "jet_down");
+    var JET_DESCEND = MOTEUR_FX > 0;
     var jetBas = false;
     function jetNegatif() { return jetBas && positionNom() === "ENIGMA JET"; }
     function modeMondj() { return jetNegatif() ? 14 : BEAT_FX_COMBO[positionNom()].mondj; }
@@ -374,23 +376,34 @@
         // (la valeur haute resolution est deja lue : on fait ici ce que fait la base)
         P.beatFx.levelMoved = true;
         engine.setParameter(P.beatFxUnit, "mix", mixBfx());
-        if (positionNom() === "FLANGER" && engine.getValue(SLOT_BFX, "loaded_effect") === E.flanger) {
-            var f = reglagesBfx(E.flanger);
-            engine.setParameter(SLOT_BFX, "parameter4", f.parameter4);
-            engine.setParameter(SLOT_BFX, "parameter5", f.parameter5);
+        var vivant = {FLANGER: ["parameter4", "parameter5"], PHASER: ["parameter2", "parameter6"]}[positionNom()];
+        var effV = positionNom() === "FLANGER" ? E.flanger : E.phaser;
+        if (vivant && engine.getValue(SLOT_BFX, "loaded_effect") === effV) {
+            var f = reglagesBfx(effV);
+            vivant.forEach(function(k) {
+                if (f[k] !== undefined) { engine.setParameter(SLOT_BFX, k, f[k]); }
+            });
         }
     };
     // FLANGER du BEAT FX (23 dec. : « trop faible, et graduel de 0 a 100 % ») : le dosage ET la
     // resonance montent avec LEVEL/DEPTH. 50 % = le maximum d'avant ; 100 % = bien plus marque.
     // Le pad FLANGER garde ses reglages (REGLAGES).
     function mixBfx() {
-        return positionNom() === "FLANGER" ? Math.sin(Math.PI / 2 * Math.min(1, 2 * niveauBfx)) : niveauBfx;
+        return positionNom() === "FLANGER" || positionNom() === "PHASER" ? Math.sin(Math.PI / 2 * Math.min(1, 2 * niveauBfx)) : niveauBfx;
     }
     function reglagesBfx(eff) {
-        if (eff !== E.flanger) { return REGLAGES[eff]; }
+        if (eff !== E.flanger && eff !== E.phaser) { return REGLAGES[eff]; }
         var r = {};
         Object.keys(REGLAGES[eff]).forEach(function(k) { r[k] = REGLAGES[eff][k]; });
         var haut = Math.max(0, niveauBfx - 0.5);
+        if (eff === E.phaser) {
+            // (23 dec. : « plus comme le flanger, encore trop bas a 100 % ») 50 % = le 100 %
+            // d'avant ; ensuite la resonance monte. Le gain rend le volume que les creux enlevent
+            // (parametre 6, moteur du 23 dec. au soir ; le pad reste sans gain)
+            r.parameter2 = 0.72 + 0.46 * haut;
+            if (MOTEUR_FX >= 2) { r.parameter6 = Math.min(1, 2 * niveauBfx); }
+            return r;
+        }
         r.parameter4 = 0.2 + 0.4 * niveauBfx + 0.4 * haut;      // resonance : 0,2 -> 0,4 -> 0,8
         r.parameter5 = 0.7 + 0.6 * haut;                        // melange : 0,7 -> 1
         return r;
@@ -1052,6 +1065,10 @@
             }
             return;
         }
+        if (positionNom() === "PITCH") {           // l'effet se charge apres le script : on redit tout
+            if (engine.getValue(SLOT_BFX, "loaded_effect") === E.pitch) { appliquerPitch(); }
+            return;
+        }
         var eff = effetDePad();
         if (!eff) { return; }
         if (engine.getValue(SLOT_BFX, "loaded_effect") !== eff) {
@@ -1135,7 +1152,9 @@
         }
         engine.setParameter(P.beatFxUnit, "mix", 1);
         engine.setValue(SLOT_BFX, "parameter2", 1);            // plage : 1 octave
-        engine.setValue(SLOT_BFX, "parameter3", 0);            // glissement continu
+        // glissement continu. (23 dec. : l'arrondi au demi-ton est un BOUTON de l'effet ; on ecrivait
+        // dans parameter3, qui n'existe pas : rien ne bougeait avant 31,6 % du knob)
+        engine.setValue(SLOT_BFX, "button_parameter1", 0);
         // courbe douce (21 dec., retour : trop sensible) : presque rien autour de la
         // position de depart, la hauteur monte surtout dans le dernier tiers du knob
         if (pitchMontant()) {
@@ -1151,7 +1170,7 @@
     // panneau BEAT FX) : [Skin],mondj_pitch_haut = 0 monte et descend, 1 monte seulement
     var PITCH_HAUT_MAX = 5;     // demi-tons au maximum (mode +)
     var PITCH_MAX = 5;          // demi-tons au maximum de chaque cote (mode ±)
-    function courbePitch(x) { return Math.pow(Math.max(0, Math.min(1, x)), 2); }
+    function courbePitch(x) { return Math.pow(Math.max(0, Math.min(1, x)), 1.5); }
     function pitchMontant() { return engine.getValue("[Skin]", "mondj_pitch_haut") > 0; }
     engine.makeConnection("[Skin]", "mondj_pitch_haut", function() {
         if (P.beatFx.position !== null && positionNom() === "PITCH") {

@@ -92,6 +92,27 @@ TEST_F(MondjMoteurTest, EffetsSains) {
             }
         }
     }
+    // ECHO a 100 % : ce qui jouait avant l'appui ne ressort pas ; le beat d'apres se repete.
+    {
+        mondjfx::BeatFx fx;
+        fx.init(44100);
+        const auto energie = [&](int de, int a, float niveau, bool on) {
+            double somme = 0;
+            for (int b = de; b < a; ++b) {
+                std::fill(in.begin(), in.end(), niveau);
+                fx.process(in.data(), out.data(), kFrames, 1, 1.0, 1.0, 0.5, -1.0, on);
+                for (const float v : out) {
+                    somme += std::abs(v);
+                }
+            }
+            return somme / ((a - de) * kFrames * 2);
+        };
+        energie(0, 200, 0.5f, false);                   // avant l'appui
+        EXPECT_LT(energie(0, 200, 0.0f, true), 1.0e-3); // ON sur du silence : rien ne revient
+        energie(0, 200, 0.0f, false);
+        energie(0, 86, 0.5f, true);                  // ON : ce beat-la est ramasse
+        EXPECT_GT(energie(0, 200, 0.0f, true), 0.3); // et se repete
+    }
     for (const double ratio : {1.0, 1.335, 0.749}) {
         mondjfx::PitchDsp pitch;
         pitch.init(44100);
