@@ -197,7 +197,7 @@ ColumnCache::ColumnCache() {
 
     // Used in BaseTrackTableModel() along with a later setColumns() call.
     // ColumnCache is initialized before the preferences, so slotSetKeySortOrder is called
-    // again if DlgPrefKey sets the [Library]. key_notation CO to a value other than
+    // again if DlgPrefLibrary sets the [Library]. key_notation CO to a value other than
     // KeyUtils::CUSTOM as Mixxx is starting.
 }
 

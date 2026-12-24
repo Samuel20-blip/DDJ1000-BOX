@@ -6653,6 +6653,18 @@ vous permettant ainsi d&apos;ajuster la tonalité afin de produire une mixage ha
 <context>
     <name>DlgPrefLibrary</name>
     <message>
+        <source>Key display:</source>
+        <translation>Affichage de la tonalité :</translation>
+    </message>
+    <message>
+        <source>Traditional</source>
+        <translation>Classique</translation>
+    </message>
+    <message>
+        <source>traditional</source>
+        <translation>classique</translation>
+    </message>
+    <message>
         <source>Export Library to Engine DJ...</source>
         <translation>Exporter la bibliothèque vers Engine DJ...</translation>
     </message>

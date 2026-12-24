@@ -37,7 +37,6 @@
 #include "preferences/dialog/dlgprefbroadcast.h"
 #endif // __BROADCAST__
 
-#include "preferences/dialog/dlgprefkey.h"
 #include "preferences/dialog/dlgprefrecord.h"
 #include "preferences/dialog/dlgprefreplaygain.h"
 
@@ -238,9 +237,7 @@ DlgPreferences::DlgPreferences(
 
     // DDJ-1000BOX (24 dec.) : cle en main. Couleurs, Effets, Battement et Tonalite n'ont plus de page ;
     // leurs moteurs gardent les reglages enregistres (ou les valeurs par defaut).
-    // La notation de la tonalite est chargee par cette page : on la cree sans la montrer.
-    auto* pKeyPage = new DlgPrefKey(this, m_pConfig);
-    pKeyPage->hide();
+    // La notation de la tonalite se choisit dans Bibliotheque.
 
     addPageWidget(PreferencesPage(
                           new DlgPrefReplayGain(this, m_pConfig),

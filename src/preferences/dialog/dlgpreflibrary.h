@@ -70,12 +70,14 @@ class DlgPrefLibrary : public DlgPreferencePage, public Ui::DlgPrefLibraryDlg  {
 
   private:
     void populateDirList();
+    void applyKeyNotation();
     void setLibraryFont(const QFont& font);
     void resetLibraryFont();
     void updateSearchLineEditHistoryOptions();
     void setSeratoMetadataEnabled(bool shouldSyncTrackMetadata);
 
     QStandardItemModel m_dirListModel;
+    QComboBox* m_pKeyNotation;
     UserSettingsPointer m_pConfig;
     std::shared_ptr<Library> m_pLibrary;
     bool m_bAddedDirectory;

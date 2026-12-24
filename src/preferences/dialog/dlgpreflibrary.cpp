@@ -1,17 +1,22 @@
 #include "preferences/dialog/dlgpreflibrary.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QFontDialog>
 #include <QFontMetrics>
+#include <QLabel>
+#include <QMap>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QtGlobal>
+#include <algorithm>
 #include <initializer_list>
 
+#include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "defs_urls.h"
 #include "library/basetracktablemodel.h"
@@ -22,6 +27,8 @@
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "moc_dlgpreflibrary.cpp"
+#include "preferences/keydetectionsettings.h"
+#include "track/keyutils.h"
 #include "util/desktophelper.h"
 #include "widget/wsearchlineedit.h"
 
@@ -181,6 +188,19 @@ DlgPrefLibrary::DlgPrefLibrary(
     for (QWidget* pWidget : hidden) {
         pWidget->hide();
     }
+    // Key notation: Camelot, traditional or both
+    m_pKeyNotation = new QComboBox(this);
+    m_pKeyNotation->addItem(QStringLiteral("Camelot + ") + tr("traditional") +
+                    QStringLiteral(" : 8A (Am)"),
+            QStringLiteral(KEY_NOTATION_LANCELOT_AND_TRADITIONAL));
+    m_pKeyNotation->addItem(QStringLiteral("Camelot : 8A"),
+            QStringLiteral(KEY_NOTATION_LANCELOT));
+    m_pKeyNotation->addItem(tr("Traditional") + QStringLiteral(" : Am"),
+            QStringLiteral(KEY_NOTATION_TRADITIONAL));
+    const int keyRow = gridLayout_track_table_view->rowCount();
+    gridLayout_track_table_view->addWidget(new QLabel(tr("Key display:"), this), keyRow, 0);
+    gridLayout_track_table_view->addWidget(m_pKeyNotation, keyRow, 1, 1, -1);
+
 #ifdef __ENGINEPRIME__
     auto* pExportEngine = new QPushButton(tr("Export Library to Engine DJ..."), this);
     connect(pExportEngine, &QPushButton::clicked, this, [this] {
@@ -196,6 +216,19 @@ DlgPrefLibrary::DlgPrefLibrary(
 
     // Initialize the controls after all slots have been connected
     slotUpdate();
+    applyKeyNotation();
+}
+
+void DlgPrefLibrary::applyKeyNotation() {
+    const auto notation = KeyUtils::keyNotationFromString(
+            m_pKeyNotation->currentData().toString());
+    QMap<mixxx::track::io::key::ChromaticKey, QString> names;
+    for (int i = mixxx::track::io::key::C_MAJOR; i <= mixxx::track::io::key::B_MINOR; ++i) {
+        const auto key = static_cast<mixxx::track::io::key::ChromaticKey>(i);
+        names[key] = KeyUtils::keyToString(key, notation);
+    }
+    KeyUtils::setNotation(names);
+    ControlObject::set(kKeyNotationConfigKey, static_cast<double>(notation));
 }
 
 DlgPrefLibrary::~DlgPrefLibrary() = default;
@@ -270,6 +303,7 @@ void DlgPrefLibrary::populateDirList() {
 }
 
 void DlgPrefLibrary::slotResetToDefaults() {
+    m_pKeyNotation->setCurrentIndex(0);
     checkBox_library_scan->setChecked(false);
     spinbox_history_track_duplicate_distance->setValue(
             kHistoryTrackDuplicateDistanceDefault);
@@ -305,6 +339,9 @@ void DlgPrefLibrary::slotResetToDefaults() {
 
 void DlgPrefLibrary::slotUpdate() {
     populateDirList();
+    // unknown or former notations fall back to the first entry (both)
+    m_pKeyNotation->setCurrentIndex(std::max(0,
+            m_pKeyNotation->findData(KeyDetectionSettings(m_pConfig).getKeyNotation())));
     checkBox_library_scan->setChecked(m_pConfig->getValue(
             kRescanOnStartupConfigKey, false));
     checkBox_library_scan_summary->setChecked(m_pConfig->getValue(
@@ -548,6 +585,8 @@ void DlgPrefLibrary::slotSeratoMetadataExportClicked(bool checked) {
 }
 
 void DlgPrefLibrary::slotApply() {
+    KeyDetectionSettings(m_pConfig).setKeyNotation(m_pKeyNotation->currentData().toString());
+    applyKeyNotation();
     m_pConfig->set(kRescanOnStartupConfigKey,
             ConfigValue((int)checkBox_library_scan->isChecked()));
 

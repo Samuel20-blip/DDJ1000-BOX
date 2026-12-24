@@ -4,27 +4,21 @@
 
 #include "analyzer/analyzertrack.h"
 #include "analyzer/constants.h"
-#if defined __KEYFINDER__
 #include "analyzer/plugins/analyzerkeyfinder.h"
-#endif
-#include "analyzer/plugins/analyzerqueenmarykey.h"
 #include "proto/keys.pb.h"
 #include "track/keyfactory.h"
 #include "track/track.h"
 
 namespace {
 constexpr int excludeFirstChannelMask = 0x1;
+// written in the key version of tracks analyzed by the former Queen Mary analyzer
+const QString kQueenMaryPluginId = QStringLiteral("qm-keydetector");
 } // namespace
 
 // static
 QList<mixxx::AnalyzerPluginInfo> AnalyzerKey::availablePlugins() {
-    QList<mixxx::AnalyzerPluginInfo> analyzers;
-    // First one below is the default
-    analyzers.push_back(mixxx::AnalyzerQueenMaryKey::pluginInfo());
-#if defined __KEYFINDER__
-    analyzers.push_back(mixxx::AnalyzerKeyFinder::pluginInfo());
-#endif
-    return analyzers;
+    // DDJ-1000BOX (24 dec.) : KeyFinder seulement, plus de choix (Queen Mary retire)
+    return {mixxx::AnalyzerKeyFinder::pluginInfo()};
 }
 
 // static
@@ -62,17 +56,8 @@ bool AnalyzerKey::initialize(const AnalyzerTrack& track,
     m_bPreferencesFastAnalysisEnabled = m_keySettings.getFastAnalysis();
     m_bPreferencesReanalyzeEnabled = m_keySettings.getReanalyzeWhenSettingsChange();
 
-    const auto plugins = availablePlugins();
-    if (!plugins.isEmpty()) {
-        m_pluginId = defaultPlugin().id();
-        QString pluginId = m_keySettings.getKeyPluginId();
-        for (const auto& info : plugins) {
-            if (info.id() == pluginId) {
-                m_pluginId = pluginId; // configured Plug-In available
-                break;
-            }
-        }
-    }
+    // The plugin stored in old settings files is ignored on purpose.
+    m_pluginId = defaultPlugin().id();
 
     qDebug() << "AnalyzerKey preference settings:"
              << "\nPlugin:" << m_pluginId
@@ -96,27 +81,12 @@ bool AnalyzerKey::initialize(const AnalyzerTrack& track,
 
     DEBUG_ASSERT(!m_pPlugin);
     if (bShouldAnalyze) {
-        if (m_pluginId == mixxx::AnalyzerQueenMaryKey::pluginInfo().id()) {
-            m_pPlugin = std::make_unique<mixxx::AnalyzerQueenMaryKey>();
-#if defined __KEYFINDER__
-        } else if (m_pluginId == mixxx::AnalyzerKeyFinder::pluginInfo().id()) {
-            m_pPlugin = std::make_unique<mixxx::AnalyzerKeyFinder>();
-#endif
+        m_pPlugin = std::make_unique<mixxx::AnalyzerKeyFinder>();
+        if (m_pPlugin->initialize(mixxx::audio::SampleRate(m_sampleRate))) {
+            qDebug() << "Key calculation started with plugin" << m_pluginId;
         } else {
-            // This must not happen, because we have already verified above
-            // that the PlugInId is valid
-            DEBUG_ASSERT(false);
-        }
-
-        if (m_pPlugin) {
-            if (m_pPlugin->initialize(mixxx::audio::SampleRate(m_sampleRate))) {
-                qDebug() << "Key calculation started with plugin" << m_pluginId;
-            } else {
-                qDebug() << "Key calculation will not start.";
-                m_pPlugin.reset();
-                bShouldAnalyze = false;
-            }
-        } else {
+            qDebug() << "Key calculation will not start.";
+            m_pPlugin.reset();
             bShouldAnalyze = false;
         }
     }
@@ -125,10 +95,7 @@ bool AnalyzerKey::initialize(const AnalyzerTrack& track,
 
 bool AnalyzerKey::shouldAnalyze(TrackPointer pTrack) const {
     bool bPreferencesFastAnalysisEnabled = m_keySettings.getFastAnalysis();
-    QString pluginID = m_keySettings.getKeyPluginId();
-    if (pluginID.isEmpty()) {
-        pluginID = defaultPlugin().id();
-    }
+    const QString pluginID = defaultPlugin().id();
 
     const Keys keys = pTrack->getKeys();
     if (keys.getGlobalKey() != mixxx::track::io::key::INVALID) {
@@ -145,6 +112,10 @@ bool AnalyzerKey::shouldAnalyze(TrackPointer pTrack) const {
             // sane, re-analyzing will do nothing.
             qDebug() << "Keys version/sub-version unchanged since previous analysis. Not analyzing.";
             return false;
+        }
+        if (subVersion.contains(kQueenMaryPluginId)) {
+            // Replaced by KeyFinder. Keys from tags, other software or the user are kept.
+            return true;
         }
         if (!m_bPreferencesReanalyzeEnabled) {
             qDebug() << "Track has previous key detection result that is not up"

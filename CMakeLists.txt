@@ -1256,7 +1256,6 @@ add_library(
   src/analyzer/analyzertrack.cpp
   src/analyzer/analyzerwaveform.cpp
   src/analyzer/plugins/analyzerqueenmarybeats.cpp
-  src/analyzer/plugins/analyzerqueenmarykey.cpp
   src/analyzer/plugins/analyzersoundtouchbeats.cpp
   src/analyzer/plugins/buffering_utils.cpp
   src/analyzer/trackanalysisscheduler.cpp
@@ -1622,8 +1621,6 @@ add_library(
   src/preferences/dialog/dlgpreferencesdlg.ui
   src/preferences/dialog/dlgprefinterface.cpp
   src/preferences/dialog/dlgprefinterfacedlg.ui
-  src/preferences/dialog/dlgprefkey.cpp
-  src/preferences/dialog/dlgprefkeydlg.ui
   src/preferences/dialog/dlgpreflibrary.cpp
   src/preferences/dialog/dlgpreflibrarydlg.ui
   src/preferences/dialog/dlgprefmixer.cpp
@@ -4569,7 +4566,6 @@ add_library(
   # lib/qm-dsp/base/SincWindow.cpp
   lib/qm-dsp/dsp/chromagram/Chromagram.cpp
   lib/qm-dsp/dsp/chromagram/ConstantQ.cpp
-  lib/qm-dsp/dsp/keydetection/GetKeyMode.cpp
   # lib/qm-dsp/dsp/mfcc/MFCC.cpp
   lib/qm-dsp/dsp/onsets/DetectionFunction.cpp
   lib/qm-dsp/dsp/onsets/PeakPicking.cpp
