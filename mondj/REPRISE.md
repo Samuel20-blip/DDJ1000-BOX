@@ -346,3 +346,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   extraits v100, choix A (m_jetMusic 0, m_jetSweep 4,5) ou B (0,4 / 3) a mettre dans le .h. Rien pousse.
 - 0 h 19 : ENIGMA JET version B ADOPTEE (« unique, on ne touche plus »). SPIRAL : bonne piste, couper les mids et les attaques ; extraits v101
   A (m_spinOct 3,0 / m_spinCut -9) ou B (2,4 / -18, valeurs du .h). Rien pousse.
+- 0 h 23 : SPIRAL A ADOPTEE (« une tornade, vraiment genial », m_spinOct 3,0 / m_spinCut -9). Tous les Beat FX approuves sur extraits -> pousse et compile (v102).
+  Ensuite : bouton REC (plan approuve), puis stems.

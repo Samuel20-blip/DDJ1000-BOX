@@ -347,7 +347,7 @@ class BeatFx {
     }
 
     double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
-    double m_spinOct = 2.4, m_spinCut = -18.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
+    double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
     void setSpeed(double speed) {
