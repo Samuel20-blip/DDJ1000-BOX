@@ -459,8 +459,8 @@ class BeatFx {
             fb = 0.35 + 0.20 * v;
         } else {
             u = (L - 0.5) / 0.5;
-            wet = 0.6 + 0.3 * u;
-            fb = 0.55 + 0.40 * std::sqrt(u) * (0.35 + 0.65 * u);
+            wet = 0.6 + 0.15 * u; // (23 h 48 : « a 100 % ca part en couille »)
+            fb = 0.55 + 0.25 * u; // 100 % : -1,9 dB par temps
         }
         const double memory = captureFirstBeat(d, dry, send, fb);
         const double in[2] = {xl, xr};

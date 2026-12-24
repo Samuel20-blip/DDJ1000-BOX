@@ -326,3 +326,6 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 23 h 50 : son test (deck arrete, un coup de CUE) refait hors ligne : l'ancien Beat FX ECHO rendait -6,7 dB puis -3,4/temps contre -4,4 puis -5,2 pour le
   pad, et -22 dB a 100 % (le son n'entrait plein que le 1er beat apres ON). NOUVEAU echo() : a 50 % identique au pad ECHO (ecart -120 dB), envoi toujours
   plein, garde-fou de boucle. Commite, PAS POUSSE : attend son oreille (extraits 1 et 2) puis son go pour compiler. Banc : banc-echo-pad.cpp.
+- 23 h 48 : il n'entend AUCUNE difference entre les 3 parties de l'extrait 1 -> ma simulation ne reproduit pas ce qu'il entend. 100 % trop fort :
+  baisse (retour 0,80, dosage 0,75). Mapping TEMPORAIRE v96-essai envoye sur son PC : au demarrage de l'enregistrement du mix (deck 1 charge, arrete),
+  il joue seul pad ECHO + CUE puis Beat FX + 2 CUE et arrete l'enregistrement. A REMPLACER ENSUITE par la version du depot.
