@@ -392,3 +392,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 14 h 49 : KEYFINDER SEULEMENT (Queen Mary tonalite efface ; qm-dsp reste pour les BATTEMENTS, ne pas y toucher). Les chansons dont la tonalite vient de Queen Mary (sous-version « qm-keydetector ») sont refaites a la prochaine analyse ; les tonalites des tags ou saisies a la main restent. Affichage de la tonalite : choix dans Bibliotheque (les deux / Camelot / classique, defaut les deux). Page Tonalite effacee. NON COMPILE, NON POUSSE.
 - 14 h 52 : affichage de la tonalite : Camelot par defaut, classique au choix (plus de « les deux »).
 - 14 h 54 : GO compiler la version « menus », il teste, puis fait sa longue seance.
+- Version 668 (run 51656721439, f5a1627) compilee, 7/7 tests MonDJ. A installer et tester par lui, puis longue seance.
