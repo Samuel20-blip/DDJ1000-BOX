@@ -186,18 +186,7 @@ void WMainMenuBar::initialize() {
     connect(this, &WMainMenuBar::internalLibraryScanActive, pLibraryRescan, &QAction::setDisabled);
     pLibraryMenu->addAction(pLibraryRescan);
 
-#ifdef __ENGINEPRIME__
-    //: "Engine DJ" must not be translated
-    QString exportTitle = tr("E&xport Library to Engine DJ");
-    QString exportText = tr("Export the library to the Engine DJ format");
-    auto* pLibraryExport = new QAction(exportTitle, this);
-    pLibraryExport->setStatusTip(exportText);
-    pLibraryExport->setWhatsThis(buildWhatsThis(exportTitle, exportText));
-    pLibraryExport->setCheckable(false);
-    connect(pLibraryExport, &QAction::triggered, this, &WMainMenuBar::exportLibrary);
-    pLibraryMenu->addAction(pLibraryExport);
-#endif
-
+    // DDJ-1000BOX : « Exporter vers Engine DJ » est dans Preferences > Bibliotheque
     pLibraryMenu->addSeparator();
 
     QString createPlaylistTitle = tr("Create &New Playlist");

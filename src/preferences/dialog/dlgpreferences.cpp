@@ -28,9 +28,7 @@
 #endif // __VINYLCONTROL__
 
 #include "preferences/dialog/dlgprefautodj.h"
-#include "preferences/dialog/dlgprefcolors.h"
 #include "preferences/dialog/dlgprefdeck.h"
-#include "preferences/dialog/dlgprefeffects.h"
 #include "preferences/dialog/dlgprefinterface.h"
 #include "preferences/dialog/dlgprefmixer.h"
 #include "preferences/dialog/dlgprefwaveform.h"
@@ -39,7 +37,6 @@
 #include "preferences/dialog/dlgprefbroadcast.h"
 #endif // __BROADCAST__
 
-#include "preferences/dialog/dlgprefbeats.h"
 #include "preferences/dialog/dlgprefkey.h"
 #include "preferences/dialog/dlgprefrecord.h"
 #include "preferences/dialog/dlgprefreplaygain.h"
@@ -208,12 +205,6 @@ DlgPreferences::DlgPreferences(
     }
 
     addPageWidget(PreferencesPage(
-                          new DlgPrefColors(this, m_pConfig, pLibrary),
-                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
-            tr("Colors"),
-            "ic_preferences_colors.svg");
-
-    addPageWidget(PreferencesPage(
                           new DlgPrefDeck(this, m_pConfig),
                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
             tr("Decks"),
@@ -224,12 +215,6 @@ DlgPreferences::DlgPreferences(
                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
             tr("Mixer"),
             "ic_preferences_crossfader.svg");
-
-    addPageWidget(PreferencesPage(
-                          new DlgPrefEffects(this, m_pConfig, pEffectsManager),
-                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
-            tr("Effects"),
-            "ic_preferences_effects.svg");
 
     addPageWidget(PreferencesPage(
                           new DlgPrefAutoDJ(this, m_pConfig),
@@ -251,17 +236,12 @@ DlgPreferences::DlgPreferences(
             tr("Recording"),
             "ic_preferences_recording.svg");
 
-    addPageWidget(PreferencesPage(
-                          new DlgPrefBeats(this, m_pConfig),
-                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
-            tr("Beat Detection"),
-            "ic_preferences_bpmdetect.svg");
+    // DDJ-1000BOX (24 dec.) : cle en main. Couleurs, Effets, Battement et Tonalite n'ont plus de page ;
+    // leurs moteurs gardent les reglages enregistres (ou les valeurs par defaut).
+    // La notation de la tonalite est chargee par cette page : on la cree sans la montrer.
+    auto* pKeyPage = new DlgPrefKey(this, m_pConfig);
+    pKeyPage->hide();
 
-    addPageWidget(PreferencesPage(
-                          new DlgPrefKey(this, m_pConfig),
-                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
-            tr("Key Detection"),
-            "ic_preferences_keydetect.svg");
     addPageWidget(PreferencesPage(
                           new DlgPrefReplayGain(this, m_pConfig),
                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),

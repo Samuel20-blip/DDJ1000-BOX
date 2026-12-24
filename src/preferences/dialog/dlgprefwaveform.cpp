@@ -1,6 +1,7 @@
 #include "preferences/dialog/dlgprefwaveform.h"
 
 #include <QMetaEnum>
+#include <initializer_list>
 
 #include "control/controlpushbutton.h"
 #include "library/dao/analysisdao.h"
@@ -276,6 +277,41 @@ DlgPrefWaveform::DlgPrefWaveform(
     stemOutlineOpacitySpinBox->hide();
     stemDisplayModeComboBox->hide();
 #endif
+
+    // DDJ-1000BOX (24 dec.) : seulement l'essentiel (zoom, hauteur, grille, avertissement de fin) ;
+    // le reste garde ses reglages.
+    const std::initializer_list<QWidget*> hidden = {useWaveformCheckBox,
+            frameRateLabel,
+            frameRateSlider,
+            frameRateSpinBox,
+            playMarkerPositionLabel,
+            playMarkerPositionSlider,
+            visualGainLabel_global,
+            visualGainLabel_low,
+            visualGainLabel_mid,
+            visualGainLabel_high,
+            lowVisualGain,
+            midVisualGain,
+            highVisualGain,
+            marker_hints_label,
+            untilMarkShowBeatsCheckBox,
+            untilMarkShowTimeCheckBox,
+            untilMarkAlignLabel,
+            untilMarkAlignComboBox,
+            untilMarkTextPointSizeLabel,
+            untilMarkTextPointSizeSpinBox,
+            untilMarkTextHeightLimitLabel,
+            untilMarkTextHeightLimitComboBox,
+            requiresGLSLLabel,
+            overview_gain_label,
+            overview_scale_normalize,
+            overview_scale_allReplayGain,
+            caching_groupbox,
+            opengl_status_groupbox};
+    for (QWidget* pWidget : hidden) {
+        pWidget->hide();
+    }
+    mainLayout->addStretch(1);
 
     setScrollSafeGuardForAllInputWidgets(this);
 }
@@ -619,7 +655,6 @@ void DlgPrefWaveform::updateEnableUntilMark() {
     untilMarkTextPointSizeSpinBox->setEnabled(beatsOrTimeEnabled);
     untilMarkTextHeightLimitLabel->setEnabled(beatsOrTimeEnabled);
     untilMarkTextHeightLimitComboBox->setEnabled(beatsOrTimeEnabled);
-    requiresGLSLLabel->setVisible(!enabled && useWaveformCheckBox->isChecked());
 }
 
 void DlgPrefWaveform::updateWaveformGeneralOptionsEnabled() {

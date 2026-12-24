@@ -1,5 +1,8 @@
 #include "controllers/dlgprefcontrollers.h"
 
+#include <QMap>
+#include <initializer_list>
+
 #include "control/controlproxy.h"
 #include "controllers/controller.h"
 #include "controllers/controllermanager.h"
@@ -13,6 +16,23 @@
 
 namespace {
 const QString kAppGroup = QStringLiteral("[App]");
+
+// DDJ-1000BOX : les ports internes (ecrans des jogs, ports virtuels) et les appareils de
+// l'ordinateur (souris, clavier...) n'interessent pas un DJ. Un appareil HID ou USB compte
+// seulement s'il est active comme controleur.
+bool isDjController(const Controller& controller) {
+    const QString name = controller.getName();
+    for (const auto& word : {QLatin1String("Screens"),
+                 QLatin1String("loopMIDI"),
+                 QLatin1String("Midi Through"),
+                 QLatin1String("Microsoft")}) {
+        if (name.contains(word, Qt::CaseInsensitive)) {
+            return false;
+        }
+    }
+    return controller.isOpen() ||
+            controller.getDataRepresentationProtocol() == DataRepresentationProtocol::MIDI;
+}
 } // namespace
 
 DlgPrefControllers::DlgPrefControllers(DlgPreferences* pPreferences,
@@ -31,6 +51,14 @@ DlgPrefControllers::DlgPrefControllers(DlgPreferences* pPreferences,
     setupUi(this);
     // Create text color for the cue mode link "?" to the manual
     createLinkColor();
+
+    m_pStatusLabel = new QLabel(this);
+    m_pStatusLabel->setTextFormat(Qt::RichText);
+    m_pStatusLabel->setWordWrap(true);
+    verticalLayout->insertWidget(0, m_pStatusLabel);
+    m_pShowAll = new QCheckBox(tr("Show all devices and mappings (advanced)"), this);
+    verticalLayout->addWidget(m_pShowAll);
+    connect(m_pShowAll, &QCheckBox::toggled, this, &DlgPrefControllers::updateSimpleView);
     setupControllerWidgets();
 
     connect(btnOpenUserMappings, &QPushButton::clicked, this, [this]() {
@@ -196,11 +224,9 @@ void DlgPrefControllers::setupControllerWidgets() {
             m_pControllerManager->getControllerList(false, true);
     if (controllerList.isEmpty()) {
         // If no controllers are available, show the "No controllers available" message.
-        txtNoControllersAvailable->setVisible(true);
+        updateSimpleView();
         return;
     }
-    txtNoControllersAvailable->setVisible(false);
-
     std::sort(controllerList.begin(), controllerList.end(), controllerCompare);
 
     for (auto* pController : std::as_const(controllerList)) {
@@ -258,6 +284,51 @@ void DlgPrefControllers::setupControllerWidgets() {
         temp.setBold(pController->isOpen());
         pControllerTreeItem->setFont(0, temp);
     }
+    updateSimpleView();
+}
+
+void DlgPrefControllers::updateSimpleView() {
+    const bool all = m_pShowAll->isChecked();
+    // name -> connected ; several ports of one device make a single line
+    QMap<QString, bool> controllers;
+    const QList<Controller*> controllerList =
+            m_pControllerManager->getControllerList(false, true);
+    for (const Controller* pController : controllerList) {
+        if (isDjController(*pController)) {
+            bool& connected = controllers[pController->getName()];
+            connected = connected || pController->isOpen();
+        }
+    }
+    QStringList lines;
+    for (auto it = controllers.constBegin(); it != controllers.constEnd(); ++it) {
+        lines << QStringLiteral("<b>%1</b> : <font color='%2'>%3</font>")
+                         .arg(it.key().toHtmlEscaped(),
+                                 it.value() ? QStringLiteral("#33d14a") : QStringLiteral("#8b8e97"),
+                                 it.value() ? tr("connected") : tr("detected, but not enabled"));
+    }
+    m_pStatusLabel->setText(lines.isEmpty()
+                    ? tr("No controller connected. Plug in your controller, then restart.")
+                    : lines.join(QStringLiteral("<br/>")));
+
+    txtNoControllersAvailable->hide(); // replaced by the status label
+    for (QWidget* pWidget : std::initializer_list<QWidget*>{
+                 txtControllersOverview, groupBox_mappings, groupBox_3}) {
+        pWidget->setVisible(all);
+    }
+#ifdef __PORTMIDI__
+    line_midithrough->setVisible(all);
+    checkBox_midithrough->setVisible(all);
+    txt_midithrough->setVisible(all);
+#endif
+    m_pControllersRootItem->setChildIndicatorPolicy(all
+                    ? QTreeWidgetItem::ShowIndicator
+                    : QTreeWidgetItem::DontShowIndicator);
+    for (QTreeWidgetItem* pItem : std::as_const(m_controllerTreeItems)) {
+        pItem->setHidden(!all);
+    }
+    if (all) {
+        m_pDlgPreferences->expandTreeItem(m_pControllersRootItem);
+    }
 }
 
 void DlgPrefControllers::slotHighlightDevice(DlgPrefController* pControllerDlg, bool enabled) {
@@ -275,6 +346,7 @@ void DlgPrefControllers::slotHighlightDevice(DlgPrefController* pControllerDlg, 
     QFont temp = pControllerTreeItem->font(0);
     temp.setBold(enabled);
     pControllerTreeItem->setFont(0, temp);
+    updateSimpleView();
 }
 
 #ifdef __PORTMIDI__

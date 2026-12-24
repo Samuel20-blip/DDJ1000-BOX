@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QCheckBox>
+#include <QLabel>
 #include <memory>
 
 #include "controllers/ui_dlgprefcontrollersdlg.h"
@@ -54,6 +56,8 @@ class DlgPrefControllers : public DlgPreferencePage, public Ui::DlgPrefControlle
     void destroyControllerWidgets();
     void setupControllerWidgets();
     void openLocalFile(const QString& file);
+    /// DDJ-1000BOX: only list DJ controllers, unless "show all devices" is checked
+    void updateSimpleView();
 
     DlgPreferences* m_pDlgPreferences;
     UserSettingsPointer m_pConfig;
@@ -61,6 +65,8 @@ class DlgPrefControllers : public DlgPreferencePage, public Ui::DlgPrefControlle
     QTreeWidgetItem* m_pControllersRootItem;
     QList<DlgPrefController*> m_controllerPages;
     QList<QTreeWidgetItem*> m_controllerTreeItems;
+    QLabel* m_pStatusLabel;
+    QCheckBox* m_pShowAll;
 
     const parented_ptr<ControlProxy> m_pNumDecks;
     const parented_ptr<ControlProxy> m_pNumSamplers;

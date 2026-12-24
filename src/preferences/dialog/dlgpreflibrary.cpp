@@ -6,9 +6,11 @@
 #include <QFontDialog>
 #include <QFontMetrics>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QtGlobal>
+#include <initializer_list>
 
 #include "control/controlproxy.h"
 #include "defs_urls.h"
@@ -162,6 +164,33 @@ DlgPrefLibrary::DlgPrefLibrary(
             &QCheckBox::toggled,
             this,
             &DlgPrefLibrary::slotSyncTrackMetadataToggled);
+
+    // DDJ-1000BOX (24 dec.) : seulement l'essentiel ; le reste garde ses reglages.
+    const std::initializer_list<QWidget*> hidden = {groupBox_AudioFileFormats,
+            groupBox_AudioFileTags,
+            groupBox_Search,
+            groupBox_History,
+            groupBox_cover_art_fetcher,
+            groupBox_settingsDir,
+            checkBox_library_scan_summary,
+            checkBox_edit_metadata_selected_clicked,
+            label_bpm_precision,
+            spinbox_bpm_precision,
+            checkBox_show_rhythmbox,
+            checkBox_show_banshee};
+    for (QWidget* pWidget : hidden) {
+        pWidget->hide();
+    }
+#ifdef __ENGINEPRIME__
+    auto* pExportEngine = new QPushButton(tr("Export Library to Engine DJ..."), this);
+    connect(pExportEngine, &QPushButton::clicked, this, [this] {
+        emit m_pLibrary->exportLibrary();
+    });
+    gridLayout_external_libraries->addWidget(pExportEngine,
+            gridLayout_external_libraries->rowCount(),
+            0,
+            Qt::AlignLeft);
+#endif
 
     setScrollSafeGuardForAllInputWidgets(this);
 

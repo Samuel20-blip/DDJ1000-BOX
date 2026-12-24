@@ -61,7 +61,7 @@ jobs:
               -DLOCALECOMPARE=ON
               -DMAD=ON
               -DMEDIAFOUNDATION=ON
-              -DMODPLUG=ON
+              -DMODPLUG=OFF
               -DQT6=ON
               -DQML=ON
               -DWAVPACK=ON
@@ -260,7 +260,7 @@ jobs:
           -DWARNINGS_FATAL=ON
           -DDEBUG_ASSERTIONS_FATAL=OFF
           -DBATTERY=ON
-          -DBROADCAST=ON
+          -DBROADCAST=OFF
           -DDOWNLOAD_MANUAL=ON
           -DHID=ON
           -DKEYFINDER=ON

@@ -5594,6 +5594,22 @@ Appliquer les paramètres et continuer ?</translation>
 <context>
     <name>DlgPrefControllers</name>
     <message>
+        <source>Show all devices and mappings (advanced)</source>
+        <translation>Afficher tous les appareils et les mappings (avancé)</translation>
+    </message>
+    <message>
+        <source>connected</source>
+        <translation>connecté</translation>
+    </message>
+    <message>
+        <source>detected, but not enabled</source>
+        <translation>détecté, mais pas activé</translation>
+    </message>
+    <message>
+        <source>No controller connected. Plug in your controller, then restart.</source>
+        <translation>Aucun contrôleur branché. Branche ton contrôleur, puis redémarre le logiciel.</translation>
+    </message>
+    <message>
         <location filename="../../src/controllers/dlgprefcontrollers.cpp" line="60"/>
         <source>%1 is a virtual controller that allows to use e.g. the &apos;MIDI for light&apos; mapping.&lt;br/&gt;You need to restart Mixxx in order to enable it.&lt;br/&gt;&lt;b&gt;Note:&lt;/b&gt; mappings meant for physical controllers can cause issues and even render the Mixxx GUI unresponsive when being loaded to %1.</source>
         <extracomment>text enclosed in &lt;b&gt; is bold, &lt;br/&gt; is a linebreak %1 is the placehodler for 'MIDI Through Port'</extracomment>
@@ -6636,6 +6652,10 @@ vous permettant ainsi d&apos;ajuster la tonalité afin de produire une mixage ha
 </context>
 <context>
     <name>DlgPrefLibrary</name>
+    <message>
+        <source>Export Library to Engine DJ...</source>
+        <translation>Exporter la bibliothèque vers Engine DJ...</translation>
+    </message>
     <message>
         <location filename="../../src/preferences/dialog/dlgpreflibrary.cpp" line="140"/>
         <source>See the manual for details</source>
