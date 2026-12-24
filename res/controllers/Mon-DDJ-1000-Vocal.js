@@ -165,6 +165,7 @@
             var slot = "[QuickEffectRack1_[Channel" + deck + "]_Effect1]";
             if (engine.getValue(slot, "loaded_effect") === E.pitch) {
                 // (22 dec. 22 h 30) meme pitch que le BEAT FX : +/- PITCH_MAX demi-tons, meme courbe
+                montrerPotard(unit, slot, v);
                 engine.setValue(slot, "parameter2", 1);      // plage : 1 octave
                 engine.setValue(slot, "button_parameter1", 0);   // glissement continu (pas de demi-tons)
                 engine.setValue(slot, "parameter1", signe * courbePitch(intensite) * PITCH_MAX / 12);
@@ -188,11 +189,25 @@
             var gauche = actif && v < 0.5, droite = actif && v > 0.5;
             var q = FILTRE.qNeutre + (FILTRE.qMax - FILTRE.qNeutre) * Math.min(1, intensite / 0.2)
                 - (FILTRE.qMax - FILTRE.qBout) * Math.max(0, (intensite - 0.7) / 0.3);
+            montrerPotard(unit, slotF, v);
             engine.setValue(slotF, "parameter2", q);
             engine.setValue(slotF, "parameter1", gauche
                 ? FILTRE.lpDebut * Math.pow(FILTRE.lpFin / FILTRE.lpDebut, intensite) : 22050);
             engine.setValue(slotF, "parameter3", droite
                 ? FILTRE.hpDebut * Math.pow(FILTRE.hpFin / FILTRE.hpDebut, intensite) : 13);
+        }
+    }
+    // (23 dec. : « le potard reste colle a droite dans le logiciel ») FILTER et PITCH reglent
+    // l'effet directement, et le potard de la skin (super1) ne suivait plus. On le deplace, apres
+    // avoir detache les parametres de lui : il ne sert plus qu'a l'affichage, le son ne change pas.
+    function montrerPotard(unit, slot, v) {
+        [1, 2, 3].forEach(function(n) {
+            if (engine.getValue(slot, "parameter" + n + "_link_type") !== 0) {
+                engine.setValue(slot, "parameter" + n + "_link_type", 0);
+            }
+        });
+        if (Math.abs(engine.getParameter(unit, "super1") - v) > 0.0005) {
+            engine.setParameter(unit, "super1", v);
         }
     }
     // reglages du FILTER du COLOR FX (Hz, et resonance Q : 0,71 = aucune)
@@ -2520,6 +2535,54 @@
         var r = slipDeBase.apply(P, arguments);
         console.log("[MonDJ] SLIP " + group + " : apres = " + engine.getValue(group, "slip_enabled"));
         return r;
+    };
+
+    // ---- SHIFT + pad FX : temps suivant (23 dec.) ---------------------------------------
+    // Pads dont le temps se choisit dans la skin : SHIFT + pad passe a la valeur suivante, en
+    // boucle, sans jouer l'effet. Les autres pads (rolls...) jouent comme avant avec SHIFT.
+    function cleTempsPad(entree) {
+        if (entree.echoOut) { return "mondj_echoout"; }
+        if (entree.filtreLfo) { return "mondj_lfo"; }
+        if (entree.vinyle) { return "mondj_vinyl_len"; }
+        if (entree.spinback) { return "mondj_spin"; }
+        if (entree.unit === 3) { return ["", "mondj_echo", "mondj_reverb", "mondj_flanger"][entree.slot || 0]; }
+        if (entree.unit === 4 && entree.slot === 1) { return "mondj_phaser"; }
+        return "";
+    }
+    var padTemps = P.pad, tempsTenus = {};
+    P.pad = function(_channel, control, value, status) {
+        var rang = (status & 0x0F) - (P.midiStatus.pads & 0x0F);       // deux canaux par deck
+        var deck = (rang >> 1) + 1, mode = control >> 4, pad = control & 0x07;
+        if (mode === P.mode.padFx1 || mode === P.mode.padFx2) {
+            var id = deck + ":" + mode + ":" + pad;
+            if (!value && tempsTenus[id]) {          // fin d'un SHIFT + pad : rien ne jouait
+                delete tempsTenus[id];
+                return;
+            }
+            var cle = value && (rang & 1) ? cleTempsPad(P.padFx[mode][control & 0x08 ? 1 : 0][pad]) : "";
+            if (cle) {
+                tempsTenus[id] = true;
+                var n = (Math.round(engine.getValue("[Skin]", cle)) + 1) % clicsSkin[cle];
+                engine.setValue("[Skin]", cle, n);
+                journal("SHIFT + pad : " + cle + " = " + n);
+                return;
+            }
+        }
+        return padTemps.apply(P, arguments);
+    };
+
+    // ---- Journal du fader 4 (23 dec. : il s'est leve puis baisse tout seul) --------------
+    var initFader4 = P.init;
+    P.init = function() {
+        initFader4.apply(P, arguments);
+        var note = engine.getParameter("[Channel4]", "volume");
+        engine.makeConnection("[Channel4]", "volume", function() {
+            var v = engine.getParameter("[Channel4]", "volume");
+            if (Math.abs(v - note) >= 0.05) {
+                journal("FADER 4 : " + Math.round(note * 100) + " % -> " + Math.round(v * 100) + " %");
+                note = v;
+            }
+        });
     };
 
     // ---- Boucle 1/2X et 2X (IN / OUT pendant une boucle) --------------------------------

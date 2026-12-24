@@ -281,3 +281,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - PHASER du Beat FX : 50 % = ancien 100 %, puis resonance ; gain de rattrapage (parametre 6, moteur [Mondj],jet_down = 2).
 - ENIGMA JET : force 5,7 -> ~8,4 dB a 100 %, musique qui recule, volume rendu.
 - ECHO / LOW CUT ECHO : a ON, part vide et ramasse le premier BEAT apres l'appui (comme le pad ECHO OUT).
+
+## 23 dec. 20 h 50 (v90 : mapping deploye ; moteur v89 toujours PAS pousse)
+- PITCH et PHASER approuves. SHIFT + pad FX a temps reglable = valeur suivante, en boucle (sans jouer l'effet).
+- Potard COLOR FX : FILTER / PITCH deplacent de nouveau super1 (affichage), parametres detaches de lui.
+- Journal « FADER 4 » (il s'est leve puis baisse seul : poussiere probable, le code n'y touche pas).
+- Rolls des pads : deja des slip rolls (confirme par le DJ). Il trouve le retour de la musique agressant, surtout
+  apres un 1/16 et en enchainant les pads. PROPOSE, pas approuve : retour sur le temps + fondu.
