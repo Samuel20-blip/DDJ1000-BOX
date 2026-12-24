@@ -38,7 +38,6 @@ class SkinLoader : public QObject {
     void slotNumMicsChanged(double numMics);
 
   private:
-    QString pickResizableSkin(const QString& oldSkin) const;
     SkinPointer skinFromDirectory(const QDir& dir) const;
 
     UserSettingsPointer m_pConfig;

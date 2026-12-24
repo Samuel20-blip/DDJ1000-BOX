@@ -393,3 +393,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 14 h 52 : affichage de la tonalite : Camelot par defaut, classique au choix (plus de « les deux »).
 - 14 h 54 : GO compiler la version « menus », il teste, puis fait sa longue seance.
 - Version 668 (run 51656721439, f5a1627) compilee, 7/7 tests MonDJ. A installer et tester par lui, puis longue seance.
+- 15 h 19 : 668 testee et approuvee par lui (jogs, spins, menus, controleurs, bibliotheque, bouton Engine). Skin verrouillee : le logiciel charge toujours MonDJ (LateNight seulement en secours), choix de skin et agrandissement caches dans Interface. AVANT : une installation neuve ou « Retablir les defauts » dans Interface mettait LateNight ! NON COMPILE, NON POUSSE : partira avec les corrections de sa longue seance.

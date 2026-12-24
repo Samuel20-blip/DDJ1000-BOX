@@ -235,6 +235,11 @@ DlgPrefInterface::DlgPrefInterface(
                 slotSetTooltips();
             });
 
+    // DDJ-1000BOX (24 dec.) : une seule skin, et pas d'agrandissement qui deforme les panneaux
+    groupBoxSkinOptions->hide();
+    labelScaleFactor->hide();
+    spinBoxScaleFactor->hide();
+
     setScrollSafeGuardForAllInputWidgets(this);
 
     slotUpdate();

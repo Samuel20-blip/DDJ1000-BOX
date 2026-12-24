@@ -19,6 +19,12 @@ namespace skin {
 
 using legacy::LegacySkin;
 
+namespace {
+const QString kMondjSkinName = QStringLiteral("MonDJ");
+// only if the MonDJ skin is missing or damaged, so that a window still opens
+const QString kFallbackSkinName = QStringLiteral("LateNight");
+} // namespace
+
 SkinLoader::SkinLoader(UserSettingsPointer pConfig)
         : m_pConfig(pConfig),
           m_spinnyCoverControlsCreated(false),
@@ -88,33 +94,15 @@ SkinPointer SkinLoader::getSkin(const QString& skinName) const {
 }
 
 SkinPointer SkinLoader::getConfiguredSkin() const {
-    QString configSkin = m_pConfig->getValueString(ConfigKey("[Config]", "ResizableSkin"));
-
-    // If we don't have a skin defined, we might be migrating from 1.11 and
-    // should pick the closest-possible skin.
-    if (configSkin.isEmpty()) {
-        QString oldSkin = m_pConfig->getValueString(ConfigKey("[Config]", "Skin"));
-        if (!oldSkin.isEmpty()) {
-            configSkin = pickResizableSkin(oldSkin);
-        }
-    }
-
-    // Pick default skin otherwise
-    if (configSkin.isEmpty()) {
-        configSkin = getDefaultSkinName();
-    }
-
-    // Try to load the desired skin
-    DEBUG_ASSERT(!configSkin.isEmpty());
-    SkinPointer pSkin = getSkin(configSkin);
+    // DDJ-1000BOX (24 dec.) : toujours la skin MonDJ ; celle du fichier de reglages est ignoree.
+    SkinPointer pSkin = getSkin(kMondjSkinName);
     if (pSkin && pSkin->isValid()) {
         return pSkin;
     }
-    qWarning() << "Failed to find configured skin" << configSkin;
+    qWarning() << "Failed to find skin" << kMondjSkinName;
 
     // Fallback to default skin as last resort
-    const QString defaultSkinName = getDefaultSkinName();
-    DEBUG_ASSERT(!defaultSkinName.isEmpty());
+    const QString defaultSkinName = kFallbackSkinName;
     pSkin = getSkin(defaultSkinName);
     VERIFY_OR_DEBUG_ASSERT(pSkin && pSkin->isValid()) {
         qWarning() << "Can't find default skin" << defaultSkinName;
@@ -125,7 +113,7 @@ SkinPointer SkinLoader::getConfiguredSkin() const {
 }
 
 QString SkinLoader::getDefaultSkinName() const {
-    return "LateNight";
+    return kMondjSkinName;
 }
 
 QWidget* SkinLoader::loadConfiguredSkin(QWidget* pParent,
@@ -155,7 +143,7 @@ QWidget* SkinLoader::loadConfiguredSkin(QWidget* pParent,
 
     // If the skin exists but failed to load, try to fall back to the default skin.
     if (pLoadedSkin == nullptr) {
-        const QString defaultSkinName = getDefaultSkinName();
+        const QString defaultSkinName = kFallbackSkinName;
         if (defaultSkinName == pSkin->name()) {
             qCritical() << "Configured skin " << pSkin->name()
                         << " failed to load, no fallback available (it already "
@@ -197,19 +185,6 @@ LaunchImage* SkinLoader::loadLaunchImage(QWidget* pParent) const {
     }
 
     return pLaunchImage;
-}
-
-QString SkinLoader::pickResizableSkin(const QString& oldSkin) const {
-    if (oldSkin.contains("latenight", Qt::CaseInsensitive)) {
-        return "LateNight";
-    }
-    if (oldSkin.contains("deere", Qt::CaseInsensitive)) {
-        return "Deere";
-    }
-    if (oldSkin.contains("shade", Qt::CaseInsensitive)) {
-        return "Shade";
-    }
-    return QString();
 }
 
 SkinPointer SkinLoader::skinFromDirectory(const QDir& dir) const {
