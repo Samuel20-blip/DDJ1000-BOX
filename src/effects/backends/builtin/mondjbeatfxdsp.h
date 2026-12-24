@@ -132,8 +132,10 @@ struct DelayLine {
 
 class BeatFx {
   public:
+    // Reserve la memoire. Mixxx construit les effets AVANT d'ouvrir la carte de son, toujours a
+    // 96000 Hz : la vraie vitesse arrive avec le premier bloc, voir setSampleRate().
     void init(double sampleRate) {
-        m_sr = sampleRate;
+        m_initRate = sampleRate;
         const int big = static_cast<int>(sampleRate * kMaxSeconds) + 8;
         for (int c = 0; c < 2; ++c) {
             m_delay[c].init(big);
@@ -144,6 +146,28 @@ class BeatFx {
                 line.init(static_cast<int>(sampleRate * 0.012) + 8);
             }
         }
+        setSampleRate(sampleRate);
+        reset();
+    }
+
+    double sampleRate() const {
+        return m_sr;
+    }
+
+    // (23 dec. 23 h 53 : « c'est l'ecart entre les echos ») Les effets gardaient 96000 Hz alors
+    // que la musique jouait a 44100 : tous les temps etaient 2,18 fois trop longs. Aucune
+    // allocation si la vitesse est plus basse que celle de init() (cas normal).
+    void setSampleRate(double sampleRate) {
+        if (sampleRate > m_initRate) {
+            init(sampleRate);
+            return;
+        }
+        m_sr = sampleRate;
+        // TRANS (« super, on n'y touche plus ») et le bruit de vinyle du pad ont ete approuves a
+        // l'oreille avec l'ancienne vitesse : ils gardent exactement ce son-la.
+        m_srOreille = sampleRate * (96000.0 / 44100.0);
+        m_delaySmooth = -1;
+        m_spiralDelay = -1.0;
         m_spiralCoef = 1.0 - std::exp(-1.0 / (0.10 * sampleRate));
         m_spiralLpCoef = 1.0 - std::exp(-2.0 * kPi * 5000.0 / sampleRate);
         m_jetEnvUp = 1.0 - std::exp(-1.0 / (0.020 * sampleRate));
@@ -155,7 +179,6 @@ class BeatFx {
         m_echoDown = 1.0 - std::exp(-1.0 / (0.002 * sampleRate));
         m_echoUp = 1.0 - std::exp(-1.0 / (0.15 * sampleRate));
         configureFilters();
-        reset();
     }
 
     void reset() {
@@ -266,6 +289,7 @@ class BeatFx {
         const double onTarget = on ? 1.0 : 0.0;
         const double periodSec = beats * beatSec;
         const double framesPerBeat = beatSec * m_sr;
+        const double posStep = 1.0 / (beatSec * (mode == kTrans ? m_srOreille : m_sr));
         for (int i = 0; i < frames; ++i) {
             m_levelSmooth += (level - m_levelSmooth) * levelCoef;
             const double L = m_levelSmooth;
@@ -275,9 +299,9 @@ class BeatFx {
             // position musicale de cet echantillon (temps), pour les effets cales
             double pos;
             if (beatPos >= 0) {
-                pos = beatPos + i / framesPerBeat;
+                pos = beatPos + i * posStep;
             } else {
-                pos = m_freePos + i / framesPerBeat;
+                pos = m_freePos + i * posStep;
             }
             if (m_tailActive && !on) {
                 // queue : on fait tourner l'effet sans entree, et on l'ajoute au son
@@ -373,9 +397,9 @@ class BeatFx {
             m_hiss[c] += ((rnd() * 2.0 - 1.0) - m_hiss[c]) * cut;
         }
         // craquements : ~9 par seconde a vitesse normale
-        if (rnd() < 9.0 * v / m_sr) {
+        if (rnd() < 9.0 * v / m_srOreille) {
             m_crackAmp = (0.06 + 0.26 * rnd() * rnd()) * (rnd() < 0.5 ? -1.0 : 1.0);
-            m_crackLen = std::max(8, static_cast<int>((0.0004 + 0.0012 * rnd()) * m_sr / std::max(0.25, v)));
+            m_crackLen = std::max(8, static_cast<int>((0.0004 + 0.0012 * rnd()) * m_srOreille / std::max(0.25, v)));
             m_crackPos = 0;
             m_crackSide = rnd();
         }
@@ -386,7 +410,7 @@ class BeatFx {
             ++m_crackPos;
         }
         // grondement leger (tour du disque a 33 tours)
-        m_rumblePhase += 0.55 * v / m_sr;
+        m_rumblePhase += 0.55 * v / m_srOreille;
         if (m_rumblePhase > 1.0) {
             m_rumblePhase -= 1.0;
         }
@@ -449,17 +473,17 @@ class BeatFx {
         const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
         // (23 dec. 23 h 42 : « un coup de CUE sur le kick, le pad et le Beat FX sont bien
         // differents ») 50 % = EXACTEMENT le pad ECHO : tout le son entre, TOUT LE TEMPS (plus
-        // seulement pendant le premier beat), retour 0,55, dosage 0,6. Au-dela, ca dure et
+        // seulement pendant le premier beat), retour 0,55, dosage 1 (lu sur son PC). Au-dela, ca dure et
         // ressort de plus en plus.
         double dry = 1.0, send = 1.0, fb, wet;
         double u = 0.0;
         if (L <= 0.5) {
             const double v = L / 0.5;
-            wet = 0.6 * std::sin(0.5 * kPi * v);
+            wet = std::sin(0.5 * kPi * v);
             fb = 0.35 + 0.20 * v;
         } else {
             u = (L - 0.5) / 0.5;
-            wet = 0.6 + 0.15 * u; // (23 h 48 : « a 100 % ca part en couille »)
+            wet = 1.0; // (23 h 48 : « a 100 % ca part en couille »)
             fb = 0.55 + 0.25 * u; // 100 % : -1,9 dB par temps
         }
         const double memory = captureFirstBeat(d, dry, send, fb);
@@ -584,7 +608,7 @@ class BeatFx {
             g = 0.5 - 0.5 * std::cos(kPi * (ph - 1.0 + edge) / edge);
         }
         const double target = dbToGain(3.0 * L) * g * depth + dbToGain(3.0 * L) * (1.0 - depth);
-        m_gateGain += (target - m_gateGain) * (1.0 - std::exp(-1.0 / (0.0007 * m_sr)));
+        m_gateGain += (target - m_gateGain) * (1.0 - std::exp(-1.0 / (0.0007 * m_srOreille)));
         yl = xl * m_gateGain;
         yr = xr * m_gateGain;
     }
@@ -782,6 +806,8 @@ class BeatFx {
   private:
     unsigned m_coefTick = 0;
     double m_sr = 44100;
+    double m_initRate = 44100;
+    double m_srOreille = 96000;
     DelayLine m_delay[2];
     Biquad m_hp[2];
     Biquad m_peak[2];

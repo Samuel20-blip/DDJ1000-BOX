@@ -97,6 +97,9 @@ void MondjBeatFxEffect::processChannel(
         }
         return;
     }
+    if (pState->fx.sampleRate() != sr) {
+        pState->fx.setSampleRate(sr);
+    }
     double beatSec = 60.0 / std::max(40.0, m_pBpm ? m_pBpm->value() : 128.0);
     if (groupFeatures.beat_length.has_value() && groupFeatures.beat_length->seconds > 0.05) {
         beatSec = groupFeatures.beat_length->seconds;

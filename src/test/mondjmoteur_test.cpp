@@ -12,6 +12,7 @@
 
 #include "control/controlobject.h"
 #include "effects/backends/builtin/mondjbeatfxdsp.h"
+#include "effects/backends/builtin/mondjbeatfxeffect.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
 #include "test/signalpathtest.h"
 
@@ -128,6 +129,34 @@ TEST_F(MondjMoteurTest, EffetsSains) {
             }
         }
     }
+}
+
+// Mixxx construit les effets a 96000 Hz puis joue a 44100 : l'echo doit revenir pile sur le temps
+// (panne des versions jusqu'a 642 : 2,18 fois trop tard).
+TEST_F(MondjMoteurTest, EchoRevientSurLeTemps) {
+    constexpr int kFrames = 512;
+    MondjBeatFxState etat(mixxx::EngineParameters(mixxx::audio::SampleRate(96000), 4096));
+    MondjBeatFxEffect effet; // sans parametres : ECHO, 1/2 temps, LEVEL 50 %, ON
+    const mixxx::EngineParameters audio(mixxx::audio::SampleRate(44100), kFrames);
+    GroupFeatureState deck;
+    deck.beat_length = {60.0 / 132.0, 1.0};
+    std::vector<float> in(kFrames * 2);
+    std::vector<float> out(kFrames * 2);
+    int retour = -1;
+    for (int b = 0; b < 100 && retour < 0; ++b) {
+        std::fill(in.begin(), in.end(), 0.0f);
+        if (b == 0) {
+            std::fill(in.begin() + 400, in.begin() + 500, 0.5f);
+        }
+        effet.processChannel(&etat, in.data(), out.data(), audio, EffectEnableState::Enabled, deck);
+        for (int i = 0; i < kFrames && b > 0; ++i) {
+            if (std::abs(out[2 * i]) > 0.1f) {
+                retour = b * kFrames + i - 200;
+                break;
+            }
+        }
+    }
+    EXPECT_NEAR(retour, 0.5 * 60.0 / 132.0 * 44100.0, 3.0);
 }
 
 // Slip allume, deck arrete : un deplacement garde sa place quand on eteint le slip.

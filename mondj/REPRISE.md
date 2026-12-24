@@ -329,3 +329,11 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 23 h 48 : il n'entend AUCUNE difference entre les 3 parties de l'extrait 1 -> ma simulation ne reproduit pas ce qu'il entend. 100 % trop fort :
   baisse (retour 0,80, dosage 0,75). Mapping TEMPORAIRE v96-essai envoye sur son PC : au demarrage de l'enregistrement du mix (deck 1 charge, arrete),
   il joue seul pad ECHO + CUE puis Beat FX + 2 CUE et arrete l'enregistrement. A REMPLACER ENSUITE par la version du depot.
+
+## 23 dec. 23 h 58 : LA CAUSE (enregistrement sur son PC, essai automatique)
+- Pad : retour a 20046 echantillons (1 temps a 132). Beat FX 642 : 43636 = le meme temps a 96000 Hz. Mixxx construit les effets a 96000 Hz
+  (engineeffect.cpp, kInitalSampleRate) ; BeatFx gardait cette valeur. TOUS les temps x 2,18 depuis toujours : ECHO, LOW CUT ECHO, MT DELAY,
+  SPIRAL (muette a 4 temps), ENIGMA JET (« ne suit pas le temps »), MOBIUS, ROLL. Mes extraits, eux, tournaient a 44100.
+- Corrige : setSampleRate() au premier bloc ; test bloquant EchoRevientSurLeTemps. TRANS et vinyle gardent expres l'ancien son (approuves a l'oreille).
+  PITCH a le meme defaut (mondjpitchdsp.h) mais il est approuve tel quel : ne pas toucher sans lui en parler.
+- Le dosage reel de l'unite du pad est 1 (pas 0,6) : ECHO a 50 % = dosage 1, retour 0,55. Commite, PAS POUSSE.
