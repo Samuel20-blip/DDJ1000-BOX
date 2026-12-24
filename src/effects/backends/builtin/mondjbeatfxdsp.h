@@ -449,13 +449,13 @@ class BeatFx {
             const double u = L / 0.5;
             wet = 0.9 * std::sin(0.5 * kPi * u);
             fb = 0.45 + 0.23 * u;
-            send = 1.0 - 0.4 * u; // apres le beat ramasse, le reste entre un peu moins fort
         } else {
             const double u = (L - 0.5) / 0.5;
             wet = 0.9;
             fb = 0.68 + 0.27 * std::sqrt(u); // 100 % : -0,4 dB par beat, presque une boucle
-            send = 0.6 - 0.35 * u;
         }
+        // apres le beat ramasse, le reste entre moins fort : une note tenue ne s'empile pas
+        send = std::min(1.0, 1.6 * (1.0 - fb));
         const double memory = captureFirstBeat(d, dry, send, fb);
         const double in[2] = {xl, xr};
         double outv[2];
