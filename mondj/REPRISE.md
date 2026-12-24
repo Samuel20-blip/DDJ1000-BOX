@@ -376,3 +376,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - mondjrekordboxlink.h : si le DDJ annonce 0x11 (decroche), Mixxx refait la connexion seul, meme en plein set ; [Mondj],ddj_relie previent le mapping
   (MOTEUR_FX 4). Messages identiques a connexion_ddj.py. Jamais essaye sur le vrai DDJ. Essai propose : debrancher/rebrancher, demarrage a froid.
 - 11 h 19 : PHASER et ENIGMA JET approuves, GO : pousse et compile.
+- 11 h 56 : version 657 OK ; jogs (ecrans) partent du premier coup (avant : ouvrir 2 fois). EFFETS FERMES, NE PLUS TOUCHER.
+  Demande : egaliseur principal (Preferences > Table de mixage) a 16 ou 32 bandes. Plan d'abord.
