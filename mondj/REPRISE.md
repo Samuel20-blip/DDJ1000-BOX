@@ -299,3 +299,11 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - SPIRAL refait : reverberation en boucle au BEAT (avant : 2 BEAT, -15 dB), hauteur qui glisse, ramasse le beat apres
   l'appui. ECHO chaud : abandonne (il aime l'ECHO actuel). Allegement : version a part.
 - Logo : a faire approuver AVANT de l'integrer (installateur, icone, ecran de demarrage).
+
+## 23 dec. 22 h 30 (v93 : code pret, PAS pousse, extraits envoyes au DJ)
+- Son geste : il part l'echo juste AVANT le temps voulu, LEVEL/DEPTH a 50 %, et baisse le fader.
+- ECHO / LOW CUT ECHO : 50 % = pad ECHO OUT (0,9 / retour 0,68) ; musique toujours entiere ; le moteur retient le
+  fader pendant le beat ramasse ([ChannelN],mondj_fader_hold, 2 temps max, securite 2,5 s ; jet_down = 3).
+- SPIRAL : 75 % = ancien 25 %. ENIGMA JET : souffle (kJetAir) qui part et revient une fois par BEAT.
+- Approuves : PHASER, rolls quantizes, logo + icones. NOM : KILOBOX propose, pas encore choisi.
+- Fader 4 du DDJ : fausses valeurs confirmees par le journal (0 -> 5 -> 0 %) ; il va nettoyer au DeoxIT.

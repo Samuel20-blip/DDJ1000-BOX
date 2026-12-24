@@ -84,7 +84,7 @@ TEST_F(MondjMoteurTest, EffetsSains) {
                 fx.process(in.data(), out.data(), kFrames, mode, 1.0, level, 0.47, b * kFrames / 44100.0 / 0.47, true);
                 for (int i = 0; i < kFrames * 2; ++i) {
                     ASSERT_TRUE(std::isfinite(out[i])) << mode;
-                    ASSERT_LT(std::abs(out[i]), 2.0f) << mode;
+                    ASSERT_LT(std::abs(out[i]), 2.5f) << mode; // +souffle de l'ENIGMA JET
                     if (level == 0.0) {
                         ASSERT_NEAR(in[i], out[i], 1.0e-4f) << mode;
                     }
