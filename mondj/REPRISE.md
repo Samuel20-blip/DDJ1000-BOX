@@ -353,3 +353,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - APPROUVES, NE PLUS TOUCHER : ECHO (= pad), LOW CUT ECHO, geste au fader, SPIRAL (« vraiment parfait »). Verifie bit a bit apres les retouches ci-dessous.
 - Extraits v103 a approuver (rien pousse) : ENIGMA JET continue quand le BEAT change (CycleClock) ; MT DELAY m_mtCut A -6 / B -10 dB ;
   MOBIUS suit enfin BEAT (SAW : 1 octave = 1 BEAT, TRI deux fois plus vite). Le rapport SAW/TRI garde la mesure de Virtual DJ.
+- 1 h 22 : MT DELAY B ADOPTE (-10 dB). ENIGMA JET : CycleClock part au temps le plus proche du ON et finit pile sur un multiple du BEAT (ecart 0,001 temps).
+  MOBIUS : BEAT 1 = 8 temps par octave (table), TRI deux fois plus vite. Extraits v104, rien pousse.

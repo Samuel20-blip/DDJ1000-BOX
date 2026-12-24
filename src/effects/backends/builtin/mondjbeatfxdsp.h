@@ -130,38 +130,64 @@ struct DelayLine {
     }
 };
 
-// Horloge d'un mouvement cale sur la musique (24 dec. 0 h 52 : « si je passe de 4 a 8 temps pendant
-// qu'il joue, il doit CONTINUER, pas recommencer au debut »). Compte les cycles sans jamais
-// sauter : quand le BEAT change, le mouvement ralentit ou accelere a partir de l'endroit ou il est
-// rendu, puis se recale en douceur (30 % au plus) pour finir pile sur un temps.
+// Horloge d'un mouvement cale sur la musique.
+// (24 dec. 0 h 52 : « si je passe de 4 a 8 temps pendant qu'il joue, il doit CONTINUER » ;
+// 1 h 22 : « qu'il suive parfaitement le beat »). Le depart est le temps le plus proche du ON, et
+// tous les cycles finissent a un multiple du BEAT compte depuis la. Quand le BEAT change, le
+// mouvement continue d'ou il est rendu et sa vitesse s'ajuste pour finir PILE sur ce multiple.
 struct CycleClock {
-    double count = 0.0;
+    double count = 0.0; // cycles faits ; la fraction est la position dans le mouvement
     double beats = -1.0;
-    double origin = 0.0; // en temps, toujours un nombre entier
+    double origin = 0.0;
+    double fromPos = 0.0, fromCount = 0.0, toPos = 0.0, toCount = 0.0; // raccord en cours
     void restart() {
         beats = -1.0;
     }
     double next(double pos, double newBeats, double framesPerBeat, bool moving) {
         if (beats < 0) {
             beats = newBeats;
-            origin = 0.0;
-            count = std::fmod(pos / beats, 3.0);
-        } else {
-            if (beats != newBeats) {
-                beats = newBeats;
-                origin = std::round(pos - (count - std::floor(count)) * beats);
-            }
-            double step = 1.0 / (beats * framesPerBeat);
-            if (moving) {
-                double err = (pos - origin) / beats - count;
-                err -= std::round(err);
-                step = std::max(step + std::clamp(err, -0.3 * step, 0.3 * step), 0.0);
-            }
-            count += step;
-            if (count >= 3.0) {
-                count -= 3.0;
+            origin = std::round(pos);
+            toPos = origin;
+            toCount = 0.0;
+            fromPos = toPos - 1.0e9;
+            fromCount = toCount - 1.0e9 / beats;
+            count = (pos - origin) / beats;
+            return count;
+        }
+        if (beats != newBeats) {
+            beats = newBeats;
+            fromPos = pos;
+            fromCount = count;
+            const double endCount = std::floor(count) + 1.0;
+            const double endPos = origin + beats * (std::floor((pos - origin) / beats) + 1.0);
+            double best = 1.0e9;
+            for (int k = 0; k < 3; ++k) {
+                for (int n = 0; n < 3; ++n) {
+                    const double time = std::max(1.0e-3, endPos + n * beats - pos);
+                    const double rate = std::max(1.0e-3, endCount + k - count) * beats / time;
+                    // la vitesse la plus proche de la normale, et le plus tot possible
+                    const double cost = std::abs(std::log(rate)) + 0.12 * (k + n);
+                    if (cost < best) {
+                        best = cost;
+                        toPos = endPos + n * beats;
+                        toCount = endCount + k;
+                    }
+                }
             }
         }
+        const bool joining = pos < toPos && fromPos > toPos - 1.0e8;
+        const double rate = joining
+                ? (toCount - fromCount) / std::max(1.0e-3, toPos - fromPos)
+                : 1.0 / beats;
+        double step = rate / framesPerBeat;
+        if (moving) {
+            const double wanted = joining ? fromCount + (pos - fromPos) * rate
+                                          : toCount + (pos - toPos) / beats;
+            double err = wanted - count;
+            err -= std::round(err);
+            step += std::clamp(err, -0.3 * step, 0.3 * step);
+        }
+        count += step;
         return count;
     }
 };
@@ -387,7 +413,7 @@ class BeatFx {
     }
 
     double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
-    double m_mtCut = -6.0; // MT DELAY : baisse des mids et des aigus (dB)
+    double m_mtCut = -10.0; // MT DELAY : baisse des mids et des aigus (dB)
     double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
@@ -751,6 +777,7 @@ class BeatFx {
             m_jetHold = static_cast<int>(0.010 * m_sr); // la memoire du flanger se vide
         }
         double cycle = count / kJetVoices;
+        cycle -= std::floor(cycle);
         if (m_jetDown) {
             cycle = 1.0 - cycle;
         }
@@ -872,9 +899,20 @@ class BeatFx {
     // a la fin d'une octave chaque partiel reprend la place de celui du dessus (pas de saut).
     // Volume des partiels : cloche sur l'echelle des octaves, centree vers 800 Hz.
     void mobius(bool tri, double xl, double xr, double& yl, double& yr, double L, double pos, double beats, double framesPerBeat) {
-        // (24 dec. 0 h 52 : « ils ne repondent pas au temps ») une octave dure un BEAT, TRI deux fois plus vite comme avant (avant : 5 s
-        // et 2,5 s fixes) ; changer le BEAT change la vitesse sans saut
-        const double count = m_mobClock.next(pos, std::max(1.0 / 8.0, tri ? 0.5 * beats : beats), framesPerBeat, m_speed > 0.1);
+        // (24 dec. 0 h 52 : « ils ne repondent pas au temps » ; 1 h 22 : « la vitesse a 8 temps est la
+        // bonne, je la veux sur les temps d'avant ») : BEAT 1 = une octave en 8 temps ; les autres
+        // vont un peu plus vite ou plus lentement. TRI deux fois plus vite que SAW.
+        const double length = beats < 0.1 ? 2.0
+                : beats < 0.2 ? 3.0
+                : beats < 0.4 ? 4.0
+                : beats < 0.9 ? 6.0
+                : beats < 1.5 ? 8.0
+                : beats < 3.0 ? 12.0
+                : beats < 6.0 ? 16.0
+                : beats < 12.0 ? 24.0
+                : beats < 24.0 ? 32.0
+                               : 48.0; // en temps, par octave
+        const double count = m_mobClock.next(pos, tri ? 0.5 * length : length, framesPerBeat, m_speed > 0.1);
         const double before = m_mobPhase;
         m_mobPhase = count - std::floor(count);
         if (m_mobPhase < before - 0.5) {
