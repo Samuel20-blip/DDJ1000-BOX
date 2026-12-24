@@ -375,3 +375,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - PHASER du BEAT FX : cale sur le temps (CycleClock), pics sur les temps meme si le BEAT change. Pad PHASER intact (makeup = 0).
 - mondjrekordboxlink.h : si le DDJ annonce 0x11 (decroche), Mixxx refait la connexion seul, meme en plein set ; [Mondj],ddj_relie previent le mapping
   (MOTEUR_FX 4). Messages identiques a connexion_ddj.py. Jamais essaye sur le vrai DDJ. Essai propose : debrancher/rebrancher, demarrage a froid.
+- 11 h 19 : PHASER et ENIGMA JET approuves, GO : pousse et compile.
