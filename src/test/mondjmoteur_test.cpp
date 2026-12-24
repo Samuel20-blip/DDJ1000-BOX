@@ -17,6 +17,7 @@
 #include "effects/backends/builtin/mondjeq31effect.h"
 #include "effects/backends/effectsbackendmanager.h"
 #include "effects/effectchain.h"
+#include "effects/effectparameterslotbase.h"
 #include "effects/effectslot.h"
 #include "effects/effectsmanager.h"
 #include "effects/visibleeffectslist.h"
