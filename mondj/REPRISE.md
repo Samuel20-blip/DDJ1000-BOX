@@ -348,3 +348,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   A (m_spinOct 3,0 / m_spinCut -9) ou B (2,4 / -18, valeurs du .h). Rien pousse.
 - 0 h 23 : SPIRAL A ADOPTEE (« une tornade, vraiment genial », m_spinOct 3,0 / m_spinCut -9). Tous les Beat FX approuves sur extraits -> pousse et compile (v102).
   Ensuite : bouton REC (plan approuve), puis stems.
+
+## 24 dec. 1 h : version 650 (ba218be) essayee sur le DDJ
+- APPROUVES, NE PLUS TOUCHER : ECHO (= pad), LOW CUT ECHO, geste au fader, SPIRAL (« vraiment parfait »). Verifie bit a bit apres les retouches ci-dessous.
+- Extraits v103 a approuver (rien pousse) : ENIGMA JET continue quand le BEAT change (CycleClock) ; MT DELAY m_mtCut A -6 / B -10 dB ;
+  MOBIUS suit enfin BEAT (SAW : 1 octave = 1 BEAT, TRI deux fois plus vite). Le rapport SAW/TRI garde la mesure de Virtual DJ.

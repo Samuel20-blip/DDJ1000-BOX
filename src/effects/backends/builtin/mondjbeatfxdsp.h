@@ -130,6 +130,42 @@ struct DelayLine {
     }
 };
 
+// Horloge d'un mouvement cale sur la musique (24 dec. 0 h 52 : « si je passe de 4 a 8 temps pendant
+// qu'il joue, il doit CONTINUER, pas recommencer au debut »). Compte les cycles sans jamais
+// sauter : quand le BEAT change, le mouvement ralentit ou accelere a partir de l'endroit ou il est
+// rendu, puis se recale en douceur (30 % au plus) pour finir pile sur un temps.
+struct CycleClock {
+    double count = 0.0;
+    double beats = -1.0;
+    double origin = 0.0; // en temps, toujours un nombre entier
+    void restart() {
+        beats = -1.0;
+    }
+    double next(double pos, double newBeats, double framesPerBeat, bool moving) {
+        if (beats < 0) {
+            beats = newBeats;
+            origin = 0.0;
+            count = std::fmod(pos / beats, 3.0);
+        } else {
+            if (beats != newBeats) {
+                beats = newBeats;
+                origin = std::round(pos - (count - std::floor(count)) * beats);
+            }
+            double step = 1.0 / (beats * framesPerBeat);
+            if (moving) {
+                double err = (pos - origin) / beats - count;
+                err -= std::round(err);
+                step = std::max(step + std::clamp(err, -0.3 * step, 0.3 * step), 0.0);
+            }
+            count += step;
+            if (count >= 3.0) {
+                count -= 3.0;
+            }
+        }
+        return count;
+    }
+};
+
 class BeatFx {
   public:
     // Reserve la memoire. Mixxx construit les effets AVANT d'ouvrir la carte de son, toujours a
@@ -189,6 +225,7 @@ class BeatFx {
             m_peak[c].reset();
             m_bp2[c].reset();
             m_jetHp[c].reset();
+            m_mtTone[c].reset();
             m_spinTop[c].reset();
             m_diff1[c].clear();
             m_diff2[c].clear();
@@ -213,7 +250,8 @@ class BeatFx {
         m_echoIn = 0.0;
         m_echoLoop = 0.0;
         m_echoGain = 1.0;
-        m_jetBeats = -1;
+        m_jetClock.restart();
+        m_mobClock.restart();
         m_jetGain = 1.0;
         m_jetEnv = 0.0;
         m_jetFast = 0.0;
@@ -247,6 +285,8 @@ class BeatFx {
             if (on) {
                 m_since = 0.0;
                 m_firstBeat = true;
+                m_jetClock.restart();
+                m_mobClock.restart();
                 if (!m_tailActive) {
                     m_memory = 0.0;
                 }
@@ -347,6 +387,7 @@ class BeatFx {
     }
 
     double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
+    double m_mtCut = -6.0; // MT DELAY : baisse des mids et des aigus (dB)
     double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
@@ -374,7 +415,7 @@ class BeatFx {
                 break;
             case kEnigmaJet:
             case kEnigmaJetDown:
-                enigma(mode == kEnigmaJetDown, xl, xr, yl, yr, L, pos, beats);
+                enigma(mode == kEnigmaJetDown, xl, xr, yl, yr, L, pos, beats, periodSec / beats * m_sr);
                 break;
             case kSlipRoll:
             case kRoll:
@@ -382,7 +423,7 @@ class BeatFx {
                 break;
             case kMobiusSaw:
             case kMobiusTri:
-                mobius(mode == kMobiusTri, xl, xr, yl, yr, L);
+                mobius(mode == kMobiusTri, xl, xr, yl, yr, L, pos, beats, periodSec / beats * m_sr);
                 break;
             case kVinyl:
                 vinyl(xl, xr, yl, yr, L);
@@ -645,10 +686,12 @@ class BeatFx {
             for (int k = 0; k < 7; ++k) {
                 acc += readTap(m_delay[c], k + 1) * dbToGain(kTapDb[k]);
             }
+            // (24 dec. 0 h 52 : « un peu trop fort dans les mids, peut-etre dans les high »)
+            const double tone = m_mtTone[c].process(acc);
             // queue apres l'arret (21 dec. : finissait sec) : les repetitions se renourrissent
             // et s'eteignent en ~2 s
             m_delay[c].write(in[c] + (m_inTail ? acc * kMtTailFb : 0.0));
-            outv[c] = (in[c] * dry + acc * wet) * mute;
+            outv[c] = (in[c] * dry + tone * wet) * mute;
         }
         yl = outv[0];
         yr = outv[1];
@@ -691,25 +734,23 @@ class BeatFx {
     // et disparait en douceur au bout de sa course (illusion de Shepard ; methode « barberpole »
     // d'Esqueda, Valimaki et Parker, DAFx-15). BEAT = duree d'une octave. LEVEL/DEPTH :
     // l'effet et sa resonance montent ensemble, la musique reste pleine.
-    void enigma(bool down, double xl, double xr, double& yl, double& yr, double L, double pos, double beats) {
+    void enigma(bool down, double xl, double xr, double& yl, double& yr, double L, double pos, double beats, double framesPerBeat) {
         const double in[2] = {xl, xr};
-        // changer BEAT ou le sens deplace le balayage d'un coup : l'effet s'efface un instant,
+        // changer le SENS deplace le balayage d'un coup : l'effet s'efface un instant,
         // change, puis revient (pas de clic)
         beats = std::max(1.0 / 16.0, beats);
-        if (m_jetBeats < 0) {
-            m_jetBeats = beats;
+        if (m_jetClock.beats < 0) {
             m_jetDown = down;
         }
-        const bool change = m_jetBeats != beats || m_jetDown != down;
+        const double count = m_jetClock.next(pos, beats, framesPerBeat, m_speed > 0.1);
+        const bool change = m_jetDown != down;
         m_jetGain += ((change || m_jetHold > 0 ? 0.0 : 1.0) - m_jetGain) * m_jetGainCoef;
         m_jetHold = std::max(0, m_jetHold - 1);
         if (change && m_jetGain < 0.002) {
-            m_jetBeats = beats;
             m_jetDown = down;
             m_jetHold = static_cast<int>(0.010 * m_sr); // la memoire du flanger se vide
         }
-        double cycle = pos / (m_jetBeats * kJetVoices);
-        cycle -= std::floor(cycle);
+        double cycle = count / kJetVoices;
         if (m_jetDown) {
             cycle = 1.0 - cycle;
         }
@@ -726,8 +767,7 @@ class BeatFx {
         // volume de la musique (silence = pas de souffle) et passe aussi dans le flanger.
         const double level = 0.5 * (std::abs(xl) + std::abs(xr));
         m_jetEnv += (level - m_jetEnv) * (level > m_jetEnv ? m_jetEnvUp : m_jetEnvDown);
-        double b = pos / m_jetBeats;
-        b -= std::floor(b);
+        const double b = count - std::floor(count);
         const double swell = 0.5 - 0.5 * std::cos(2.0 * kPi * b); // 0 au temps, 1 au milieu
         const double fc = 350.0 * std::exp2(4.2 * swell);         // 350 Hz -> 6,4 kHz -> 350 Hz
         const double f1 = 2.0 * std::sin(kPi * std::min(0.2, fc / m_sr));
@@ -831,11 +871,13 @@ class BeatFx {
     // MOBIUS : ton de Shepard. 8 partiels a l'octave au-dessus de 75 Hz qui montent ensemble ;
     // a la fin d'une octave chaque partiel reprend la place de celui du dessus (pas de saut).
     // Volume des partiels : cloche sur l'echelle des octaves, centree vers 800 Hz.
-    void mobius(bool tri, double xl, double xr, double& yl, double& yr, double L) {
-        const double periode = tri ? kMobiusTriSec : kMobiusSawSec;
-        m_mobPhase += 1.0 / (periode * m_sr);
-        if (m_mobPhase >= 1.0) {
-            m_mobPhase -= 1.0;
+    void mobius(bool tri, double xl, double xr, double& yl, double& yr, double L, double pos, double beats, double framesPerBeat) {
+        // (24 dec. 0 h 52 : « ils ne repondent pas au temps ») une octave dure un BEAT, TRI deux fois plus vite comme avant (avant : 5 s
+        // et 2,5 s fixes) ; changer le BEAT change la vitesse sans saut
+        const double count = m_mobClock.next(pos, std::max(1.0 / 8.0, tri ? 0.5 * beats : beats), framesPerBeat, m_speed > 0.1);
+        const double before = m_mobPhase;
+        m_mobPhase = count - std::floor(count);
+        if (m_mobPhase < before - 0.5) {
             for (int k = kMobPartials - 1; k > 0; --k) {
                 m_mobOsc[k] = m_mobOsc[k - 1];
             }
@@ -866,8 +908,6 @@ class BeatFx {
 
   public:
     // MOBIUS (mesure sur Virtual DJ)
-    double kMobiusSawSec = 5.0;
-    double kMobiusTriSec = 2.5;
     double kMobCentreOct = 4.3;   // 75 Hz * 2^4.3 ~ 1,5 kHz (21 dec. : trop etouffe a 800 Hz)
     double kMobLargeurOct = 1.4;
     double kMobiusGain = 0.03;
@@ -886,6 +926,7 @@ class BeatFx {
             m_hp[c].setHighPass(350.0, 0.707, m_sr);
             m_peak[c].setPeak(450.0, 0.9, 5.0, m_sr);
             m_bp2[c].setHighShelf(4000.0, 12.0, m_sr);
+            m_mtTone[c].setHighShelf(420.0, m_mtCut, m_sr);
             m_jetHp[c].setHighPass(500.0, 0.6, m_sr);
             m_spinTop[c].setHighShelf(900.0, m_spinCut, m_sr);
         }
@@ -906,7 +947,7 @@ class BeatFx {
     DelayLine m_jet[2][kJetVoices];
     double m_jetLp[2][kJetVoices] = {};
     double m_jetLpCoef = 0.6;
-    double m_jetBeats = -1;
+    CycleClock m_jetClock, m_mobClock;
     bool m_jetDown = false;
     double m_jetGain = 1.0;
     int m_jetHold = 0;
@@ -921,6 +962,7 @@ class BeatFx {
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
     Biquad m_jetHp[2];
+    Biquad m_mtTone[2];
     Biquad m_spinTop[2];
     double m_spinFast = 0.0, m_spinSlow = 0.0;
     double m_jetFast = 0.0;
