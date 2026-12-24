@@ -7,9 +7,9 @@ namespace mixxx {
 
 ScreensaverManager::ScreensaverManager(UserSettingsPointer pConfig, QObject* pParent)
         : QObject(pParent), m_pConfig(pConfig) {
-    m_inhibitScreensaver =
-            pConfig->getValue(ConfigKey("[Config]", "InhibitScreensaver"),
-                    mixxx::preferences::ScreenSaver::On);
+    // DDJ-1000BOX (24 dec.) : jamais d'economiseur ni d'ecran qui s'eteint pendant une soiree,
+    // meme si un ancien reglage le permettait.
+    m_inhibitScreensaver = mixxx::preferences::ScreenSaver::On;
     pConfig->setValue(ConfigKey("[Config]", "InhibitScreensaver"), m_inhibitScreensaver);
     if (m_inhibitScreensaver == mixxx::preferences::ScreenSaver::On) {
         mixxx::ScreenSaverHelper::inhibit();
