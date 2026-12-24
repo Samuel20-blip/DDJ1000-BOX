@@ -75,7 +75,7 @@ TEST_F(MondjMoteurTest, EffetsSains) {
             in[2 * i + 1] = static_cast<float>(0.5 * std::sin(2 * 3.14159265 * 1500.0 * t));
         }
     };
-    for (const int mode : {5, 6, 14}) {
+    for (const int mode : {0, 1, 3, 5, 6, 14}) {
         for (const double level : {0.0, 0.5, 1.0}) {
             mondjfx::BeatFx fx;
             fx.init(44100);

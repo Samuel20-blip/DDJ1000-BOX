@@ -1563,7 +1563,20 @@
     // beatlooproll_<taille>_activate de Mixxx, qui s'empilent. 3/4 et 3/2 n'en ont pas.
     var TAILLES_ROLL = [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
     var rollDeBase = P.padRoll;
+    // (23 dec. 21 h 36) toujours quantizes : si QUANTIZE est eteint, on l'allume juste le temps de
+    // lancer la boucle (le moteur la place tout de suite), puis on le remet. Hot cues et le reste
+    // suivent encore le bouton.
     function commandeRoll(deck, beats, value) {
+        var g = groupe(deck);
+        var force = value && !engine.getValue(g, "quantize");
+        if (force) { engine.setValue(g, "quantize", 1); }
+        try {
+            commandeRollBrute(deck, beats, value);
+        } finally {
+            if (force) { engine.setValue(g, "quantize", 0); }
+        }
+    }
+    function commandeRollBrute(deck, beats, value) {
         if (TAILLES_ROLL.indexOf(beats) === -1) {
             rollDeBase.call(P, deck, beats, value);
         } else {

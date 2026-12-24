@@ -293,3 +293,9 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - SHIFT + pad FX et potard COLOR FX approuves.
 - ROLLS des pads : au relachement, retour au prochain demi-temps (ROLL_GRILLE, ROLL_AVANCE) ; un autre roll pendant
   l'attente prend la suite. A FAIRE si encore sec : fondu ~30 ms au retour (moteur).
+
+## 23 dec. 21 h 45 (v92)
+- Rolls approuves. Toujours quantizes au depart, meme QUANTIZE eteint (commandeRoll).
+- SPIRAL refait : reverberation en boucle au BEAT (avant : 2 BEAT, -15 dB), hauteur qui glisse, ramasse le beat apres
+  l'appui. ECHO chaud : abandonne (il aime l'ECHO actuel). Allegement : version a part.
+- Logo : a faire approuver AVANT de l'integrer (installateur, icone, ecran de demarrage).

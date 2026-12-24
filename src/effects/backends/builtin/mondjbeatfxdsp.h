@@ -11,8 +11,8 @@
 //               les echos s'eteignent lentement (~0,7 dB/s).
 //  MT DELAY     7 repetitions rapprochees (1/4 du BEAT), -6,5 a -13 dB, pas de retour ;
 //               plus fort vers 100 %, silence complet a 100 %.
-//  SPIRAL       repetitions diffuses avec resonance 300-600 Hz ; a 100 % la boucle tient
-//               puis s'eteint (~5 dB/s).
+//  SPIRAL       (refait le 23 dec., facon Pioneer, voir spiral()) reverberation en boucle au
+//               BEAT, hauteur qui glisse quand le BEAT change.
 //  TRANS        (refait le 23 dec., facon Pioneer, voir trans()) ouvert la 1re moitie de chaque
 //               BEAT a 100 %, +3 dB quand c'est ouvert ; doux en bas du bouton.
 //  ENIGMA JET   (refait le 23 dec., facon Pioneer, voir enigma()) flanger qui monte sans fin.
@@ -143,6 +143,8 @@ class BeatFx {
                 line.init(static_cast<int>(sampleRate * 0.012) + 8);
             }
         }
+        m_spiralCoef = 1.0 - std::exp(-1.0 / (0.10 * sampleRate));
+        m_spiralLpCoef = 1.0 - std::exp(-2.0 * kPi * 5000.0 / sampleRate);
         m_jetGainCoef = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
         configureFilters();
@@ -166,6 +168,8 @@ class BeatFx {
         m_delaySmooth = -1;
         m_freePos = 0;
         m_gateGain = 1;
+        m_spiralDelay = -1.0;
+        m_spiralLp[0] = m_spiralLp[1] = 0.0;
         m_since = 0.0;
         m_memory = 0.0;
         m_firstBeat = false;
@@ -195,7 +199,7 @@ class BeatFx {
         const bool tailMode = mode == kEcho || mode == kLowCutEcho || mode == kSpiral ||
                 mode == kMtDelay;
         if (on != m_wasOn) {
-            // ECHO et LOW CUT ECHO (23 dec., comme le pad ECHO OUT) : a ON, l'echo part vide et
+            // ECHO, LOW CUT ECHO et SPIRAL (23 dec., comme le pad ECHO OUT) : a ON, l'echo part vide et
             // ramasse au complet le premier BEAT joue APRES l'appui, meme a 100 %.
             // Compte des echantillons depuis ce ON : rien de plus vieux ne ressort.
             if (on) {
@@ -218,7 +222,7 @@ class BeatFx {
         // eteint et fondu termine : la memoire enregistre, le son passe tel quel
         if (!on && m_onGain <= 1e-4 && !m_tailActive) {
             m_onGain = 0.0;
-            const bool history = mode == kSpiral || mode == kMtDelay;
+            const bool history = mode == kMtDelay;
             if (beatSec <= 0.01) {
                 beatSec = 0.5;
             }
@@ -395,37 +399,10 @@ class BeatFx {
         return m_delaySmooth;
     }
 
-    void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
-        const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
-        double dry, send, fb, wet;
-        // 0 -> 50 % : l'echo monte jusqu'a -6 dB ; 50 -> 100 % : le son d'origine part et
-        // l'echo prend toute la place (gel, ou longue queue pour le Low Cut Echo)
-        if (L <= 0.5) {
-            dry = 1.0;
-            send = 1.0;
-            fb = 0.5;
-            wet = L;
-        } else {
-            const double u = (L - 0.5) / 0.5;
-            dry = 1.0 - u;
-            if (mode == kEcho) {
-                send = 1.0 - u;
-                fb = 0.5 + 0.5 * u;
-                wet = 0.5 + 0.7 * u;
-            } else if (mode == kLowCutEcho) {
-                send = 1.0 - u;
-                const double fbEnd = dbToGain(-0.5 * periodSec);
-                fb = 0.5 + (fbEnd - 0.5) * u;
-                wet = 0.5 + 0.2 * u;
-            } else { // spiral : l'entree continue, la queue s'allonge
-                send = 1.0;
-                const double fbEnd = dbToGain(-5.0 * periodSec);
-                fb = 0.5 + (fbEnd - 0.5) * u;
-                wet = 0.5 + 0.5 * u;
-            }
-        }
-        double memory = 1.0;
-        if (mode != kSpiral && !m_inTail) {
+    // ECHO, LOW CUT ECHO, SPIRAL : pendant le premier BEAT apres l'appui, tout entre dans la
+    // boucle et la musique reste entiere. Rend le gain de ce qui sort de la memoire.
+    double captureFirstBeat(double d, double& dry, double& send, double& fb) {
+        if (!m_inTail) {
             const double fade = 0.003 * m_sr;
             if (m_since < d) {
                 // premier BEAT apres l'appui : tout entre, la musique reste entiere. Une queue
@@ -444,9 +421,37 @@ class BeatFx {
                     dry += (1.0 - dry) * k;
                 }
             }
-            memory = m_memory;
             m_since += 1.0;
+            return m_memory;
         }
+        return 1.0;
+    }
+
+    void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
+        const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
+        double dry, send, fb, wet;
+        // 0 -> 50 % : l'echo monte jusqu'a -6 dB ; 50 -> 100 % : le son d'origine part et
+        // l'echo prend toute la place (gel, ou longue queue pour le Low Cut Echo)
+        if (L <= 0.5) {
+            dry = 1.0;
+            send = 1.0;
+            fb = 0.5;
+            wet = L;
+        } else {
+            const double u = (L - 0.5) / 0.5;
+            dry = 1.0 - u;
+            if (mode == kEcho) {
+                send = 1.0 - u;
+                fb = 0.5 + 0.5 * u;
+                wet = 0.5 + 0.7 * u;
+            } else {
+                send = 1.0 - u;
+                const double fbEnd = dbToGain(-0.5 * periodSec);
+                fb = 0.5 + (fbEnd - 0.5) * u;
+                wet = 0.5 + 0.2 * u;
+            }
+        }
+        const double memory = captureFirstBeat(d, dry, send, fb);
         const double in[2] = {xl, xr};
         double outv[2];
         for (int c = 0; c < 2; ++c) {
@@ -455,56 +460,54 @@ class BeatFx {
             if (mode == kLowCutEcho) {
                 s = m_hp[c].process(s);
             }
-            double w = v;
-            if (mode == kSpiral) {
-                // repetitions diffuses + resonance 300-600 Hz (sur la sortie seulement)
-                const double a1 = m_diff1[c].read(0.013 * m_sr);
-                const double t1 = w + 0.5 * a1;
-                m_diff1[c].write(t1);
-                const double o1 = a1 - 0.5 * t1;
-                const double a2 = m_diff2[c].read(0.029 * m_sr);
-                const double t2 = o1 + 0.5 * a2;
-                m_diff2[c].write(t2);
-                const double o2 = a2 - 0.5 * t2;
-                w = m_peak[c].process(o2);
-            }
             m_delay[c].write(s + fb * v);
-            outv[c] = in[c] * dry + w * wet;
+            outv[c] = in[c] * dry + v * wet;
         }
         yl = outv[0];
         yr = outv[1];
     }
 
-    // SPIRAL (mesure) : reflets proches a +49 ms (-15 dB) et +81 ms (-25 dB), puis une
-    // repetition principale toutes les ~2 BEAT (-15 dB, puis -9 dB a chaque tour), chacune
-    // suivie d'un reflet a +32 ms (-10 dB) ; couleur dans les medium.
+    // SPIRAL (refait le 23 dec. au soir : « mediocre » ; l'ancien repetait a 2 BEAT, a -15 dB).
+    // Comme le decrit Pioneer : une reverberation dans une boucle de la longueur du BEAT, dont
+    // la hauteur glisse quand on change le BEAT. Chaque tour est plus diffus et plus sombre.
     void spiral(double xl, double xr, double& yl, double& yr, double L, double periodSec) {
-        const double d = smoothDelay(2.08 * periodSec * m_sr);
-        double dry = 1.0, send = 1.0, fb = dbToGain(-9.0), wet;
+        // la boucle glisse vers sa nouvelle longueur (~0,15 s) : la hauteur part en spirale
+        const double target = std::min(periodSec * m_sr, m_delay[0].buf.size() - 2.0);
+        if (m_spiralDelay < 0 || m_since <= 0.0) {
+            m_spiralDelay = target;
+        }
+        m_spiralDelay += (target - m_spiralDelay) * m_spiralCoef;
+        const double d = m_spiralDelay;
+        double dry = 1.0, send = 1.0, fb, wet;
         if (L <= 0.5) {
-            wet = L / 0.5;
+            fb = 0.45 + 0.3 * L;
+            wet = std::sin(kPi * L) * 0.6; // 0 -> 0,6
         } else {
             const double u = (L - 0.5) / 0.5;
             dry = 1.0 - u;
-            const double fbEnd = dbToGain(-3.3 * 2.08 * periodSec);
-            fb = dbToGain(-9.0) + (fbEnd - dbToGain(-9.0)) * u;
-            wet = 1.0 + 0.8 * u;
+            send = 1.0 - u;
+            fb = 0.6 + (dbToGain(-3.0 * std::min(1.0, periodSec)) - 0.6) * u;
+            wet = 0.6 + 0.5 * u;
         }
+        const double memory = captureFirstBeat(d, dry, send, fb);
+        // les diffuseurs retardent le son : on lit un peu plus tot pour rester sur le temps
+        const double early = std::max(1.0, d - std::min(0.25 * d, 0.016 * m_sr));
         const double in[2] = {xl, xr};
         double outv[2];
         for (int c = 0; c < 2; ++c) {
-            const double e1 = m_comb[c].read(0.049 * m_sr);
-            const double e2 = m_comb[c].read(0.081 * m_sr);
-            m_comb[c].write(in[c]);
-            const double v = m_delay[c].read(d);
-            m_delay[c].write(in[c] * send + fb * v);
-            const double r = m_diff1[c].read(0.032 * m_sr);
-            m_diff1[c].write(v);
-            // (la couleur ajoute ~6 dB sur un son percussif : gains d'avant-couleur)
-            // DDJ-1000BOX (mesure 21 dec.) : +3 dB de plus dans les medium, comme Virtual DJ
-            const double w = (e1 * dbToGain(-20.0) + e2 * dbToGain(-30.0) +
-                    v * dbToGain(-21.0) + r * dbToGain(-31.0)) * kSpiralBoost;
-            outv[c] = in[c] * dry + m_bp2[c].process(m_peak[c].process(w)) * wet;
+            // legere difference gauche / droite : la reverberation s'ouvre
+            const double side = c == 0 ? 1.0 : 1.13;
+            const double v = m_delay[c].read(early) * memory;
+            const double a1 = m_diff1[c].read(0.0113 * side * m_sr);
+            const double t1 = v + 0.5 * a1;
+            m_diff1[c].write(t1);
+            const double a2 = m_diff2[c].read(0.0271 * side * m_sr);
+            const double t2 = (a1 - 0.5 * t1) + 0.5 * a2;
+            m_diff2[c].write(t2);
+            const double w = a2 - 0.5 * t2;
+            m_spiralLp[c] += (w - m_spiralLp[c]) * m_spiralLpCoef;
+            m_delay[c].write(in[c] * send + fb * m_spiralLp[c]);
+            outv[c] = in[c] * dry + m_peak[c].process(w) * wet;
         }
         yl = outv[0];
         yr = outv[1];
@@ -727,13 +730,12 @@ class BeatFx {
     double kJetNorm = 0.7;
     double kJetDry = 0.5;
     double kJetMakeup = 0.4;
-    double kSpiralBoost = 2.2;
     double kTransTrimDb = -1.6;
 
     void configureFilters() {
         for (int c = 0; c < 2; ++c) {
             m_hp[c].setHighPass(350.0, 0.707, m_sr);
-            m_peak[c].setPeak(400.0, 1.2, 12.0, m_sr);
+            m_peak[c].setPeak(450.0, 0.9, 5.0, m_sr);
             m_bp2[c].setHighShelf(4000.0, 12.0, m_sr);
         }
     }
@@ -755,6 +757,10 @@ class BeatFx {
     bool m_jetDown = false;
     double m_jetGain = 1.0;
     int m_jetHold = 0;
+    double m_spiralDelay = -1.0;
+    double m_spiralCoef = 0.0002;
+    double m_spiralLp[2] = {};
+    double m_spiralLpCoef = 0.5;
     double m_since = 0.0;   // ECHO : echantillons depuis le dernier ON
     double m_memory = 1.0;  // ECHO : 0 = ce qui date d'avant l'appui reste muet
     bool m_firstBeat = false;
