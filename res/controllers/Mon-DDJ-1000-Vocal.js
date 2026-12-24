@@ -372,6 +372,10 @@
     var retenues = {timer: 0, decks: []};
     function retenirFader(on) {
         if (retenues.timer) { engine.stopTimer(retenues.timer); retenues.timer = 0; }
+        if (retenues.relance) {                    // jamais laisser le moteur a OFF par accident
+            engine.stopTimer(retenues.relance); retenues.relance = 0;
+            if (estMondj()) { engine.setValue(SLOT_BFX, "button_parameter1", P.beatFx.on ? 1 : 0); }
+        }
         retenues.decks.forEach(function(d) { engine.setValue(groupe(d), "mondj_fader_hold", 0); });
         retenues.decks = [];
         if (!on || MOTEUR_FX < 3 || !P.rbConnecte
@@ -390,6 +394,88 @@
             retenues.timer = 0;
             retenirFader(false);
         }, true);
+    }
+    // (23 dec. 23 h 23) ECHO / LOW CUT ECHO deja allume, il FERME LE FADER d'un coup (son geste) :
+    // comme sur le pad ECHO OUT, le temps qui suit entre au complet puis se repete.
+    // Le fader est retenu jusqu'a la fin de ce temps. La boucle repart a neuf (OFF puis ON du
+    // moteur, 20 ms plus tard, le voyant ne bouge pas) juste avant le temps.
+    // Fader ferme juste APRES le temps : ce temps est deja dans l'echo, on le laisse finir.
+    var gestes = {};
+    function echoFader() { return P.beatFx.on && P.rbConnecte && MOTEUR_FX >= 3
+        && ["ECHO", "LOW CUT ECHO"].indexOf(positionNom()) !== -1; }
+    function faderBouge(deck, v) {
+        var t = Date.now(), e = gestes[deck];
+        if (e.attendRemontee) {
+            e.bas = Math.min(e.bas, v);
+            if (v < e.bas + 0.15) { return; }
+            e.attendRemontee = false;                 // le fader est rouvert : pret pour la suite
+            e.suite = [];
+        }
+        // la position d'avant le mouvement reste dans la liste : on garde le dernier point vieux
+        // de plus de 300 ms et tout ce qui suit
+        while (e.suite.length > 1 && t - e.suite[1].t > 300) { e.suite.shift(); }
+        var avant = e.suite.reduce(function(m, x) { return Math.max(m, x.v); }, 0);
+        e.suite.push({t: t, v: v});
+        if (avant - v < Math.max(0.2, 0.3 * avant)) { return; }   // un fondu lent ne compte pas
+        e.attendRemontee = true;
+        e.bas = v;
+        if (echoFader() && (P.beatFx.target === deck || P.beatFx.target === "master")
+                && engine.getValue(groupe(deck), "play")) { ramasserAuFader(deck, avant); }
+    }
+    function ramasserAuFader(deck, niveau) {
+        var g = groupe(deck);
+        var unTemps = 60000 / Math.max(60, engine.getValue(g, "bpm") || bpmCible());
+        var reste = 1 - (engine.getValue(g, "beat_distance") || 0);
+        var beat = Math.max(0.5, Math.min(2, P.beatValue()));
+        var avantLeTemps = reste <= 0.5;
+        var duree = (avantLeTemps ? reste + beat : reste + Math.max(0, beat - 1)) * unTemps;
+        retenirFader(false);
+        engine.setValue(g, "mondj_fader_hold", niveau);
+        retenues.decks = [deck];
+        retenues.timer = engine.beginTimer(Math.max(20, Math.round(duree)), function() {
+            retenues.timer = 0;
+            retenirFader(false);
+        }, true);
+        // l'effet vient d'etre allume : sa boucle est deja neuve
+        var neuf = avantLeTemps && reste * unTemps >= 28 && Date.now() - (P.dernierOn || 0) > 0.4 * unTemps;
+        if (neuf) {
+            var relancer = function() {
+                retenues.relance = 0;
+                if (!echoFader()) { return; }
+                engine.setValue(SLOT_BFX, "button_parameter1", 0);
+                retenues.relance = engine.beginTimer(20, function() {
+                    retenues.relance = 0;
+                    if (echoFader()) { engine.setValue(SLOT_BFX, "button_parameter1", 1); }
+                }, true);
+            };
+            var attente = Math.round(reste * unTemps - 45);
+            if (attente >= 20) { retenues.relance = engine.beginTimer(attente, relancer, true); } else { relancer(); }
+        }
+        journal(positionNom() + " AU FADER : deck " + deck + ", " + (avantLeTemps
+            ? Math.round(reste * unTemps) + " ms avant le temps" : Math.round((1 - reste) * unTemps) + " ms apres le temps")
+            + ", BEAT " + P.beatValue() + ", LEVEL " + Math.round(niveauBfx * 100) + " %, retenu " + Math.round(duree)
+            + " ms, boucle " + (neuf ? "neuve" : "en cours"));
+    }
+    var initGestes = P.init;
+    P.init = function() {
+        initGestes.apply(P, arguments);
+        P.decks.forEach(function(d) {
+            gestes[d] = {suite: [{t: Date.now(), v: engine.getValue(groupe(d), "volume")}], attendRemontee: false, bas: 1};
+            engine.makeConnection(groupe(d), "volume", function(v) { faderBouge(d, v); });
+        });
+    };
+    // Les deux echos partent a 1 temps, comme le pad ECHO OUT ; les autres effets retrouvent
+    // leur BEAT quand on les reprend.
+    var beatHorsEcho = -1;
+    function beatDesEchos(nom) {
+        var echo = nom === "ECHO" || nom === "LOW CUT ECHO";
+        if (echo) {
+            if (beatHorsEcho < 0) { beatHorsEcho = P.beatFx.beatIndex; }
+            P.beatFx.beatIndex = P.config.beatValues.indexOf(1);
+        } else if (beatHorsEcho >= 0) {
+            P.beatFx.beatIndex = beatHorsEcho;
+            beatHorsEcho = -1;
+        }
     }
     // PITCH : LEVEL/DEPTH regle la hauteur (gauche plus grave, centre normal, droite plus aigu).
     P.beatFxLevel = function(_channel, control, value, status) {
@@ -1060,6 +1146,7 @@
     }
     function chargerBeatFx(position) {
         pitchNeutre();
+        beatDesEchos(P.beatFxPositions[position]);
         if (pitchFx.mixAvant !== undefined && P.beatFxPositions[position] !== "PITCH") {
             // PITCH met le mix a 100 % ; les autres effets retrouvent le dosage d'avant
             engine.setParameter(P.beatFxUnit, "mix", pitchFx.mixAvant);

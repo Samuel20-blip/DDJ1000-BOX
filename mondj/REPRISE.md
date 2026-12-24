@@ -312,3 +312,11 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Approuves sur extraits : ECHO, LOW CUT ECHO, SPIRAL ; ENIGMA JET avec souffle leger, un peu plus bas (kJetAir 0,4).
 - Logo integre (mondj/logo/integrer.py [NOM] refait toutes les images) ; image de Noel de Mixxx retiree du demarrage.
 - NOM : le DJ cherche le sien ; garder DDJ-1000BOX en attendant.
+
+## 23 dec. 23 h 40 (v95, mapping seulement, PAS POUSSE)
+- ECHO / LOW CUT ECHO allume + fader ferme d'un coup : `ramasserAuFader` retient le fader jusqu'a la fin du temps suivant
+  et refait partir la boucle a neuf juste avant ce temps. Fader ferme APRES le temps : boucle en cours (1re repetition plus faible).
+- Les deux echos partent a BEAT 1 ; les autres effets retrouvent leur BEAT. Journal : « AU FADER ».
+- Bancs : banc-echo-fader.js (mapping), banc-echo-fader.cpp (son).
+- A FAIRE (pas encore de go) : SPIRAL trop faible a 50 % (-14 dB), muette avant le 1er BEAT, 16/32 temps hors temps (memoire 4 s) ;
+  ENIGMA JET negatif : le souffle doit descendre avec le jet, et baisser encore. Extraits d'abord.
