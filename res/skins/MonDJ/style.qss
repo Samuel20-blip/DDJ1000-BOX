@@ -130,6 +130,8 @@ WPushButton#Cue[displayValue="0"] { background-color: #26272c; color: #e9eaee; }
 WPushButton#Cue[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
+#HelpBtn, #HelpBtn:hover, #HelpBtn:pressed { font-size: 13px; font-weight: bold; background-color: #1b1c20; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
+#HelpBtn[displayValue="1"], #HelpBtn[displayValue="1"]:hover { background-color: #1b1c20; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
 #PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid #3a3b42; border-radius: 7px; background-color: #1d1e23; }

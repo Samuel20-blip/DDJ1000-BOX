@@ -9,6 +9,7 @@
 #include "track/track_decl.h"
 #include "util/parented_ptr.h"
 
+class ControlPushButton;
 class ControlObject;
 class DlgDeveloperTools;
 class DlgPreferences;
@@ -158,6 +159,7 @@ class MixxxMainWindow : public QMainWindow {
 #endif
 
     mixxx::preferences::Tooltips m_toolTipsCfg;
+    std::unique_ptr<ControlPushButton> m_pHelpBubbles; // [Skin],mondj_aide
 
     mixxx::preferences::ScreenSaver m_inhibitScreensaver;
 

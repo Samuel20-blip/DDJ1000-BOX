@@ -149,8 +149,6 @@ mondj::SectionControl* WMondjBase::control() const {
 // Dessinee dans l'ordre de lecture (flip compris), comme la vue d'ensemble au-dessus.
 WSectionStrip::WSectionStrip(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 100) {
-    setToolTip(tr("Clic : choisir la section et y aller  |  Glisser : changer l'ordre (flip)  |  "
-                  "✎ ÉDITER : éditeur de grille et de structure"));
 }
 
 double WSectionStrip::xForSec(double sec) const {
@@ -311,7 +309,6 @@ void WSectionStrip::showEditor(const QPoint& pos) {
 // ------------------------------------------------------------------ bouton ✎
 WMondjEditButton::WMondjEditButton(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 500) {
-    setToolTip(tr("Ouvrir l'éditeur de grille et de structure"));
     setCursor(Qt::PointingHandCursor);
 }
 
@@ -357,7 +354,6 @@ WMondjRecButton::WMondjRecButton(QWidget* pParent, const QString& group)
           m_pToggle(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("toggle_recording"), this)),
           m_pSeconds(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("mondj_seconds"), this)),
           m_pVu(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("vu_meter"), this)) {
-    setToolTip(tr("Enregistrer le mix : part quand la musique sort au MASTER ; un autre clic arrête"));
     m_clock.start();
 }
 
@@ -444,7 +440,6 @@ WMondjLimitButton::WMondjLimitButton(QWidget* pParent, const QString& group)
           m_pAmount(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_amount"), this)),
           m_pActive(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_active"), this)),
           m_pReduction(new ControlProxy(QStringLiteral("[Main]"), QStringLiteral("mondj_limit_reduction"), this)) {
-    setToolTip(tr("Compresseur-limiteur du master : clic pour régler le plafond et la compression"));
     setCursor(Qt::PointingHandCursor);
 }
 
@@ -756,7 +751,6 @@ WMondjCuePad::WMondjCuePad(QWidget* pParent, const QString& group, int number)
           m_pColor(new ControlProxy(group, QStringLiteral("hotcue_%1_color").arg(number), this)),
           m_pActivate(new ControlProxy(group, QStringLiteral("hotcue_%1_activate").arg(number), this)),
           m_pClear(new ControlProxy(group, QStringLiteral("hotcue_%1_clear").arg(number), this)) {
-    setToolTip(tr("Clic : poser / jouer la cue  |  Clic droit : effacer"));
 }
 
 void WMondjCuePad::paintEvent(QPaintEvent*) {
@@ -807,7 +801,6 @@ WMondjTempoInfo::WMondjTempoInfo(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 150),
           m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)),
           m_pRange(new ControlProxy(group, QStringLiteral("rateRange"), this)) {
-    setToolTip(tr("Variation de tempo et plage du fader (SHIFT + MASTER TEMPO sur le DDJ)"));
 }
 
 void WMondjTempoInfo::paintEvent(QPaintEvent*) {

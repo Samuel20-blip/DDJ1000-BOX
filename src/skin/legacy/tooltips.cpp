@@ -10,6 +10,21 @@ Tooltips::~Tooltips() {
 }
 
 QString Tooltips::tooltipForId(const QString& id) const {
+    if (id.startsWith(QLatin1String("mondj_"))) {
+        // DDJ-1000BOX help bubble: bold title, then one short sentence per line
+        QStringList lines = m_tooltips.value(id);
+        if (lines.isEmpty()) {
+            return QString();
+        }
+        for (QString& line : lines) {
+            line = line.toHtmlEscaped();
+        }
+        const QString title = lines.takeFirst();
+        return QStringLiteral("<p style='white-space:pre'><b>%1</b>%2</p>")
+                .arg(title,
+                        lines.isEmpty() ? QString()
+                                        : QStringLiteral("<br/>") + lines.join(QStringLiteral("<br/>")));
+    }
     // We always add a separator at the end.
     QString joined = m_tooltips.value(id, QStringList()).join(tooltipSeparator());
     if (joined.length() > 0) {
@@ -27,6 +42,8 @@ QList<QString>& Tooltips::add(const QString& id) {
 }
 
 void Tooltips::addStandardTooltips() {
+#include "skin/legacy/mondjtooltips.inc"
+
     QString dropTracksHere = tr("Drop tracks from library, external file manager, or other decks/samplers here.");
     QString dragItem = tr("Drag this item to other decks/samplers, to crates and playlist or to external file manager.");
     QString trackProperties = tr("Opens the track properties editor");

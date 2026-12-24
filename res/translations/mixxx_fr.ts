@@ -12946,6 +12946,652 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
 </context>
 <context>
     <name>Tooltips</name>
+    <!-- bulles MonDJ -->
+    <message>
+        <source>Help bubbles</source>
+        <translation>Bulles d&apos;aide</translation>
+    </message>
+    <message>
+        <source>Explains the button under the mouse.</source>
+        <translation>Explique le bouton sous la souris.</translation>
+    </message>
+    <message>
+        <source>Gray: off. White: on.</source>
+        <translation>Gris : éteint. Blanc : allumé.</translation>
+    </message>
+    <message>
+        <source>Zoom out</source>
+        <translation>Zoom arrière</translation>
+    </message>
+    <message>
+        <source>Shows more of the song in the waveforms.</source>
+        <translation>Montre une plus grande partie de la chanson.</translation>
+    </message>
+    <message>
+        <source>Zoom in</source>
+        <translation>Zoom avant</translation>
+    </message>
+    <message>
+        <source>Shows the waveforms in more detail.</source>
+        <translation>Montre les waveforms de plus près.</translation>
+    </message>
+    <message>
+        <source>Normal zoom</source>
+        <translation>Zoom normal</translation>
+    </message>
+    <message>
+        <source>Returns to the default zoom.</source>
+        <translation>Revient au zoom de départ.</translation>
+    </message>
+    <message>
+        <source>2 / 4 DECKS</source>
+        <translation>2 / 4 DECKS</translation>
+    </message>
+    <message>
+        <source>Shows two or four waveforms.</source>
+        <translation>Montre deux ou quatre waveforms.</translation>
+    </message>
+    <message>
+        <source>REC</source>
+        <translation>REC</translation>
+    </message>
+    <message>
+        <source>Records your mix. Starts when music plays on the MASTER.</source>
+        <translation>Enregistre ton mix. Part quand la musique sort au MASTER.</translation>
+    </message>
+    <message>
+        <source>Click again to stop and save.</source>
+        <translation>Un autre clic arrête et sauvegarde.</translation>
+    </message>
+    <message>
+        <source>LIMIT</source>
+        <translation>LIMIT</translation>
+    </message>
+    <message>
+        <source>Keeps the MASTER from clipping.</source>
+        <translation>Empêche le MASTER de saturer.</translation>
+    </message>
+    <message>
+        <source>Click to set the ceiling and compression.</source>
+        <translation>Clique pour régler le plafond et la compression.</translation>
+    </message>
+    <message>
+        <source>CPU</source>
+        <translation>CPU</translation>
+    </message>
+    <message>
+        <source>Shows how hard the computer is working.</source>
+        <translation>Montre l&apos;effort de l&apos;ordinateur.</translation>
+    </message>
+    <message>
+        <source>Near the red, the sound may crackle.</source>
+        <translation>Près du rouge, le son peut craquer.</translation>
+    </message>
+    <message>
+        <source>Waveform</source>
+        <translation>Waveform</translation>
+    </message>
+    <message>
+        <source>Drag with the mouse to scratch.</source>
+        <translation>Glisse avec la souris pour scratcher.</translation>
+    </message>
+    <message>
+        <source>Mouse wheel: zoom.</source>
+        <translation>Roulette : zoom.</translation>
+    </message>
+    <message>
+        <source>Whole song</source>
+        <translation>Chanson complète</translation>
+    </message>
+    <message>
+        <source>Click to jump to that spot.</source>
+        <translation>Clique pour aller à cet endroit.</translation>
+    </message>
+    <message>
+        <source>Song sections</source>
+        <translation>Sections de la chanson</translation>
+    </message>
+    <message>
+        <source>Click: go to that section. Drag: swap two sections.</source>
+        <translation>Clic : aller à la section. Glisser : échanger deux sections.</translation>
+    </message>
+    <message>
+        <source>Right-click: restore the original order.</source>
+        <translation>Clic droit : remettre l&apos;ordre d&apos;origine.</translation>
+    </message>
+    <message>
+        <source>Colored parts, lined up with the waveform.</source>
+        <translation>Les parties en couleur, alignées sur la waveform.</translation>
+    </message>
+    <message>
+        <source>Time</source>
+        <translation>Temps</translation>
+    </message>
+    <message>
+        <source>Click to switch between elapsed, remaining, or both.</source>
+        <translation>Clique pour voir le temps écoulé, restant, ou les deux.</translation>
+    </message>
+    <message>
+        <source>BPM</source>
+        <translation>BPM</translation>
+    </message>
+    <message>
+        <source>Current speed of the song.</source>
+        <translation>Vitesse actuelle de la chanson.</translation>
+    </message>
+    <message>
+        <source>Song key</source>
+        <translation>Tonalité</translation>
+    </message>
+    <message>
+        <source>Songs in the same or a neighboring key blend well.</source>
+        <translation>Deux chansons de même tonalité, ou voisines, se mixent bien.</translation>
+    </message>
+    <message>
+        <source>Key down</source>
+        <translation>Baisser la tonalité</translation>
+    </message>
+    <message>
+        <source>Lowers the key by one semitone. The tempo does not change.</source>
+        <translation>Baisse d&apos;un demi-ton. Le tempo ne change pas.</translation>
+    </message>
+    <message>
+        <source>Key up</source>
+        <translation>Monter la tonalité</translation>
+    </message>
+    <message>
+        <source>Raises the key by one semitone. The tempo does not change.</source>
+        <translation>Monte d&apos;un demi-ton. Le tempo ne change pas.</translation>
+    </message>
+    <message>
+        <source>Beat grid</source>
+        <translation>Beat grid</translation>
+    </message>
+    <message>
+        <source>Moves the grid slightly earlier.</source>
+        <translation>Déplace la grille un peu plus tôt.</translation>
+    </message>
+    <message>
+        <source>Moves the grid slightly later.</source>
+        <translation>Déplace la grille un peu plus tard.</translation>
+    </message>
+    <message>
+        <source>Slightly lowers the BPM of the grid.</source>
+        <translation>Baisse un peu le BPM de la grille.</translation>
+    </message>
+    <message>
+        <source>Slightly raises the BPM of the grid.</source>
+        <translation>Monte un peu le BPM de la grille.</translation>
+    </message>
+    <message>
+        <source>Puts a beat right at the playhead.</source>
+        <translation>Place un temps juste sous la tête de lecture.</translation>
+    </message>
+    <message>
+        <source>Protects the BPM and the grid from any change.</source>
+        <translation>Protège le BPM et la grille contre tout changement.</translation>
+    </message>
+    <message>
+        <source>PHRASES</source>
+        <translation>PHRASES</translation>
+    </message>
+    <message>
+        <source>Shows where each deck is in its current section.</source>
+        <translation>Montre où chaque deck est rendu dans sa section.</translation>
+    </message>
+    <message>
+        <source>EFFECTS</source>
+        <translation>EFFETS</translation>
+    </message>
+    <message>
+        <source>Shows the Beat FX and Color FX of your controller.</source>
+        <translation>Montre le Beat FX et le Color FX de ton contrôleur.</translation>
+    </message>
+    <message>
+        <source>BEAT FX</source>
+        <translation>BEAT FX</translation>
+    </message>
+    <message>
+        <source>Selected effect, its length in beats and its channel.</source>
+        <translation>L&apos;effet choisi, sa durée en temps et son canal.</translation>
+    </message>
+    <message>
+        <source>Everything is set from the controller.</source>
+        <translation>Tout se règle sur le contrôleur.</translation>
+    </message>
+    <message>
+        <source>PITCH</source>
+        <translation>PITCH</translation>
+    </message>
+    <message>
+        <source>PITCH ±: goes up and down.</source>
+        <translation>PITCH ± : monte et descend.</translation>
+    </message>
+    <message>
+        <source>PITCH +: only goes up.</source>
+        <translation>PITCH + : monte seulement.</translation>
+    </message>
+    <message>
+        <source>COLOR FX</source>
+        <translation>COLOR FX</translation>
+    </message>
+    <message>
+        <source>Effect selected on the controller.</source>
+        <translation>L&apos;effet choisi sur le contrôleur.</translation>
+    </message>
+    <message>
+        <source>Turn a channel&apos;s COLOR knob to hear it.</source>
+        <translation>Tourne le knob COLOR d&apos;un canal pour l&apos;entendre.</translation>
+    </message>
+    <message>
+        <source>TEMPO</source>
+        <translation>TEMPO</translation>
+    </message>
+    <message>
+        <source>Speeds the song up or slows it down.</source>
+        <translation>Accélère ou ralentit la chanson.</translation>
+    </message>
+    <message>
+        <source>Tempo change and range</source>
+        <translation>Variation de tempo et plage</translation>
+    </message>
+    <message>
+        <source>On the DDJ, SHIFT + MASTER TEMPO changes the range.</source>
+        <translation>Sur le DDJ, SHIFT + MASTER TEMPO change la plage.</translation>
+    </message>
+    <message>
+        <source>KEY LOCK</source>
+        <translation>KEY LOCK</translation>
+    </message>
+    <message>
+        <source>Keeps the key when you change the tempo.</source>
+        <translation>Garde la tonalité quand tu changes le tempo.</translation>
+    </message>
+    <message>
+        <source>VINYL</source>
+        <translation>VINYL</translation>
+    </message>
+    <message>
+        <source>On: touching the top of the jog scratches.</source>
+        <translation>Allumé : le dessus du jog scratche.</translation>
+    </message>
+    <message>
+        <source>Off: the jog only nudges the tempo.</source>
+        <translation>Éteint : le jog pousse ou retient le tempo.</translation>
+    </message>
+    <message>
+        <source>Jog</source>
+        <translation>Jog</translation>
+    </message>
+    <message>
+        <source>Shows the needle, the BPM and the current section.</source>
+        <translation>Montre l&apos;aiguille, le BPM et la section en cours.</translation>
+    </message>
+    <message>
+        <source>QUANTIZE</source>
+        <translation>QUANTIZE</translation>
+    </message>
+    <message>
+        <source>Cues, loops and jumps land right on the beat.</source>
+        <translation>Les cues, les loops et les sauts tombent sur le temps.</translation>
+    </message>
+    <message>
+        <source>SYNC</source>
+        <translation>SYNC</translation>
+    </message>
+    <message>
+        <source>Matches the tempo and beats of the other deck.</source>
+        <translation>Suit le tempo et les temps de l&apos;autre deck.</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Page précédente</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Page suivante</translation>
+    </message>
+    <message>
+        <source>TRIGGER / TOGGLE</source>
+        <translation>TRIGGER / TOGGLE</translation>
+    </message>
+    <message>
+        <source>TRIGGER: the pad works while you hold it.</source>
+        <translation>TRIGGER : le pad agit tant que tu le tiens.</translation>
+    </message>
+    <message>
+        <source>TOGGLE: press once for on, again for off.</source>
+        <translation>TOGGLE : un coup allume, un autre éteint.</translation>
+    </message>
+    <message>
+        <source>JUMP</source>
+        <translation>JUMP</translation>
+    </message>
+    <message>
+        <source>With QUANTIZE on, a section jump waits for</source>
+        <translation>Avec QUANTIZE, le saut de section attend</translation>
+    </message>
+    <message>
+        <source>the next 1, 4, 16 or 32 beats.</source>
+        <translation>les prochains 1, 4, 16 ou 32 temps.</translation>
+    </message>
+    <message>
+        <source>EDIT</source>
+        <translation>ÉDITER</translation>
+    </message>
+    <message>
+        <source>Opens the beat grid and section editor.</source>
+        <translation>Ouvre l&apos;éditeur de beat grid et de sections.</translation>
+    </message>
+    <message>
+        <source>HOT CUE</source>
+        <translation>HOT CUE</translation>
+    </message>
+    <message>
+        <source>Click: set the cue, or jump to it.</source>
+        <translation>Clic : poser le cue, ou y aller.</translation>
+    </message>
+    <message>
+        <source>Right-click: delete it.</source>
+        <translation>Clic droit : l&apos;effacer.</translation>
+    </message>
+    <message>
+        <source>SECTION</source>
+        <translation>SECTION</translation>
+    </message>
+    <message>
+        <source>Jumps to this part of the song.</source>
+        <translation>Va à cette partie de la chanson.</translation>
+    </message>
+    <message>
+        <source>Shorter</source>
+        <translation>Plus court</translation>
+    </message>
+    <message>
+        <source>Shortens this effect (in beats).</source>
+        <translation>Raccourcit cet effet (en temps).</translation>
+    </message>
+    <message>
+        <source>Longer</source>
+        <translation>Plus long</translation>
+    </message>
+    <message>
+        <source>Lengthens this effect (in beats).</source>
+        <translation>Allonge cet effet (en temps).</translation>
+    </message>
+    <message>
+        <source>ECHO</source>
+        <translation>ECHO</translation>
+    </message>
+    <message>
+        <source>Repeats the sound on the beat.</source>
+        <translation>Répète le son sur le temps.</translation>
+    </message>
+    <message>
+        <source>REVERB</source>
+        <translation>REVERB</translation>
+    </message>
+    <message>
+        <source>Makes it sound like a large room.</source>
+        <translation>Donne l&apos;effet d&apos;une grande salle.</translation>
+    </message>
+    <message>
+        <source>FLANGER</source>
+        <translation>FLANGER</translation>
+    </message>
+    <message>
+        <source>Rising and falling sweep, like a jet.</source>
+        <translation>Balayage qui monte et descend, comme un jet.</translation>
+    </message>
+    <message>
+        <source>ECHO OUT</source>
+        <translation>ECHO OUT</translation>
+    </message>
+    <message>
+        <source>Cuts the song and lets its echo fade away.</source>
+        <translation>Coupe la chanson et laisse son écho s&apos;éteindre.</translation>
+    </message>
+    <message>
+        <source>ROLL</source>
+        <translation>ROLL</translation>
+    </message>
+    <message>
+        <source>Repeats a short piece of the song.</source>
+        <translation>Répète un petit bout de la chanson.</translation>
+    </message>
+    <message>
+        <source>On release, the song is right where it should be.</source>
+        <translation>Au relâchement, la chanson est rendue où elle doit être.</translation>
+    </message>
+    <message>
+        <source>BRAKE</source>
+        <translation>BRAKE</translation>
+    </message>
+    <message>
+        <source>Stops the song instantly.</source>
+        <translation>Arrête la chanson net.</translation>
+    </message>
+    <message>
+        <source>SPINBACK</source>
+        <translation>SPINBACK</translation>
+    </message>
+    <message>
+        <source>Throws the record backwards.</source>
+        <translation>Lance le disque vers l&apos;arrière.</translation>
+    </message>
+    <message>
+        <source>REVERSE</source>
+        <translation>REVERSE</translation>
+    </message>
+    <message>
+        <source>Plays the song backwards.</source>
+        <translation>Fait jouer la chanson à l&apos;envers.</translation>
+    </message>
+    <message>
+        <source>PHASER</source>
+        <translation>PHASER</translation>
+    </message>
+    <message>
+        <source>Soft swirling sweep, in time with the beat.</source>
+        <translation>Balayage doux qui tourne, sur le temps.</translation>
+    </message>
+    <message>
+        <source>VINYL BRAKE</source>
+        <translation>VINYL BRAKE</translation>
+    </message>
+    <message>
+        <source>Slows down to a stop, like a turntable.</source>
+        <translation>Ralentit jusqu&apos;à l&apos;arrêt, comme une table tournante.</translation>
+    </message>
+    <message>
+        <source>TREMOLO</source>
+        <translation>TREMOLO</translation>
+    </message>
+    <message>
+        <source>Makes the volume pulse quickly.</source>
+        <translation>Fait battre le volume rapidement.</translation>
+    </message>
+    <message>
+        <source>FILTER LFO</source>
+        <translation>FILTER LFO</translation>
+    </message>
+    <message>
+        <source>Opens and closes a filter in time with the beat.</source>
+        <translation>Ouvre et ferme un filtre sur le temps.</translation>
+    </message>
+    <message>
+        <source>BEAT JUMP</source>
+        <translation>BEAT JUMP</translation>
+    </message>
+    <message>
+        <source>Jumps back by this many beats.</source>
+        <translation>Recule de ce nombre de temps.</translation>
+    </message>
+    <message>
+        <source>Jumps ahead by this many beats.</source>
+        <translation>Avance de ce nombre de temps.</translation>
+    </message>
+    <message>
+        <source>STEMS</source>
+        <translation>STEMS</translation>
+    </message>
+    <message>
+        <source>Mutes this part of the song, or brings it back.</source>
+        <translation>Coupe cette partie de la chanson, ou la ramène.</translation>
+    </message>
+    <message>
+        <source>Works with stem files only.</source>
+        <translation>Seulement avec des fichiers stems.</translation>
+    </message>
+    <message>
+        <source>Volume of this part of the song.</source>
+        <translation>Volume de cette partie de la chanson.</translation>
+    </message>
+    <message>
+        <source>KEYBOARD</source>
+        <translation>KEYBOARD</translation>
+    </message>
+    <message>
+        <source>Plays the hot cue at another pitch.</source>
+        <translation>Joue le hot cue à une autre hauteur.</translation>
+    </message>
+    <message>
+        <source>Use the pads on the controller.</source>
+        <translation>Avec les pads du contrôleur.</translation>
+    </message>
+    <message>
+        <source>BEAT LOOP</source>
+        <translation>BEAT LOOP</translation>
+    </message>
+    <message>
+        <source>Loops this many beats. Click again to exit.</source>
+        <translation>Répète ce nombre de temps. Un autre clic pour sortir.</translation>
+    </message>
+    <message>
+        <source>KEY SHIFT</source>
+        <translation>KEY SHIFT</translation>
+    </message>
+    <message>
+        <source>Raises the key by this many semitones. 0: original key.</source>
+        <translation>Monte la tonalité de ce nombre de demi-tons. 0 : d&apos;origine.</translation>
+    </message>
+    <message>
+        <source>Channel level</source>
+        <translation>Niveau du canal</translation>
+    </message>
+    <message>
+        <source>Keep it out of the red.</source>
+        <translation>Garde-le hors du rouge.</translation>
+    </message>
+    <message>
+        <source>Channel fader</source>
+        <translation>Fader du canal</translation>
+    </message>
+    <message>
+        <source>Volume of this deck in the mix.</source>
+        <translation>Volume de ce deck dans le mix.</translation>
+    </message>
+    <message>
+        <source>CUE (headphones)</source>
+        <translation>CUE (écouteurs)</translation>
+    </message>
+    <message>
+        <source>Sends this deck to your headphones.</source>
+        <translation>Envoie ce deck dans tes écouteurs.</translation>
+    </message>
+    <message>
+        <source>GAIN</source>
+        <translation>GAIN</translation>
+    </message>
+    <message>
+        <source>Sets the level of the song before the fader.</source>
+        <translation>Règle le niveau de la chanson avant le fader.</translation>
+    </message>
+    <message>
+        <source>HIGH</source>
+        <translation>HIGH</translation>
+    </message>
+    <message>
+        <source>Highs: cymbals and brightness.</source>
+        <translation>Les aigus : cymbales et brillance.</translation>
+    </message>
+    <message>
+        <source>MID</source>
+        <translation>MID</translation>
+    </message>
+    <message>
+        <source>Mids: voices and melodies.</source>
+        <translation>Les médiums : voix et mélodies.</translation>
+    </message>
+    <message>
+        <source>LOW</source>
+        <translation>LOW</translation>
+    </message>
+    <message>
+        <source>Lows: kick and bass.</source>
+        <translation>Les basses : kick et bass.</translation>
+    </message>
+    <message>
+        <source>Amount of the selected Color FX. Center: off.</source>
+        <translation>Dosage du Color FX choisi. Au centre : rien.</translation>
+    </message>
+    <message>
+        <source>MASTER</source>
+        <translation>MASTER</translation>
+    </message>
+    <message>
+        <source>Level sent to the speakers. Keep it out of the red.</source>
+        <translation>Niveau envoyé aux haut-parleurs. Garde-le hors du rouge.</translation>
+    </message>
+    <message>
+        <source>CROSSFADER</source>
+        <translation>CROSSFADER</translation>
+    </message>
+    <message>
+        <source>Blends from one side to the other.</source>
+        <translation>Passe d&apos;un côté à l&apos;autre.</translation>
+    </message>
+    <message>
+        <source>PLAY / PAUSE</source>
+        <translation>PLAY / PAUSE</translation>
+    </message>
+    <message>
+        <source>Starts or pauses the song.</source>
+        <translation>Part la chanson ou la met en pause.</translation>
+    </message>
+    <message>
+        <source>CUE</source>
+        <translation>CUE</translation>
+    </message>
+    <message>
+        <source>Playing: stops and returns to the cue point.</source>
+        <translation>En lecture : arrête et revient au point cue.</translation>
+    </message>
+    <message>
+        <source>Paused: sets the cue point.</source>
+        <translation>En pause : pose le point cue.</translation>
+    </message>
+    <message>
+        <source>On the point: plays while you hold it.</source>
+        <translation>Sur le point : joue tant que tu le tiens.</translation>
+    </message>
+    <message>
+        <source>LOOP</source>
+        <translation>LOOP</translation>
+    </message>
+    <message>
+        <source>Cuts the loop length in half.</source>
+        <translation>Coupe la longueur de la loop en deux.</translation>
+    </message>
+    <message>
+        <source>Doubles the loop length.</source>
+        <translation>Double la longueur de la loop.</translation>
+    </message>
+    <message>
+        <source>Turns the loop on or off.</source>
+        <translation>Allume ou éteint la loop.</translation>
+    </message>
+    <!-- fin bulles MonDJ -->
     <message>
         <location filename="../../src/skin/legacy/tooltips.cpp" line="34"/>
         <source>Reset to default value.</source>

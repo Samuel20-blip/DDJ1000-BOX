@@ -46,6 +46,7 @@
 #include "broadcast/broadcastmanager.h"
 #endif
 #include "control/controlindicatortimer.h"
+#include "control/controlpushbutton.h"
 #include "library/library.h"
 #include "library/library_decl.h"
 #include "library/library_prefs.h"
@@ -223,6 +224,19 @@ void MixxxMainWindow::initialize() {
     ToolTipQOpenGL::singleton().setActive(
             m_toolTipsCfg == mixxx::preferences::Tooltips::On);
 #endif
+
+    // DDJ-1000BOX (24 dec.) : bouton « ? » de la skin (bulles d'aide). Cree avant la skin.
+    m_pHelpBubbles = std::make_unique<ControlPushButton>(
+            ConfigKey(QStringLiteral("[Skin]"), QStringLiteral("mondj_aide")));
+    m_pHelpBubbles->setButtonMode(mixxx::control::ButtonMode::Toggle);
+    m_pHelpBubbles->set(m_toolTipsCfg == mixxx::preferences::Tooltips::On ? 1.0 : 0.0);
+    connect(m_pHelpBubbles.get(), &ControlObject::valueChanged, this, [this](double value) {
+        const auto mode = value > 0.0 ? mixxx::preferences::Tooltips::On
+                                      : mixxx::preferences::Tooltips::Off;
+        m_pCoreServices->getSettings()->setValue(
+                ConfigKey(QStringLiteral("[Controls]"), QStringLiteral("Tooltips")), mode);
+        slotTooltipModeChanged(mode);
+    });
 
 #ifdef __ENGINEPRIME__
     // Initialise library exporter
@@ -1506,7 +1520,9 @@ bool MixxxMainWindow::eventFilter(QObject* obj, QEvent* event) {
     }
     // Always show tooltips if Ctrl is held down
     if (event->type() == QEvent::ToolTip &&
-            !QApplication::keyboardModifiers().testFlag(Qt::ControlModifier)) {
+            !QApplication::keyboardModifiers().testFlag(Qt::ControlModifier) &&
+            // the "?" button always explains itself
+            obj->objectName() != QLatin1String("HelpBtn")) {
         QWidget* activeWindow = QApplication::activeWindow();
         if (activeWindow &&
                 QLatin1String(activeWindow->metaObject()->className()) !=

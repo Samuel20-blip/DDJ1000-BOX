@@ -2,6 +2,10 @@
 # Genere res/skins/MonDJ/skin.xml, style.qss et les images de platine.
 # Usage : python gen2.py  (depuis mondj/outils-skin)
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bulles import FX, bulle, poser  # noqa: E402  bulles d'aide (fr / en)
 
 S = "skins:MonDJ/"
 RACINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "res", "skins", "MonDJ")
@@ -121,7 +125,7 @@ def topbar():
                policy="min,min"), obj="CpuBox", policy="min,min",
              extra="<Connection><ConfigKey>[App],audio_latency_overload</ConfigKey><BindProperty>highlight</BindProperty></Connection>"))
     def zb(t, k, tip):
-        return (f"<PushButton><ObjectName>ZoomBtn</ObjectName><Size>30f,24f</Size><TooltipId>{tip}</TooltipId><NumberStates>1</NumberStates>"
+        return (f"<PushButton><ObjectName>ZoomBtn</ObjectName><Size>30f,24f</Size><NumberStates>1</NumberStates>"
                 f"<State><Number>0</Number><Text>{t}</Text></State>"
                 f"<Connection><ConfigKey>[Channel1],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
                 f"<Connection><ConfigKey>[Channel2],{k}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
@@ -134,13 +138,16 @@ def topbar():
            "<State><Number>0</Number><Text>2 DECKS</Text></State><State><Number>1</Number><Text>4 DECKS</Text></State>"
            "<Connection><ConfigKey>[Skin],mondj_4decks</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     vue = V(SPV + vue + SPV, policy="min,me")
-    # le vide de 292 px a gauche equilibre le REC a droite : le titre reste au centre
-    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "10f,0me") + vue + label("", "Gap", "302f,0me") + SP
+    # (24 dec. 15 h 45) « ? » a droite du CPU : bulles d'aide. Pas de case ; gris, blanc quand c'est actif
+    aide = toggle("?", "[Skin],mondj_aide", "HelpBtn", "18f,24f").replace(
+        "<NumberStates>", "<LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>", 1)
+    # le vide a gauche equilibre le REC a droite : le titre reste au centre
+    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "10f,0me") + vue + label("", "Gap", "312f,0me") + SP
              + label("DDJ-1000BOX", "AppTitle", "170f,0me")
              + label("PRO", "AppPro", "64f,0me") + SP
              + H(SP + V(SPV + "<MondjRec><ObjectName>Rec</ObjectName><Group>[Recording]</Group><Size>240f,24f</Size></MondjRec>" + SPV, policy="min,me")
                  + label("", "Gap", "22f,0me") + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,24f</Size></MondjLimit>" + SPV, policy="min,me")
-                 + label("", "Gap", "12f,0me") + cpu, size="612f,0me") + label("", "Gap", "14f,0me"),
+                 + label("", "Gap", "12f,0me") + cpu, size="612f,0me") + V(SPV + aide + SPV, policy="min,me") + label("", "Gap", "6f,0me"),
              obj="TopBar", size="0me,34f")
 
 
@@ -249,10 +256,10 @@ def centre():
              + label("BPM", "FxSmall", "24f,12f"))
     beatfx = V(H(label("BEAT FX", "FxTitle", "0me,13f") + ptog + on, policy="me,min") + H(nom + beat, policy="me,min")
                + H(canal + bpmfx, policy="me,min"),
-               obj="FxCard", policy="me,me")
+               obj="FxCard", policy="me,me", extra=bulle("beatfx"))
     cfx = stack("[Skin],ddj_colorfx", [(None, label(n, "FxName", "0me,18f")) for n in COLORFX], "FxStack", "me,min")
     colorfx = V(label("COLOR FX", "FxTitle", "0me,13f") + cfx + label("", "Gap", "0me,12f"),
-                obj="FxCard", policy="me,me")
+                obj="FxCard", policy="me,me", extra=bulle("colorfx"))
     effets = H(beatfx + colorfx, obj="Effets", policy="me,me")
     pages = stack("[Skin],mondj_centre", [("[Skin],mondj_centre_0", phrases), ("[Skin],mondj_centre_1", effets)], "CentreStack", "me,me")
     return V(onglets + pages, obj="Centre", size=f"{CENTRE}f,0me")
@@ -306,11 +313,11 @@ def pads(d):
     def fxcase(nom, obj, reg=None):
         if reg:
             cle, valeurs = reg
-            barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+            barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>‹</Text></State><Connection><ConfigKey>[Skin],{cle}_moins</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>"
                       + stack(f"[Skin],{cle}", [(None, label(v, "PadVal", "0e,12f")) for v in valeurs], "PadValStack", "e,min")
-                      + f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><Tooltip>Length</Tooltip><NumberStates>1</NumberStates>"
+                      + f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><NumberStates>1</NumberStates>"
                       f"<State><Number>0</Number><Text>›</Text></State><Connection><ConfigKey>[Skin],{cle}_plus</ConfigKey>"
                       f"<ButtonState>LeftButton</ButtonState></Connection></PushButton>",
                       obj="PadBar", size="0e,12f")
@@ -320,7 +327,7 @@ def pads(d):
                       obj="PadBar", size="0e,12f")
         # la case elle-meme reste « me » (min-width egale pour toutes, dans le QSS) ; seul son
         # contenu ignore sa largeur : les 4 cases d'une rangee ont donc la meme largeur
-        return V(label(nom, obj, "0e,0e") + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e")
+        return V(label(nom, obj, "0e,0e") + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e", extra=bulle(FX.get(nom, "fx_roll")))
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2", "4", "8"]),
            "SPINBACK": ("mondj_spin", ["2", "4", "8"]),
@@ -761,6 +768,8 @@ WPushButton#Cue[displayValue="0"] { background-color: #26272c; color: #e9eaee; }
 WPushButton#Cue[displayValue="1"] { background-color: #e8a317; color: #0d0d10; }
 #SyncText, #SyncText:hover, #SyncText:pressed { font-size: 11px; font-weight: bold; background-color: #141417; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
 #SyncText[displayValue="1"], #SyncText[displayValue="1"]:hover { background-color: #141417; color: #ffffff; }
+#HelpBtn, #HelpBtn:hover, #HelpBtn:pressed { font-size: 13px; font-weight: bold; background-color: #1b1c20; border: none; border-radius: 0px; color: #6b6e77; padding: 0px; }
+#HelpBtn[displayValue="1"], #HelpBtn[displayValue="1"]:hover { background-color: #1b1c20; color: #ffffff; }
 #Seg, #SegLoop { border-radius: 6px; border: none; font-size: 13px; }
 #PadCell { qproperty-layoutContentsMargins: rect(0 0 0 0); border: none; }
 #PadRing { qproperty-layoutContentsMargins: rect(2 2 2 2); border: 2px solid #3a3b42; border-radius: 7px; background-color: #1d1e23; }
@@ -824,6 +833,6 @@ QToolTip { background-color: #1d1e23; color: #e9eaee; border: 1px solid #3a3b42;
 if __name__ == "__main__":
     os.makedirs(os.path.join(RACINE, "img"), exist_ok=True)
     images()
-    open(os.path.join(RACINE, "skin.xml"), "w", encoding="utf-8").write(skin())
+    open(os.path.join(RACINE, "skin.xml"), "w", encoding="utf-8").write(poser(skin()))
     open(os.path.join(RACINE, "style.qss"), "w", encoding="utf-8").write(QSS)
     print("ok")
