@@ -355,3 +355,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   MOBIUS suit enfin BEAT (SAW : 1 octave = 1 BEAT, TRI deux fois plus vite). Le rapport SAW/TRI garde la mesure de Virtual DJ.
 - 1 h 22 : MT DELAY B ADOPTE (-10 dB). ENIGMA JET : CycleClock part au temps le plus proche du ON et finit pile sur un multiple du BEAT (ecart 0,001 temps).
   MOBIUS : BEAT 1 = 8 temps par octave (table), TRI deux fois plus vite. Extraits v104, rien pousse.
+- 1 h 27 : TOUS LES BEAT FX APPROUVES (MOBIUS, ENIGMA JET compris) : ne plus toucher. REC : image d'abord, puis tout compiler ensemble.
