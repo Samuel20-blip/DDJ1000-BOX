@@ -55,10 +55,9 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
             this, [=, this](double value) { slotNumSamplersChanged(value); });
     slotNumSamplersChanged(m_pNumSamplers->get(), true);
 
-    // Set default value in config file and control objects, if not present
-    // Default is "0" = Mixxx Mode
-    int cueDefaultValue = m_pConfig->getValue(
-            ConfigKey(kControlsGroup, QStringLiteral("CueDefault")), 0);
+    // DDJ-1000BOX (24 dec.) : toujours le mode Pioneer, sans choix. Memes gestes que le mode Mixxx
+    // (voir CueControl::cueDefault), seules les lumieres CUE et PLAY changent.
+    const int cueDefaultValue = static_cast<int>(CueMode::Pioneer);
 
     // Update combo box
     ComboBoxCueMode->addItem(tr("Mixxx mode"), static_cast<int>(CueMode::Mixxx));
@@ -304,13 +303,8 @@ DlgPrefDeck::DlgPrefDeck(QWidget* parent, UserSettingsPointer pConfig)
         pControl->set(static_cast<int>(m_keyunlockMode));
     }
 
-    // Cue Mode
-    // Add "(?)" with a manual link to the label
-    labelCueMode->setText(labelCueMode->text() + QChar(' ') +
-            coloredLinkString(
-                    m_pLinkColor,
-                    QStringLiteral("(?)"),
-                    MIXXX_MANUAL_CUE_MODES_URL));
+    labelCueMode->hide();
+    ComboBoxCueMode->hide();
 
     // Sync Mode
     // Add "(?)" with a manual link to the label
@@ -536,8 +530,9 @@ void DlgPrefDeck::slotResetToDefaults() {
     // Clone decks by double-tapping Load button.
     checkBoxCloneDeckOnLoadDoubleTap->setChecked(kDefaultCloneDeckOnLoad);
 
-    // Mixxx cue mode
-    ComboBoxCueMode->setCurrentIndex(0);
+    // Pioneer cue mode
+    ComboBoxCueMode->setCurrentIndex(
+            cueDefaultIndexByData(static_cast<int>(CueMode::Pioneer)));
 
     // What to do if someone loads into a playing deck
     comboBoxLoadWhenDeckPlaying->setCurrentIndex(static_cast<int>(kDefaultLoadWhenDeckPlaying));
@@ -811,6 +806,7 @@ void DlgPrefDeck::slotNumDecksChanged(double new_count, bool initializing) {
                 group, "rate_dir"));
         m_cueControls.push_back(new ControlProxy(
                 group, "cue_mode"));
+        m_cueControls.last()->set(static_cast<double>(CueMode::Pioneer));
         m_keylockModeControls.push_back(new ControlProxy(
                 group, "keylockMode"));
         m_keylockModeControls.last()->set(static_cast<double>(m_keylockMode));
@@ -844,6 +840,7 @@ void DlgPrefDeck::slotNumSamplersChanged(double new_count, bool initializing) {
                 group, "rate_dir"));
         m_cueControls.push_back(new ControlProxy(
                 group, "cue_mode"));
+        m_cueControls.last()->set(static_cast<double>(CueMode::Pioneer));
         m_keylockModeControls.push_back(new ControlProxy(
                 group, "keylockMode"));
         m_keylockModeControls.last()->set(static_cast<double>(m_keylockMode));

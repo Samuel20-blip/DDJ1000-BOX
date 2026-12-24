@@ -21,6 +21,7 @@
 #include "effects/effectslot.h"
 #include "effects/effectsmanager.h"
 #include "effects/visibleeffectslist.h"
+#include "engine/controls/cuecontrol.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
 #include "recording/mondjrecstart.h"
 #include "test/signalpathtest.h"
@@ -247,6 +248,57 @@ TEST_F(MondjMoteurTest, EcranTv4k) {
     EXPECT_EQ(mondj::screenFactor(1920, 1536, 864), 1.0); // 1080p a 125 %
     EXPECT_EQ(mondj::screenFactor(3840, 1920, 1080), 1.0); // 4K a 200 %
     EXPECT_EQ(mondj::screenFactor(1366, 1366, 768), 1.0); // petit portable : jamais sous 100 %
+}
+
+// Bouton CUE : le mode Pioneer fait exactement les memes gestes que le mode Mixxx.
+TEST_F(MondjMoteurTest, CuePioneerMemesGestes) {
+    ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), chanson()));
+    blocs(10);
+    const auto co = [this](const char* nom) { return ConfigKey(m_sGroup1, QString::fromLatin1(nom)); };
+    const auto gestes = [&](CueMode mode) {
+        std::vector<double> etats;
+        const auto noter = [&] {
+            blocs(30);
+            for (const char* nom : {"play", "playposition", "cue_point"}) {
+                const double v = ControlObject::get(co(nom));
+                etats.push_back(qstrcmp(nom, "cue_point") == 0
+                                ? v / ControlObject::get(co("track_samples"))
+                                : v);
+            }
+        };
+        const auto bouton = [&](const char* nom, double v) {
+            ControlObject::set(co(nom), v);
+            noter();
+        };
+        ControlObject::set(co("cue_mode"), static_cast<double>(mode));
+        ControlObject::set(co("play"), 0.0);
+        ControlObject::set(co("playposition"), 0.1);
+        blocs(30);
+        ControlObject::set(co("cue_set"), 1.0);
+        ControlObject::set(co("cue_set"), 0.0);
+        bouton("play", 1.0);
+        bouton("cue_default", 1.0); // en lecture : arrete et revient au point
+        bouton("cue_default", 0.0);
+        ControlObject::set(co("playposition"), 0.5);
+        noter();
+        bouton("cue_default", 1.0); // en pause ailleurs : pose le point
+        bouton("cue_default", 0.0);
+        bouton("cue_default", 1.0); // sur le point : joue tant qu'il est tenu
+        bouton("cue_default", 0.0);
+        bouton("cue_default", 1.0); // tenu + PLAY : la lecture continue
+        bouton("play", 1.0);
+        bouton("cue_default", 0.0);
+        ControlObject::set(co("play"), 0.0);
+        blocs(10);
+        return etats;
+    };
+    const std::vector<double> mixxx = gestes(CueMode::Mixxx);
+    const std::vector<double> pioneer = gestes(CueMode::Pioneer);
+    ASSERT_EQ(mixxx.size(), pioneer.size());
+    for (std::size_t i = 0; i < mixxx.size(); ++i) {
+        // la position affichee n'est publiee que 15 fois par seconde
+        EXPECT_NEAR(mixxx[i], pioneer[i], 0.005) << "geste " << i / 3 << ", valeur " << i % 3;
+    }
 }
 
 // Bouton REC : rien ne part dans le silence, l'attaque du premier son est complete, et si la musique
