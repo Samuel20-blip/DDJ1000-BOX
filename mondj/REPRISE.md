@@ -406,3 +406,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 16 h 02 : « TDAV » = TIDAL (et le DVS aussi). Manuel de Mixxx RETIRE du menu Aide. PDF maison apres stems + Tidal + DVS ; y mettre ce qui se demarque : comportement des jogs quand on fait des flips, waveforms qui changent en direct, petits details du genre (« pour vendre la marchandise »). NON COMPILE.
 - 16 h 05 : GO EXPLICITE pour compiler tout ca ; ensuite il fait son mix. Tidal et le courriel : plus tard, quand il en reparle.
 - Version 679 (run 51666884426, 6f00851) compilee, 9/9 tests MonDJ (dont CuePioneerMemesGestes et EcranTv4k). A FAIRE avec sa permission, apres l'installation : copier v110 (skin.xml, style.qss) dans AppData\Local\Mixxx\skins\MonDJ. Ensuite : son mix.
+- 16 h 38 : 679 installee, skin v110 copiee sur son PC (secours : outputs/v105-secours). Il teste puis fait son mix.
