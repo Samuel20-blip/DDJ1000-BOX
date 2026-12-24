@@ -166,7 +166,7 @@ class BeatFx {
         // TRANS (« super, on n'y touche plus ») et le bruit de vinyle du pad ont ete approuves a
         // l'oreille avec l'ancienne vitesse : ils gardent exactement ce son-la.
         m_srOreille = sampleRate * (96000.0 / 44100.0);
-        m_delaySmooth = -1;
+        m_tap = -1;
         m_spiralDelay = -1.0;
         m_spiralCoef = 1.0 - std::exp(-1.0 / (0.10 * sampleRate));
         m_spiralLpCoef = 1.0 - std::exp(-2.0 * kPi * 5000.0 / sampleRate);
@@ -174,6 +174,7 @@ class BeatFx {
         m_jetEnvDown = 1.0 - std::exp(-1.0 / (0.250 * sampleRate));
         m_jetGainCoef = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
+        m_tapCoef = 1.0 - std::exp(-1.0 / (0.03 * sampleRate));
         m_echoInDecay = std::exp(-1.0 / (8.0 * sampleRate));
         m_echoLoopDecay = std::exp(-1.0 / (0.15 * sampleRate));
         m_echoDown = 1.0 - std::exp(-1.0 / (0.002 * sampleRate));
@@ -195,11 +196,14 @@ class BeatFx {
                 m_jetLp[c][v] = 0.0;
             }
         }
-        m_delaySmooth = -1;
+        m_tap = -1;
         m_freePos = 0;
         m_gateGain = 1;
         m_spiralDelay = -1.0;
         m_spiralLp[0] = m_spiralLp[1] = 0.0;
+        m_spinS1[0] = m_spinS1[1] = m_spinS2[0] = m_spinS2[1] = 0.0;
+        m_spinPhase = 0.0;
+        m_spinTick = 0;
         m_since = 0.0;
         m_memory = 0.0;
         m_firstBeat = false;
@@ -352,7 +356,7 @@ class BeatFx {
                 echo(mode, xl, xr, yl, yr, L, periodSec);
                 break;
             case kSpiral:
-                spiral(xl, xr, yl, yr, L, periodSec);
+                spiral(xl, xr, yl, yr, L, periodSec, beats);
                 break;
             case kMtDelay:
                 mtDelay(xl, xr, yl, yr, L, periodSec);
@@ -425,13 +429,35 @@ class BeatFx {
     // la meme memoire (une seule par voie, comme l'echo de Mixxx)
     static constexpr double kMaxSeconds = 4.0;
 
-    // retard lisse (pas de craquement quand le BEAT ou le tempo change)
-    double smoothDelay(double target) {
-        if (m_delaySmooth < 0) {
-            m_delaySmooth = target;
+    // ECHO, LOW CUT ECHO, MT DELAY (24 dec. 0 h 06 : « quand je raccourcis l'echo pendant qu'il
+    // joue, le son devient laid, metallique, aigu ») : la lecture GLISSAIT vers la nouvelle
+    // longueur, donc le son accelerait, et ce son aigu restait dans la boucle. Un changement de
+    // BEAT passe maintenant par un fondu de 20 ms entre l'ancienne et la nouvelle lecture ; seul
+    // un petit changement de tempo (moins de 3 %) glisse encore.
+    void moveTap(double target) {
+        if (m_tap < 0) {
+            m_tap = m_tapNext = target;
+            m_tapFade = 1.0;
         }
-        m_delaySmooth += (target - m_delaySmooth) * (1.0 - std::exp(-1.0 / (0.03 * m_sr)));
-        return m_delaySmooth;
+        if (m_tapFade >= 1.0 && std::abs(target - m_tap) > 0.03 * m_tap) {
+            m_tapNext = target;
+            m_tapFade = 0.0;
+        }
+        if (m_tapFade < 1.0) {
+            m_tapFade = std::min(1.0, m_tapFade + 1.0 / (0.020 * m_sr));
+            if (m_tapFade >= 1.0) {
+                m_tap = m_tapNext;
+            }
+        } else {
+            m_tap += (target - m_tap) * m_tapCoef;
+        }
+    }
+    double readTap(const DelayLine& line, double times = 1.0) const {
+        if (m_tapFade >= 1.0) {
+            return line.read(m_tap * times);
+        }
+        const double f = 0.5 - 0.5 * std::cos(kPi * m_tapFade);
+        return line.read(m_tap * times) * (1.0 - f) + line.read(m_tapNext * times) * f;
     }
 
     // ECHO, LOW CUT ECHO, SPIRAL : pendant le premier BEAT apres l'appui, tout entre dans la
@@ -470,7 +496,8 @@ class BeatFx {
     }
 
     void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
-        const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
+        const double d = std::min(periodSec * m_sr, m_delay[0].buf.size() - 2.0);
+        moveTap(d);
         // (23 dec. 23 h 42 : « un coup de CUE sur le kick, le pad et le Beat FX sont bien
         // differents ») 50 % = EXACTEMENT le pad ECHO : tout le son entre, TOUT LE TEMPS (plus
         // seulement pendant le premier beat), retour 0,55, dosage 1 (lu sur son PC). Au-dela, ca dure et
@@ -490,7 +517,7 @@ class BeatFx {
         const double in[2] = {xl, xr};
         double w[2], outv[2];
         for (int c = 0; c < 2; ++c) {
-            const double v = m_delay[c].read(d) * memory;
+            const double v = readTap(m_delay[c]) * memory;
             const double s = mode == kLowCutEcho ? m_hp[c].process(in[c] * send) : in[c] * send;
             w[c] = s + fb * v;
             outv[c] = in[c] * dry + v * wet;
@@ -514,7 +541,7 @@ class BeatFx {
     // SPIRAL (refait le 23 dec. au soir : « mediocre » ; l'ancien repetait a 2 BEAT, a -15 dB).
     // Comme le decrit Pioneer : une reverberation dans une boucle de la longueur du BEAT, dont
     // la hauteur glisse quand on change le BEAT. Chaque tour est plus diffus et plus sombre.
-    void spiral(double xl, double xr, double& yl, double& yr, double L, double periodSec) {
+    void spiral(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
         // la boucle glisse vers sa nouvelle longueur (~0,15 s) : la hauteur part en spirale
         const double target = std::min(periodSec * m_sr, m_delay[0].buf.size() - 2.0);
         if (m_spiralDelay < 0 || m_since <= 0.0) {
@@ -522,17 +549,15 @@ class BeatFx {
         }
         m_spiralDelay += (target - m_spiralDelay) * m_spiralCoef;
         const double d = m_spiralDelay;
-        // (22 h 19 : « a 25 % c'est deja au max ; ca devrait etre 75 %, au moins ») : 75 % donne
-        // l'ancien 25 %, 100 % l'ancien 50 %, et la montee est graduelle
-        const double k = 0.5 * std::pow(L, 2.41);
+        // graduel : 25 % se devine, 50 % s'entend, 100 % tourne partout
         double dry = 1.0, send = 1.0;
-        double fb = 0.45 + 0.3 * k;
-        const double wet = std::sin(kPi * k) * 0.6;
+        double fb = 0.45 + 0.30 * L;
+        const double wet = 1.6 * std::pow(L, 1.6);
         const double memory = captureFirstBeat(d, dry, send, fb);
         // les diffuseurs retardent le son : on lit un peu plus tot pour rester sur le temps
         const double early = std::max(1.0, d - std::min(0.25 * d, 0.016 * m_sr));
         const double in[2] = {xl, xr};
-        double outv[2];
+        double rev[2];
         for (int c = 0; c < 2; ++c) {
             // legere difference gauche / droite : la reverberation s'ouvre
             const double side = c == 0 ? 1.0 : 1.13;
@@ -546,15 +571,49 @@ class BeatFx {
             const double w = a2 - 0.5 * t2;
             m_spiralLp[c] += (w - m_spiralLp[c]) * m_spiralLpCoef;
             m_delay[c].write(in[c] * send + fb * m_spiralLp[c]);
-            outv[c] = in[c] * dry + m_peak[c].process(w) * wet;
+            rev[c] = w;
         }
-        yl = outv[0];
-        yr = outv[1];
+        // (24 dec. 0 h 06 : « ca spirale pas assez ; un peu comme du pan, et les mid-high qui vont
+        // vers les basses et reviennent ») : le son de la boucle TOURNE. Aigu au centre, il
+        // descend en passant a droite, grave au centre, puis remonte en passant a gauche. Un tour
+        // = 2 BEAT (entre 2 et 8 temps).
+        const double turn = std::clamp(2.0 * beats, 2.0, 8.0) * periodSec / beats * m_sr;
+        if (m_since <= 1.0 && !m_inTail) {
+            m_spinPhase = 0.0;
+        }
+        m_spinPhase += 1.0 / turn;
+        m_spinPhase -= std::floor(m_spinPhase);
+        if (--m_spinTick <= 0) {
+            m_spinTick = 16;
+            const double up = 0.5 + 0.5 * std::cos(2.0 * kPi * m_spinPhase); // 1 aigu, 0 grave
+            const double f = std::min(0.45 * m_sr, 160.0 * std::exp2(4.4 * up)); // 160 Hz <-> 3,4 kHz
+            m_spinG = std::tan(kPi * f / m_sr);
+            const double side = 0.92 * std::sin(2.0 * kPi * m_spinPhase); // + a droite
+            m_spinL = std::cos(0.25 * kPi * (1.0 + side)) * std::sqrt(2.0);
+            m_spinR = std::sin(0.25 * kPi * (1.0 + side)) * std::sqrt(2.0);
+            m_spinComp = 1.0 + 0.9 * up; // l'aigu porte moins d'energie que le grave
+        }
+        const double mid = 0.5 * (rev[0] + rev[1]);
+        double spin[2];
+        for (int c = 0; c < 2; ++c) {
+            const double x = 0.6 * mid + 0.4 * rev[c];
+            // passe-bande large (filtre a etats, stable quand il bouge)
+            const double kq = 1.3;
+            const double a1 = 1.0 / (1.0 + m_spinG * (m_spinG + kq));
+            const double v3 = x - m_spinS2[c];
+            const double v1 = a1 * (m_spinS1[c] + m_spinG * v3);
+            const double v2 = m_spinS2[c] + m_spinG * v1;
+            m_spinS1[c] = 2.0 * v1 - m_spinS1[c];
+            m_spinS2[c] = 2.0 * v2 - m_spinS2[c];
+            spin[c] = 0.85 * kq * v1 * m_spinComp + 0.15 * x;
+        }
+        yl = xl * dry + spin[0] * m_spinL * wet;
+        yr = xr * dry + spin[1] * m_spinR * wet;
     }
 
     void mtDelay(double xl, double xr, double& yl, double& yr, double L, double periodSec) {
         static constexpr double kTapDb[7] = {-11.5, -6.5, -8.8, -6.7, -12.0, -9.5, -13.1};
-        const double step = smoothDelay(periodSec * m_sr / 4.0);
+        moveTap(std::min(periodSec * m_sr / 4.0, (m_delay[0].buf.size() - 2.0) / 7.0));
         double dry = 1.0, wet;
         if (L <= 0.5) {
             wet = L / 0.5;
@@ -570,7 +629,7 @@ class BeatFx {
         for (int c = 0; c < 2; ++c) {
             double acc = 0;
             for (int k = 0; k < 7; ++k) {
-                acc += m_delay[c].read(step * (k + 1)) * dbToGain(kTapDb[k]);
+                acc += readTap(m_delay[c], k + 1) * dbToGain(kTapDb[k]);
             }
             // queue apres l'arret (21 dec. : finissait sec) : les repetitions se renourrissent
             // et s'eteignent en ~2 s
@@ -640,7 +699,12 @@ class BeatFx {
         if (m_jetDown) {
             cycle = 1.0 - cycle;
         }
-        const double wet = std::sin(0.5 * kPi * std::min(1.0, L / 0.6)) * kJetWet * m_jetGain;
+        // (24 dec. 0 h 06 : « j'aime 75 % ; je veux la meme sonorite plus bas, a 25 % on dirait plus
+        // un flanger ») : le jet garde TOUJOURS le caractere du 75 % (resonance, souffle). En bas du
+        // bouton, seule sa quantite change : 50 % = le 75 % d'avant ; de 50 a 100 % il grossit.
+        const double amount = std::sin(0.5 * kPi * std::min(1.0, L / 0.5));
+        L = 0.75 + 0.25 * std::max(0.0, (L - 0.5) / 0.5);
+        const double wet = kJetWet * m_jetGain;
         const double fb = L * kJetFb;
         const double comp = std::sqrt(1.0 - fb * fb);
         // Le SOUFFLE du jet (22 h 19 : « il suit le temps, il part et il revient ») : un bruit d'air
@@ -687,8 +751,10 @@ class BeatFx {
         // bouton pour laisser passer l'effet, et le volume est rendu
         const double dry = 1.0 - kJetDry * L * L;
         const double g = (1.0 + kJetMakeup * L * L) / std::sqrt(1.0 + kJetNorm * wet * wet);
-        yl = (in[0] * dry + noise[0] + wet * comp * sum[0]) * g;
-        yr = (in[1] * dry + noise[1] + wet * comp * sum[1]) * g;
+        const double jl = (in[0] * dry + noise[0] + wet * comp * sum[0]) * g;
+        const double jr = (in[1] * dry + noise[1] + wet * comp * sum[1]) * g;
+        yl = in[0] + (jl - in[0]) * amount;
+        yr = in[1] + (jr - in[1]) * amount;
     }
 
     void roll(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
@@ -832,13 +898,16 @@ class BeatFx {
     double m_spiralCoef = 0.0002;
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
+    double m_spinPhase = 0.0, m_spinG = 0.1, m_spinL = 1.0, m_spinR = 1.0, m_spinComp = 1.0;
+    double m_spinS1[2] = {0.0, 0.0}, m_spinS2[2] = {0.0, 0.0};
+    int m_spinTick = 0;
     double m_echoIn = 0.0, m_echoLoop = 0.0, m_echoGain = 1.0; // garde-fou de la boucle d'echo
     double m_echoInDecay = 1.0, m_echoLoopDecay = 1.0, m_echoDown = 1.0, m_echoUp = 1.0;
     double m_since = 0.0;   // ECHO : echantillons depuis le dernier ON
     double m_memory = 1.0;  // ECHO : 0 = ce qui date d'avant l'appui reste muet
     bool m_firstBeat = false;
     double m_jetGainCoef = 0.02;
-    double m_delaySmooth = -1;
+    double m_tap = -1, m_tapNext = -1, m_tapFade = 1.0, m_tapCoef = 0.001; // lecture de l'echo
     double m_freePos = 0;
     double m_gateGain = 1;
     int m_loopLen = 0;

@@ -337,3 +337,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Corrige : setSampleRate() au premier bloc ; test bloquant EchoRevientSurLeTemps. TRANS et vinyle gardent expres l'ancien son (approuves a l'oreille).
   PITCH a le meme defaut (mondjpitchdsp.h) mais il est approuve tel quel : ne pas toucher sans lui en parler.
 - Le dosage reel de l'unite du pad est 1 (pas 0,6) : ECHO a 50 % = dosage 1, retour 0,55. Commite, PAS POUSSE.
+
+## 24 dec. 0 h 15 : retouches a approuver sur extraits (v99), RIEN COMPILE (il l'a demande : « compile rien, j'ecoute avant »)
+- f036709 a ete pousse a 23 h 58 puis la compilation ANNULEE. Ne pas pousser sans son go.
+- ENIGMA JET approuve a 75 % : ce caractere partout, 50 % = l'ancien 75 %. SPIRAL : le son de la boucle tourne (pan + aigu -> grave -> aigu, un tour =
+  2 BEAT), plus fort. ECHO / LOW CUT / MT DELAY : changer le BEAT ne glisse plus (son metallique), fondu 20 ms. TRANS et PITCH : intouchables.
