@@ -665,17 +665,6 @@ void WMainMenuBar::initialize() {
     externalLinkSuffix = QChar(' ') + QChar(0x2197); // north-east arrow
 #endif
 
-    // Community Support
-    QString supportTitle = tr("&Community Support") + externalLinkSuffix;
-    QString supportText = tr("Get help with Mixxx");
-    auto* pHelpSupport = new QAction(supportTitle, this);
-    pHelpSupport->setStatusTip(supportText);
-    pHelpSupport->setWhatsThis(buildWhatsThis(supportTitle, supportText));
-    connect(pHelpSupport, &QAction::triggered, this, [this] {
-        slotVisitUrl(QUrl(MIXXX_SUPPORT_URL));
-    });
-    pHelpMenu->addAction(pHelpSupport);
-
     // User Manual
     QUrl manualUrl = documentationUrl(m_pConfig->getResourcePath(),
             MIXXX_MANUAL_FILENAME,
