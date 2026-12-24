@@ -21,6 +21,8 @@
 
 // The maximum number of effect parameters we're going to support.
 constexpr unsigned int kDefaultMaxParameters = 16;
+// DDJ-1000BOX : seul l'egaliseur principal en a plus (31 bandes)
+constexpr unsigned int kMainEqMaxParameters = 31;
 
 EffectSlot::EffectSlot(const QString& group,
         EffectsManager* pEffectsManager,
@@ -128,6 +130,11 @@ EffectSlot::EffectSlot(const QString& group,
     for (unsigned int i = 0; i < kDefaultMaxParameters; ++i) {
         addEffectParameterSlot(EffectParameterType::Knob);
         addEffectParameterSlot(EffectParameterType::Button);
+    }
+    if (m_group == QStringLiteral("[OutputEffectRack_[Master]_Effect1]")) {
+        for (unsigned int i = kDefaultMaxParameters; i < kMainEqMaxParameters; ++i) {
+            addEffectParameterSlot(EffectParameterType::Knob);
+        }
     }
 
     m_pControlMetaParameter = std::make_unique<ControlPotmeter>(
@@ -430,7 +437,7 @@ void EffectSlot::loadParameters() {
         const auto& loadedParameters = m_loadedParameters.value(parameterType);
         for (const auto& pParameter : loadedParameters) {
             // LV2 effects may have more parameters than there are slots available
-            if ((unsigned)slot >= kDefaultMaxParameters) {
+            if (slot >= m_parameterSlots.value(parameterType).size()) {
                 return;
             }
             VERIFY_OR_DEBUG_ASSERT(

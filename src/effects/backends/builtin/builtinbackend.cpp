@@ -28,6 +28,7 @@
 #include "effects/backends/builtin/pitchshifteffect.h"
 #endif
 #include "effects/backends/builtin/mondjbeatfxeffect.h"
+#include "effects/backends/builtin/mondjeq31effect.h"
 #include "effects/backends/builtin/tremoloeffect.h"
 #include "effects/backends/builtin/whitenoiseeffect.h"
 
@@ -67,6 +68,8 @@ BuiltInBackend::BuiltInBackend() {
     registerEffect<CompressorEffect>();
     // DDJ-1000BOX : BEAT FX de la roulette
     registerEffect<MondjBeatFxEffect>();
+    // DDJ-1000BOX : egaliseur principal (Preferences), jamais dans la liste des effets visibles
+    registerEffect<MondjEq31Effect>();
 }
 
 std::unique_ptr<EffectProcessor> BuiltInBackend::createProcessor(

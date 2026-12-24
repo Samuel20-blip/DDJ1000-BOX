@@ -378,3 +378,7 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 11 h 19 : PHASER et ENIGMA JET approuves, GO : pousse et compile.
 - 11 h 56 : version 657 OK ; jogs (ecrans) partent du premier coup (avant : ouvrir 2 fois). EFFETS FERMES, NE PLUS TOUCHER.
   Demande : egaliseur principal (Preferences > Table de mixage) a 16 ou 32 bandes. Plan d'abord.
+- 12 h 07 : GO egaliseur 31 bandes (pas de 16), Preferences seulement, APRES le limiteur (son choix), prereglages nommes, volume compense. Image avant de compiler.
+- 12 h 35 : egaliseur 31 bandes ecrit (mondjeq31dsp.h, mondjeq31effect, dlgprefmixer), commite, PAS POUSSE : image envoyee, attend son go.
+  Apres le limiteur, hors REC, volume = -(sommet de la courbe) - 0,05 dB. Prereglages : %LOCALAPPDATA%\Mixxx\mondj-egaliseur.json.
+  PIEGE : l'effet reste HORS de VisibleEffects (sinon EFFET{} du mapping se decale). 31 parametres seulement pour [OutputEffectRack_[Master]_Effect1].

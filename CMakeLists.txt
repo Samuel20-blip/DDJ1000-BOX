@@ -1345,6 +1345,7 @@ add_library(
   src/effects/backends/builtin/distortioneffect.cpp
   src/effects/backends/builtin/echoeffect.cpp
   src/effects/backends/builtin/mondjbeatfxeffect.cpp
+  src/effects/backends/builtin/mondjeq31effect.cpp
   src/effects/backends/builtin/filtereffect.cpp
   src/effects/backends/builtin/flangereffect.cpp
   src/effects/backends/builtin/glitcheffect.cpp

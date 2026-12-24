@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QList>
+#include <QMap>
 #include <memory>
 
 #include "control/controlproxy.h"
@@ -11,6 +13,8 @@
 #include "util/parented_ptr.h"
 
 class QComboBox;
+class QLabel;
+class QPushButton;
 class QWidget;
 class EffectsManager;
 
@@ -85,6 +89,23 @@ class DlgPrefMixer : public DlgPreferencePage, public Ui::DlgPrefMixerDlg {
 
     void setUpMainEQ();
     void updateMainEQ();
+
+    // DDJ-1000BOX : egaliseur 31 bandes, prereglages nommes et volume compense
+    bool mondjIsEq31() const;
+    void mondjSetUpPresets();
+    void mondjReadPresets();
+    bool mondjWritePresets();
+    void mondjRefreshPresets();
+    void mondjUpdateVolumeLabel();
+    void mondjApplyPreset(const QString& name);
+    void mondjSavePreset();
+    void mondjDeletePreset();
+    QList<double> mondjCurrentGains() const;
+    QMap<QString, QList<double>> m_mondjPresets;
+    QWidget* m_pMondjPresetRow{};
+    QComboBox* m_pMondjPresetBox{};
+    QPushButton* m_pMondjDelete{};
+    QLabel* m_pMondjVolume{};
 
     typedef bool (*EffectManifestFilterFnc)(EffectManifest* pManifest);
     const QList<EffectManifestPointer> getDeckEqManifests() const;

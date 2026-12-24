@@ -1,12 +1,22 @@
 #include "preferences/dialog/dlgprefmixer.h"
 
 #include <QButtonGroup>
+#include <QDir>
+#include <QFile>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMessageBox>
 #include <QPainterPath>
+#include <QSaveFile>
 #include <QStandardItemModel>
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
 #include "defs_urls.h"
+#include "effects/backends/builtin/mondjeq31dsp.h"
 #include "effects/chains/equalizereffectchain.h"
 #include "effects/chains/quickeffectchain.h"
 #include "effects/effectknobparameterslot.h"
@@ -33,6 +43,10 @@ const ConfigKey kGainAutoResetKey = ConfigKey(kMixerProfile, QStringLiteral("Gai
 const ConfigKey kStemAutoResetKey = ConfigKey(kMixerProfile, QStringLiteral("stem_auto_reset"));
 #endif
 const QString kDefaultMainEqId = QString();
+// DDJ-1000BOX : egaliseur 31 bandes
+const QString kMondjEq31Id = QStringLiteral("org.mixxx.effects.mondjeq31");
+const QString kMondjPresetFile = QStringLiteral("mondj-egaliseur.json");
+constexpr int kMondjHalfDb = 50; // les curseurs vont par demi-dB
 
 const ConfigKey kHighEqFreqKey = ConfigKey(kMixerProfile, kHighEqFrequency);
 const ConfigKey kHighEqFreqPreciseKey =
@@ -692,12 +706,20 @@ void DlgPrefMixer::slotMainEQParameterSliderChanged(int value) {
     VERIFY_OR_DEBUG_ASSERT(index >= 0 && index < m_mainEQValues.size()) {
         return;
     }
+    if (pSlider->property("mondjEq31").toBool() && value % kMondjHalfDb != 0) {
+        // par demi-dB ; setValue() repasse ici avec la valeur ronde
+        pSlider->setValue(static_cast<int>(std::lround(value / double(kMondjHalfDb))) * kMondjHalfDb);
+        return;
+    }
     QLabel* pValueLabel = m_mainEQValues[index];
     VERIFY_OR_DEBUG_ASSERT(pValueLabel) {
         return;
     }
     // hide decimals for large ranges
-    if (pSlider->property("roundToInt").toBool()) {
+    if (pSlider->property("mondjEq31").toBool()) {
+        pValueLabel->setText((value > 0 ? QStringLiteral("+") : QString()) +
+                QString::number(value / 100.0));
+    } else if (pSlider->property("roundToInt").toBool()) {
         pValueLabel->setText(QString::number(std::round(value / 100.0)));
     } else {
         pValueLabel->setText(QString::number(value / 100.0));
@@ -715,6 +737,10 @@ void DlgPrefMixer::slotMainEQParameterSliderChanged(int value) {
             static_cast<double>(pSlider->maximum() - pSlider->minimum());
     // Set the parameter
     pParameterSlot->setParameter(paramValue);
+    if (pSlider->property("mondjEq31").toBool()) {
+        mondjUpdateVolumeLabel();
+        mondjRefreshPresets();
+    }
 }
 
 int DlgPrefMixer::getSliderPosition(double eqFreq, int minValue, int maxValue) {
@@ -1099,6 +1125,7 @@ void DlgPrefMixer::setUpMainEQ() {
                 Qt::ToolTipRole);
     }
     comboBoxMainEq->setCurrentIndex(0);
+    mondjSetUpPresets();
     // slotMainEqEffectChanged() applies the effect immediately, so connect _after_
     // setting the index to not override the current EffectsManager state.
     connect(pbResetMainEq, &QPushButton::clicked, this, &DlgPrefMixer::slotMainEQToDefault);
@@ -1220,6 +1247,15 @@ void DlgPrefMixer::slotMainEqEffectChanged(int effectIndex) {
         pEffectSlot->loadEffectWithDefaults(pManifest);
     }
 
+    const bool eq31 = pManifest && pManifest->id() == kMondjEq31Id;
+    m_pMondjPresetRow->setVisible(eq31);
+    if (!pbResetMainEq->property("mondjText").isValid()) {
+        pbResetMainEq->setProperty("mondjText", pbResetMainEq->text());
+    }
+    pbResetMainEq->setText(eq31 ? QStringLiteral("Remettre à plat")
+                                : pbResetMainEq->property("mondjText").toString());
+    slidersGridLayout->setHorizontalSpacing(eq31 ? 1 : -1);
+
     if (pManifest) {
         pbResetMainEq->show();
     } else {
@@ -1241,6 +1277,11 @@ void DlgPrefMixer::slotMainEqEffectChanged(int effectIndex) {
         pCenterFreqLabel->setText(labelText);
         m_mainEQLabels.append(pCenterFreqLabel);
         slidersGridLayout->addWidget(pCenterFreqLabel, 0, i + 1, Qt::AlignCenter);
+        QFont smallFont = font();
+        if (eq31) {
+            smallFont.setPixelSize(10); // 31 colonnes : petit et lisible
+            pCenterFreqLabel->setFont(smallFont);
+        }
 
         auto pSlider = make_parented<QSlider>(this);
         setScrollSafeGuard(pSlider);
@@ -1261,9 +1302,15 @@ void DlgPrefMixer::slotMainEqEffectChanged(int effectIndex) {
         } else if (range > 100) {
             step = 10;
         }
+        if (eq31) {
+            step = kMondjHalfDb;
+            pSlider->setProperty("mondjEq31", true);
+            pSlider->setMinimumHeight(170);
+            pSlider->setToolTip(param->description());
+        }
         pSlider->setProperty("roundToInt", roundToInt);
         pSlider->setSingleStep(step);
-        pSlider->setPageStep(step * 10);
+        pSlider->setPageStep(eq31 ? step : step * 10);
         pSlider->setValue(static_cast<int>(param->getDefault() * 100));
         slidersGridLayout->addWidget(pSlider, 1, i + 1, Qt::AlignCenter);
         m_mainEQSliders.append(pSlider);
@@ -1292,12 +1339,204 @@ void DlgPrefMixer::slotMainEqEffectChanged(int effectIndex) {
         int optWidth = math_max(
                 metrics.size(0, maxValueString).width(),
                 metrics.size(0, minValueString).width());
+        if (eq31) {
+            pValueLabel->setFont(smallFont);
+            optWidth = 25; // « -10.5 »
+        }
         pValueLabel->setMinimumWidth(optWidth);
         pValueLabel->setAlignment(Qt::AlignCenter);
 
         m_mainEQValues.append(pValueLabel);
         slidersGridLayout->addWidget(pValueLabel, 2, i + 1, Qt::AlignCenter);
     }
+    if (eq31) {
+        mondjUpdateVolumeLabel();
+        mondjRefreshPresets();
+    }
+}
+
+// ---- DDJ-1000BOX : egaliseur 31 bandes ----------------------------------------------------
+
+bool DlgPrefMixer::mondjIsEq31() const {
+    return m_mainEQSliders.size() == mondjeq::kBands &&
+            m_mainEQSliders.first()->property("mondjEq31").toBool();
+}
+
+QList<double> DlgPrefMixer::mondjCurrentGains() const {
+    QList<double> gains;
+    for (const QSlider* pSlider : m_mainEQSliders) {
+        gains.append(pSlider->value() / 100.0);
+    }
+    return gains;
+}
+
+void DlgPrefMixer::mondjSetUpPresets() {
+    m_pMondjPresetRow = new QWidget(this);
+    auto* pLayout = new QHBoxLayout(m_pMondjPresetRow);
+    pLayout->setContentsMargins(0, 6, 0, 0);
+    pLayout->addWidget(new QLabel(QStringLiteral("Préréglage :"), m_pMondjPresetRow));
+    m_pMondjPresetBox = new QComboBox(m_pMondjPresetRow);
+    m_pMondjPresetBox->setMinimumWidth(190);
+    pLayout->addWidget(m_pMondjPresetBox);
+    auto* pSave = new QPushButton(QStringLiteral("Enregistrer sous…"), m_pMondjPresetRow);
+    pLayout->addWidget(pSave);
+    m_pMondjDelete = new QPushButton(QStringLiteral("Supprimer"), m_pMondjPresetRow);
+    pLayout->addWidget(m_pMondjDelete);
+    pLayout->addStretch(1);
+    m_pMondjVolume = new QLabel(m_pMondjPresetRow);
+    pLayout->addWidget(m_pMondjVolume);
+    verticalLayout_3->addWidget(m_pMondjPresetRow);
+    m_pMondjPresetRow->hide();
+    setScrollSafeGuard(m_pMondjPresetBox);
+
+    mondjReadPresets();
+    // activated : seulement un choix fait par l'utilisateur
+    connect(m_pMondjPresetBox, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
+        if (index > 0) {
+            mondjApplyPreset(m_pMondjPresetBox->itemText(index));
+        }
+    });
+    connect(pSave, &QPushButton::clicked, this, [this]() { mondjSavePreset(); });
+    connect(m_pMondjDelete, &QPushButton::clicked, this, [this]() { mondjDeletePreset(); });
+}
+
+void DlgPrefMixer::mondjReadPresets() {
+    m_mondjPresets.clear();
+    QFile file(QDir(m_pConfig->getSettingsPath()).filePath(kMondjPresetFile));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return; // pas encore de prereglage
+    }
+    const QJsonObject presets = QJsonDocument::fromJson(file.readAll()).object();
+    for (auto it = presets.begin(); it != presets.end(); ++it) {
+        const QJsonArray values = it.value().toArray();
+        if (values.size() != mondjeq::kBands) {
+            continue;
+        }
+        QList<double> gains;
+        for (const auto& value : values) {
+            gains.append(math_clamp(value.toDouble(), -mondjeq::kRangeDb, mondjeq::kRangeDb));
+        }
+        m_mondjPresets.insert(it.key(), gains);
+    }
+}
+
+bool DlgPrefMixer::mondjWritePresets() {
+    QJsonObject presets;
+    for (auto it = m_mondjPresets.constBegin(); it != m_mondjPresets.constEnd(); ++it) {
+        QJsonArray values;
+        for (double gain : it.value()) {
+            values.append(gain);
+        }
+        presets.insert(it.key(), values);
+    }
+    QSaveFile file(QDir(m_pConfig->getSettingsPath()).filePath(kMondjPresetFile));
+    const QByteArray json = QJsonDocument(presets).toJson();
+    if (file.open(QIODevice::WriteOnly) && file.write(json) == json.size() && file.commit()) {
+        return true;
+    }
+    QMessageBox::warning(this,
+            QStringLiteral("Égaliseur"),
+            QStringLiteral("Le préréglage n'a pas pu être enregistré : %1").arg(file.errorString()));
+    return false;
+}
+
+// La liste montre le prereglage qui correspond aux curseurs, sinon « Réglage actuel »
+void DlgPrefMixer::mondjRefreshPresets() {
+    if (!mondjIsEq31()) {
+        return;
+    }
+    const QList<double> gains = mondjCurrentGains();
+    const QSignalBlocker blocker(m_pMondjPresetBox);
+    m_pMondjPresetBox->clear();
+    m_pMondjPresetBox->addItem(QStringLiteral("Réglage actuel"));
+    int current = 0;
+    for (auto it = m_mondjPresets.constBegin(); it != m_mondjPresets.constEnd(); ++it) {
+        m_pMondjPresetBox->addItem(it.key());
+        if (current == 0 && it.value() == gains) {
+            current = m_pMondjPresetBox->count() - 1;
+        }
+    }
+    m_pMondjPresetBox->setCurrentIndex(current);
+    m_pMondjDelete->setEnabled(current > 0);
+}
+
+void DlgPrefMixer::mondjUpdateVolumeLabel() {
+    if (!mondjIsEq31()) {
+        return;
+    }
+    mondjeq::Gains gains{};
+    const QList<double> sliders = mondjCurrentGains();
+    std::copy(sliders.begin(), sliders.end(), gains.begin());
+    const double sampleRate = ControlObject::get(
+            ConfigKey(QStringLiteral("[App]"), QStringLiteral("samplerate")));
+    mondjeq::Curve curve;
+    curve.setSampleRate(sampleRate > 8000.0 ? sampleRate : 44100.0);
+    curve.solve(gains);
+    const double volume = curve.volumeDb();
+    m_pMondjVolume->setText(volume < 0.0
+                    ? QStringLiteral("Volume général : %1 dB (pour ne pas saturer)")
+                              .arg(volume, 0, 'f', 1)
+                    : QStringLiteral("Volume général : inchangé"));
+}
+
+void DlgPrefMixer::mondjApplyPreset(const QString& name) {
+    const QList<double> gains = m_mondjPresets.value(name);
+    if (!mondjIsEq31() || gains.size() != m_mainEQSliders.size()) {
+        return;
+    }
+    for (qsizetype i = 0; i < gains.size(); ++i) {
+        m_mainEQSliders[i]->setValue(static_cast<int>(std::lround(gains[i] * 100.0)));
+    }
+    mondjRefreshPresets();
+}
+
+void DlgPrefMixer::mondjSavePreset() {
+    if (!mondjIsEq31()) {
+        return;
+    }
+    bool ok = false;
+    const QString proposed = m_pMondjPresetBox->currentIndex() > 0
+            ? m_pMondjPresetBox->currentText()
+            : QString();
+    const QString name = QInputDialog::getText(this,
+            QStringLiteral("Enregistrer le préréglage"),
+            QStringLiteral("Nom (par exemple Chapiteau) :"),
+            QLineEdit::Normal,
+            proposed,
+            &ok)
+                                 .trimmed();
+    if (!ok || name.isEmpty()) {
+        return;
+    }
+    if (m_mondjPresets.contains(name) &&
+            QMessageBox::question(this,
+                    QStringLiteral("Égaliseur"),
+                    QStringLiteral("« %1 » existe déjà. Le remplacer ?").arg(name)) !=
+                    QMessageBox::Yes) {
+        return;
+    }
+    const auto before = m_mondjPresets;
+    m_mondjPresets.insert(name, mondjCurrentGains());
+    if (!mondjWritePresets()) {
+        m_mondjPresets = before;
+    }
+    mondjRefreshPresets();
+}
+
+void DlgPrefMixer::mondjDeletePreset() {
+    const QString name = m_pMondjPresetBox->currentText();
+    if (m_pMondjPresetBox->currentIndex() <= 0 ||
+            QMessageBox::question(this,
+                    QStringLiteral("Égaliseur"),
+                    QStringLiteral("Supprimer « %1 » ?").arg(name)) != QMessageBox::Yes) {
+        return;
+    }
+    const auto before = m_mondjPresets;
+    m_mondjPresets.remove(name);
+    if (!mondjWritePresets()) {
+        m_mondjPresets = before;
+    }
+    mondjRefreshPresets(); // les curseurs ne bougent pas
 }
 
 double DlgPrefMixer::getEqFreq(int sliderVal, int minValue, int maxValue) {

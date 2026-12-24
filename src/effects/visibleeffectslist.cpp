@@ -73,6 +73,12 @@ void VisibleEffectsList::readEffectsXml(
     // Unhide all effects that are not in either list.
     const auto manifests = pBackendManager->getManifestsForBackend(EffectBackendType::BuiltIn);
     for (const EffectManifestPointer& pManifest : std::as_const(manifests)) {
+        if (pManifest->id() == QStringLiteral("org.mixxx.effects.mondjeq31")) {
+            // DDJ-1000BOX : se choisit seulement dans les Preferences. Dans cette liste, il
+            // decalerait les numeros d'effets du mapping du DDJ.
+            visibleEffects.removeAll(pManifest);
+            continue;
+        }
         if (!visibleEffects.contains(pManifest) &&
                 !hiddenEffects.contains(pManifest)) {
             if (pManifest->id() == QStringLiteral("org.mixxx.effects.mondjbeatfx")) {

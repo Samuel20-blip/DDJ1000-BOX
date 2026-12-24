@@ -14,6 +14,12 @@
 #include "controllers/midi/mondjrekordboxlink.h"
 #include "effects/backends/builtin/mondjbeatfxdsp.h"
 #include "effects/backends/builtin/mondjbeatfxeffect.h"
+#include "effects/backends/builtin/mondjeq31effect.h"
+#include "effects/backends/effectsbackendmanager.h"
+#include "effects/effectchain.h"
+#include "effects/effectslot.h"
+#include "effects/effectsmanager.h"
+#include "effects/visibleeffectslist.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
 #include "recording/mondjrecstart.h"
 #include "test/signalpathtest.h"
@@ -189,6 +195,46 @@ TEST_F(MondjMoteurTest, DdjSeReconnecte) {
     recoit(Link::message(0x15, {}), 1900);
     EXPECT_TRUE(link.takeConnected());
     EXPECT_FALSE(link.takeConnected());
+}
+
+// Egaliseur 31 bandes : les 31 curseurs existent dans l'egaliseur principal, et il ne decale pas
+// les numeros d'effets du mapping. A plat le son est intact, une bande montee ne sature pas.
+TEST_F(MondjMoteurTest, Egaliseur31Bandes) {
+    m_pEffectsManager->setup();
+    const auto pManifest = m_pEffectsManager->getBackendManager()->getManifest(
+            MondjEq31Effect::getId(), EffectBackendType::BuiltIn);
+    ASSERT_TRUE(pManifest);
+    EXPECT_EQ(m_pEffectsManager->getVisibleEffectsList()->indexOf(pManifest), -1);
+    auto pSlot = m_pEffectsManager->getOutputEffectChain()->getEffectSlot(0);
+    pSlot->loadEffectWithDefaults(pManifest);
+    const auto pLast = pSlot->getEffectParameterSlot(EffectManifestParameter::ParameterType::Knob, 30);
+    ASSERT_TRUE(pLast);
+    EXPECT_TRUE(pLast->isLoaded());
+
+    std::vector<float> in(1024);
+    std::vector<float> out(1024);
+    for (std::size_t i = 0; i < in.size(); ++i) {
+        in[i] = std::sin(2.0f * 3.14159265f * 63.0f * static_cast<float>(i / 2) / 44100.0f);
+    }
+    mondjeq::Eq31 eq;
+    eq.reset();
+    mondjeq::Gains gains{};
+    eq.process(in.data(), out.data(), 512, 44100.0, gains);
+    EXPECT_EQ(in, out);
+    gains[5] = 6.0; // 63 Hz
+    double phase = 0.0;
+    float peak = 0.0f;
+    for (int b = 0; b < 200; ++b) {
+        for (int i = 0; i < 512; ++i) {
+            phase += 2.0 * 3.14159265358979 * 63.0 / 44100.0;
+            in[2 * i] = in[2 * i + 1] = static_cast<float>(std::sin(phase));
+        }
+        eq.process(in.data(), out.data(), 512, 44100.0, gains);
+        for (float v : out) {
+            peak = b > 100 ? std::max(peak, std::abs(v)) : 0.0f;
+        }
+    }
+    EXPECT_NEAR(peak, 1.0f, 0.02f);
 }
 
 // Bouton REC : rien ne part dans le silence, l'attaque du premier son est complete, et si la musique
