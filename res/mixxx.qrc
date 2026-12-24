@@ -35,6 +35,14 @@
         <file>images/heart_icon_light.svg</file>
         <file>images/heart_icon_dark.svg</file>
         <file>images/heart_icon_rainbow.svg</file>
+        <file>mondj/preferences.qss</file>
+        <file>mondj/bas.svg</file>
+        <file>mondj/bas-eteint.svg</file>
+        <file>mondj/haut.svg</file>
+        <file>mondj/coche.svg</file>
+        <file>mondj/point.svg</file>
+        <file>mondj/droite.svg</file>
+        <file>mondj/ouvert.svg</file>
         <file>images/ddj1000box-demarrage.svg</file> <!-- DDJ-1000BOX -->
         <file>images/mixxx-icon-logo-symbolic.svg</file> <!-- default launch image -->
         <file>images/mixxx-icon-logo-christmas.svg</file> <!-- christmas launch image -->

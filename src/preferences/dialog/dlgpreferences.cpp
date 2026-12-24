@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QDialog>
 #include <QEvent>
+#include <QFile>
 #include <QMoveEvent>
 #include <QPalette>
 #include <QResizeEvent>
@@ -51,6 +52,33 @@
 #include "util/darkappearance.h"
 #endif
 
+namespace {
+// DDJ-1000BOX : memes couleurs que la skin MonDJ (voir res/mondj/preferences.qss)
+QPalette mondjPalette() {
+    QPalette palette = QApplication::palette();
+    const QColor text(0xe9, 0xea, 0xee);
+    const QColor dim(0x6b, 0x6e, 0x77);
+    palette.setColor(QPalette::Window, QColor(0x14, 0x14, 0x17));
+    palette.setColor(QPalette::WindowText, text);
+    palette.setColor(QPalette::Base, QColor(0x17, 0x18, 0x1b));
+    palette.setColor(QPalette::AlternateBase, QColor(0x1b, 0x1c, 0x20));
+    palette.setColor(QPalette::Text, text);
+    palette.setColor(QPalette::Button, QColor(0x26, 0x27, 0x2c));
+    palette.setColor(QPalette::ButtonText, text);
+    palette.setColor(QPalette::PlaceholderText, QColor(0x8b, 0x8e, 0x97));
+    palette.setColor(QPalette::ToolTipBase, QColor(0x1d, 0x1e, 0x23));
+    palette.setColor(QPalette::ToolTipText, text);
+    palette.setColor(QPalette::Highlight, QColor(0x2f, 0x6b, 0xff));
+    palette.setColor(QPalette::HighlightedText, Qt::white);
+    palette.setColor(QPalette::Link, QColor(0x7e, 0xa6, 0xff));
+    palette.setColor(QPalette::LinkVisited, QColor(0x7e, 0xa6, 0xff));
+    palette.setColor(QPalette::Disabled, QPalette::WindowText, dim);
+    palette.setColor(QPalette::Disabled, QPalette::Text, dim);
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, dim);
+    return palette;
+}
+} // namespace
+
 DlgPreferences::DlgPreferences(
         std::shared_ptr<mixxx::ScreensaverManager> pScreensaverManager,
         std::shared_ptr<mixxx::skin::SkinLoader> pSkinLoader,
@@ -64,6 +92,13 @@ DlgPreferences::DlgPreferences(
           m_pConfig(pSettingsManager->settings()),
           m_pageSizeHint(QSize(0, 0)) {
     setupUi(this);
+    // DDJ-1000BOX (24 dec. 12 h 16) : les Preferences ont le ton du logiciel. A faire avant les
+    // pages : la couleur du texte choisit les icones claires.
+    setPalette(mondjPalette());
+    QFile mondjStyle(QStringLiteral(":/mondj/preferences.qss"));
+    if (mondjStyle.open(QIODevice::ReadOnly)) {
+        setStyleSheet(QString::fromUtf8(mondjStyle.readAll()));
+    }
     fixSliderStyle();
     contentsTreeWidget->setHeaderHidden(true);
 
@@ -255,7 +290,7 @@ DlgPreferences::DlgPreferences(
     labelWarning->hide();
     labelWarningIcon->hide();
     labelWarning->setText(tr(
-            "<font color='#BB0000'><b>Some preferences pages have errors. "
+            "<font color='#ff6b6b'><b>Some preferences pages have errors. "
             "To apply the changes please first fix the issues.</b></font>"));
     QIcon icon = style()->standardIcon(QStyle::SP_MessageBoxWarning);
     labelWarningIcon->setPixmap(icon.pixmap(16));
@@ -352,7 +387,7 @@ void DlgPreferences::changeEvent(QEvent* pEvent) {
         // Re-apply macOS system slider styles based on the current theme mode
         fixSliderStyle();
 
-        const QPalette appPalette = QApplication::palette();
+        const QPalette appPalette = mondjPalette();
         if (palette() != appPalette) {
             setPalette(appPalette);
         }
