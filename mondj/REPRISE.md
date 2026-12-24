@@ -408,3 +408,9 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Version 679 (run 51666884426, 6f00851) compilee, 9/9 tests MonDJ (dont CuePioneerMemesGestes et EcranTv4k). A FAIRE avec sa permission, apres l'installation : copier v110 (skin.xml, style.qss) dans AppData\Local\Mixxx\skins\MonDJ. Ensuite : son mix.
 - 16 h 38 : 679 installee, skin v110 copiee sur son PC (secours : outputs/v105-secours). Il teste puis fait son mix.
 - 16 h 45 : 679 APPROUVEE par lui (jogs du premier coup, « ? » et bulles partout, effets comme avant, REC sans craquement). Prochaine etape : son mix de 1 a 2 h, puis lire le journal AVEC SA PERMISSION. Ne rien changer d'ici la.
+- 24 dec. 17 h 54, SON MIX (1 h, version 679) : bon mix. RIEN CODE, plan envoye, attendre son go. Constats :
+  1. LOW ne coupe pas : CAUSE TROUVEE dans mixxx.cfg (copie du 24 dec. 10 h 57) : LoEQFrequencyPrecise 26 Hz et HiEQFrequencyPrecise 20050 (avant : 250 / 2500). A 60 Hz, LOW a zero = -8 dB au lieu de -50. A remettre + verrouiller / cacher les deux curseurs (Table de mixage). Origine du deplacement inconnue.
+  2. Jog, mauvaise waveform : ecrans_ddj1000.py `chercher_piste` devine la chanson par sa DUREE. « High off Love » dure exactement comme « Congratulations » (Starjack). ~133 chansons sur 3716. A faire : envoyer l'identite de la piste.
+  3. Pads blancs au 1er appui de chaque mode (16 h 55) : `sent` croit la couleur deja envoyee, et padMode ne redessine pas. Hypothese : forcer le renvoi a l'appui du mode + apres la connexion. A confirmer au journal.
+  4. Lag waveform 17 h 00, CPU stable : cause inconnue, lire le journal (analyse KeyFinder au chargement ?).
+  5. Demandes : voyant MASTER du jog + bouton MASTER dans la skin ; voyant SYNC du jog allume quand les grilles sont alignees au poil (comme VDJ). MASTER : bits deja dans status() (leader). SYNC : bit a trouver, essai sur le DDJ.
