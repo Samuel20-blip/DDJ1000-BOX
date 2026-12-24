@@ -395,6 +395,23 @@ void EngineMixer::process(const std::size_t bufferSize) {
         m_pEngineEffectsManager->onCallbackStart();
     }
 
+    // DDJ-1000BOX : securite, un fader n'est jamais retenu plus de 2,5 s (voir ChannelInfo)
+    if (m_sampleRate.isValid()) {
+        for (const auto& pInfo : m_channels) {
+            if (!pInfo->m_pMondjFaderHold) {
+                continue;
+            }
+            if (pInfo->m_pMondjFaderHold->get() <= 0.0) {
+                pInfo->m_mondjHoldSeconds = 0.0;
+                continue;
+            }
+            pInfo->m_mondjHoldSeconds += iFrames / m_sampleRate.toDouble();
+            if (pInfo->m_mondjHoldSeconds > 2.5) {
+                pInfo->m_pMondjFaderHold->set(0.0);
+            }
+        }
+    }
+
     // Prepare all channels for output
     processChannels(bufferSize);
 
@@ -902,6 +919,10 @@ void EngineMixer::addChannel(std::unique_ptr<EngineChannel> pChannel) {
             ConfigKey(group, "volume"), -20, 0, 1);
     pChannelInfo->m_pVolumeControl->setDefaultValue(1.0);
     pChannelInfo->m_pVolumeControl->set(1.0);
+    if (group.startsWith(QStringLiteral("[Channel"))) {
+        pChannelInfo->m_pMondjFaderHold = std::make_unique<ControlObject>(
+                ConfigKey(group, QStringLiteral("mondj_fader_hold")));
+    }
     pChannelInfo->m_pMuteControl = std::make_unique<ControlPushButton>(
             ConfigKey(group, "mute"));
     pChannelInfo->m_pMuteControl->setButtonMode(mixxx::control::ButtonMode::PowerWindow);

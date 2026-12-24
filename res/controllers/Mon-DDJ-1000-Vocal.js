@@ -363,8 +363,34 @@
         if (P.beatFx.position !== null && estMondj()) {
             mondjReglages();
             mondjOn(on);
+            retenirFader(on);
         }
     };
+    // ECHO, LOW CUT ECHO, SPIRAL (23 dec. 22 h 19) : il part l'effet juste avant le temps voulu
+    // et baisse le fader. Le moteur retient le fader le temps du beat ramasse (2 temps au plus),
+    // pour que ce beat entre en entier ; ensuite le vrai fader reprend.
+    var retenues = {timer: 0, decks: []};
+    function retenirFader(on) {
+        if (retenues.timer) { engine.stopTimer(retenues.timer); retenues.timer = 0; }
+        retenues.decks.forEach(function(d) { engine.setValue(groupe(d), "mondj_fader_hold", 0); });
+        retenues.decks = [];
+        if (!on || MOTEUR_FX < 3 || !P.rbConnecte
+                || ["ECHO", "LOW CUT ECHO", "SPIRAL"].indexOf(positionNom()) === -1) { return; }
+        var cible = P.beatFx.target;
+        P.decks.forEach(function(d) {
+            var g = groupe(d), v = engine.getValue(g, "volume");
+            if ((cible === d || cible === "master") && engine.getValue(g, "play") && v > 0) {
+                engine.setValue(g, "mondj_fader_hold", v);
+                retenues.decks.push(d);
+            }
+        });
+        if (!retenues.decks.length) { return; }
+        var ms = Math.min(2, P.beatValue()) * 60000 / Math.max(60, bpmCible());
+        retenues.timer = engine.beginTimer(Math.max(20, Math.round(ms)), function() {
+            retenues.timer = 0;
+            retenirFader(false);
+        }, true);
+    }
     // PITCH : LEVEL/DEPTH regle la hauteur (gauche plus grave, centre normal, droite plus aigu).
     P.beatFxLevel = function(_channel, control, value, status) {
         var niveau = P.readHighRes(status, control, value);

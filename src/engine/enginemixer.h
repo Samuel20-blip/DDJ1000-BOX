@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QVarLengthArray>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <gsl/pointers>
@@ -127,6 +128,16 @@ class EngineMixer : public QObject, public AudioSource {
         mixxx::SampleBuffer m_pBuffer;
         std::unique_ptr<ControlObject> m_pVolumeControl;
         std::unique_ptr<ControlPushButton> m_pMuteControl;
+        // DDJ-1000BOX : gain minimum du fader pendant que l'ECHO du BEAT FX ramasse son premier
+        // beat ([ChannelN],mondj_fader_hold ; 0 = rien). Baisser le fader pendant ce beat agit
+        // a la fin du beat, qui entre donc en entier dans l'echo, comme sur le pad ECHO OUT.
+        std::unique_ptr<ControlObject> m_pMondjFaderHold;
+        double m_mondjHoldSeconds = 0.0;
+        double volume() const {
+            const double hold = m_pMondjFaderHold ? m_pMondjFaderHold->get() : 0.0;
+            return hold > 0.0 ? std::max(m_pVolumeControl->get(), std::min(hold, 1.0))
+                              : m_pVolumeControl->get();
+        }
         GroupFeatureState m_features;
         int m_index;
     };
@@ -169,8 +180,8 @@ class EngineMixer : public QObject, public AudioSource {
         }
 
         inline CSAMPLE_GAIN getGain(ChannelInfo* pChannelInfo) const override {
-            const CSAMPLE_GAIN channelVolume = static_cast<CSAMPLE_GAIN>(
-                    pChannelInfo->m_pVolumeControl->get());
+            const CSAMPLE_GAIN channelVolume =
+                    static_cast<CSAMPLE_GAIN>(pChannelInfo->volume());
             const CSAMPLE_GAIN orientationGain = EngineMixer::gainForOrientation(
                     pChannelInfo->m_pChannel->getOrientation(),
                     m_dLeftGain,

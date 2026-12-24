@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <vector>
 
 namespace mondjfx {
@@ -145,6 +146,8 @@ class BeatFx {
         }
         m_spiralCoef = 1.0 - std::exp(-1.0 / (0.10 * sampleRate));
         m_spiralLpCoef = 1.0 - std::exp(-2.0 * kPi * 5000.0 / sampleRate);
+        m_jetEnvUp = 1.0 - std::exp(-1.0 / (0.020 * sampleRate));
+        m_jetEnvDown = 1.0 - std::exp(-1.0 / (0.250 * sampleRate));
         m_jetGainCoef = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
         configureFilters();
@@ -175,6 +178,7 @@ class BeatFx {
         m_firstBeat = false;
         m_jetBeats = -1;
         m_jetGain = 1.0;
+        m_jetEnv = 0.0;
         m_loopLen = 0;
         m_loopRec = 0;
         m_loopPos = 0;
@@ -402,54 +406,55 @@ class BeatFx {
     // ECHO, LOW CUT ECHO, SPIRAL : pendant le premier BEAT apres l'appui, tout entre dans la
     // boucle et la musique reste entiere. Rend le gain de ce qui sort de la memoire.
     double captureFirstBeat(double d, double& dry, double& send, double& fb) {
-        if (!m_inTail) {
-            const double fade = 0.003 * m_sr;
-            if (m_since < d) {
-                // premier BEAT apres l'appui : tout entre, la musique reste entiere. Une queue
-                // encore audible du ON precedent s'efface en 5 ms.
-                m_memory = std::max(0.0, m_memory - 1.0 / (0.005 * m_sr));
-                fb = 0.0; // elle ne rentre pas dans la nouvelle boucle
-                send = std::min(1.0, m_since / fade);
-                dry = 1.0;
-            } else {
-                // le beat ramasse revient : plein volume tout de suite, son attaque reste nette
-                m_memory = m_firstBeat ? 1.0 : std::min(1.0, m_memory + 1.0 / fade);
-                m_firstBeat = false;
-                if (m_since < d + fade) {
-                    const double k = 1.0 - (m_since - d) / fade; // raccord de la boucle
-                    send += (1.0 - send) * k;
-                    dry += (1.0 - dry) * k;
-                }
+        if (m_inTail) {
+            // OFF avant la fin du beat ramasse : ce qui date d'avant l'appui reste muet, et ce
+            // qui est deja entre ressort a son tour
+            const bool old = m_since < d;
+            if (old) {
+                fb = 0.0;
             }
             m_since += 1.0;
-            return m_memory;
+            m_firstBeat = false;
+            return old ? 0.0 : 1.0;
         }
-        return 1.0;
+        const double fade = 0.003 * m_sr;
+        if (m_since < d) {
+            // Une queue encore audible du ON precedent s'efface en 5 ms.
+            m_memory = std::max(0.0, m_memory - 1.0 / (0.005 * m_sr));
+            fb = 0.0; // elle ne rentre pas dans la nouvelle boucle
+            send = std::min(1.0, m_since / fade);
+            dry = 1.0;
+        } else {
+            // le beat ramasse revient : plein volume tout de suite, son attaque reste nette
+            m_memory = m_firstBeat ? 1.0 : std::min(1.0, m_memory + 1.0 / fade);
+            m_firstBeat = false;
+            if (m_since < d + fade) {
+                const double k = 1.0 - (m_since - d) / fade; // raccord de la boucle
+                send += (1.0 - send) * k;
+                dry += (1.0 - dry) * k;
+            }
+        }
+        m_since += 1.0;
+        return m_memory;
     }
 
     void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
         const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
-        double dry, send, fb, wet;
-        // 0 -> 50 % : l'echo monte jusqu'a -6 dB ; 50 -> 100 % : le son d'origine part et
-        // l'echo prend toute la place (gel, ou longue queue pour le Low Cut Echo)
+        // (23 dec. 22 h 19 : « sur le pad ils sont ecoeurants, ici je perds tout au premier beat »)
+        // Il part l'echo juste avant le temps voulu, a 50 %, et baisse le fader : le beat ramasse
+        // doit revenir presque aussi fort, et durer. 50 % = le pad ECHO OUT (retour 0,68,
+        // -3 dB par beat). Au-dela, ca dure de plus en plus. La musique reste toujours entiere.
+        double dry = 1.0, send, fb, wet;
         if (L <= 0.5) {
-            dry = 1.0;
-            send = 1.0;
-            fb = 0.5;
-            wet = L;
+            const double u = L / 0.5;
+            wet = 0.9 * std::sin(0.5 * kPi * u);
+            fb = 0.45 + 0.23 * u;
+            send = 1.0 - 0.4 * u; // apres le beat ramasse, le reste entre un peu moins fort
         } else {
             const double u = (L - 0.5) / 0.5;
-            dry = 1.0 - u;
-            if (mode == kEcho) {
-                send = 1.0 - u;
-                fb = 0.5 + 0.5 * u;
-                wet = 0.5 + 0.7 * u;
-            } else {
-                send = 1.0 - u;
-                const double fbEnd = dbToGain(-0.5 * periodSec);
-                fb = 0.5 + (fbEnd - 0.5) * u;
-                wet = 0.5 + 0.2 * u;
-            }
+            wet = 0.9;
+            fb = 0.68 + 0.27 * std::sqrt(u); // 100 % : -0,4 dB par beat, presque une boucle
+            send = 0.6 - 0.35 * u;
         }
         const double memory = captureFirstBeat(d, dry, send, fb);
         const double in[2] = {xl, xr};
@@ -478,17 +483,12 @@ class BeatFx {
         }
         m_spiralDelay += (target - m_spiralDelay) * m_spiralCoef;
         const double d = m_spiralDelay;
-        double dry = 1.0, send = 1.0, fb, wet;
-        if (L <= 0.5) {
-            fb = 0.45 + 0.3 * L;
-            wet = std::sin(kPi * L) * 0.6; // 0 -> 0,6
-        } else {
-            const double u = (L - 0.5) / 0.5;
-            dry = 1.0 - u;
-            send = 1.0 - u;
-            fb = 0.6 + (dbToGain(-3.0 * std::min(1.0, periodSec)) - 0.6) * u;
-            wet = 0.6 + 0.5 * u;
-        }
+        // (22 h 19 : « a 25 % c'est deja au max ; ca devrait etre 75 %, au moins ») : 75 % donne
+        // l'ancien 25 %, 100 % l'ancien 50 %, et la montee est graduelle
+        const double k = 0.5 * std::pow(L, 2.41);
+        double dry = 1.0, send = 1.0;
+        double fb = 0.45 + 0.3 * k;
+        const double wet = std::sin(kPi * k) * 0.6;
         const double memory = captureFirstBeat(d, dry, send, fb);
         // les diffuseurs retardent le son : on lit un peu plus tot pour rester sur le temps
         const double early = std::max(1.0, d - std::min(0.25 * d, 0.016 * m_sr));
@@ -604,6 +604,29 @@ class BeatFx {
         const double wet = std::sin(0.5 * kPi * std::min(1.0, L / 0.6)) * kJetWet * m_jetGain;
         const double fb = L * kJetFb;
         const double comp = std::sqrt(1.0 - fb * fb);
+        // Le SOUFFLE du jet (22 h 19 : « il suit le temps, il part et il revient ») : un bruit d'air
+        // qui grossit et s'ouvre dans les aigus, puis redescend, une fois par BEAT. Il suit le
+        // volume de la musique (silence = pas de souffle) et passe aussi dans le flanger.
+        const double level = 0.5 * (std::abs(xl) + std::abs(xr));
+        m_jetEnv += (level - m_jetEnv) * (level > m_jetEnv ? m_jetEnvUp : m_jetEnvDown);
+        double b = pos / m_jetBeats;
+        b -= std::floor(b);
+        const double swell = 0.5 - 0.5 * std::cos(2.0 * kPi * b); // 0 au temps, 1 au milieu
+        const double fc = 350.0 * std::exp2(4.2 * swell);         // 350 Hz -> 6,4 kHz -> 350 Hz
+        const double f1 = 2.0 * std::sin(kPi * std::min(0.2, fc / m_sr));
+        const double air = kJetAir * std::pow(L, 1.3) * (0.12 + 0.88 * swell) * m_jetEnv * m_jetGain;
+        double noise[2];
+        for (int c = 0; c < 2; ++c) {
+            m_jetSeed ^= m_jetSeed << 13;
+            m_jetSeed ^= m_jetSeed >> 17;
+            m_jetSeed ^= m_jetSeed << 5;
+            const double white = static_cast<double>(m_jetSeed) / 2147483648.0 - 1.0;
+            // filtre passe-bande (variable d'etat), large : un souffle, pas un sifflement
+            m_jetLow[c] += f1 * m_jetBand[c];
+            const double high = white - m_jetLow[c] - 1.1 * m_jetBand[c];
+            m_jetBand[c] += f1 * high;
+            noise[c] = m_jetBand[c] * air * std::sqrt(6400.0 / (fc + 400.0));
+        }
         double sum[2] = {0.0, 0.0};
         for (int v = 0; v < kJetVoices; ++v) {
             double p = cycle + static_cast<double>(v) / kJetVoices;
@@ -616,7 +639,7 @@ class BeatFx {
                 const double d = line.read(delay);
                 // la resonance perd un peu d'aigus a chaque tour : chaud, pas metallique
                 m_jetLp[c][v] += (d - m_jetLp[c][v]) * m_jetLpCoef;
-                const double back = in[c] + fb * m_jetGain * amp * m_jetLp[c][v];
+                const double back = in[c] + noise[c] + fb * m_jetGain * amp * m_jetLp[c][v];
                 line.write(back / (1.0 + 0.08 * std::abs(back))); // plafond doux
                 sum[c] += amp * d;
             }
@@ -625,8 +648,8 @@ class BeatFx {
         // bouton pour laisser passer l'effet, et le volume est rendu
         const double dry = 1.0 - kJetDry * L * L;
         const double g = (1.0 + kJetMakeup * L * L) / std::sqrt(1.0 + kJetNorm * wet * wet);
-        yl = (in[0] * dry + wet * comp * sum[0]) * g;
-        yr = (in[1] * dry + wet * comp * sum[1]) * g;
+        yl = (in[0] * dry + noise[0] + wet * comp * sum[0]) * g;
+        yr = (in[1] * dry + noise[1] + wet * comp * sum[1]) * g;
     }
 
     void roll(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
@@ -730,6 +753,7 @@ class BeatFx {
     double kJetNorm = 0.7;
     double kJetDry = 0.5;
     double kJetMakeup = 0.4;
+    double kJetAir = 1.1;
     double kTransTrimDb = -1.6;
 
     void configureFilters() {
@@ -757,6 +781,12 @@ class BeatFx {
     bool m_jetDown = false;
     double m_jetGain = 1.0;
     int m_jetHold = 0;
+    double m_jetEnv = 0.0;
+    double m_jetEnvUp = 0.01;
+    double m_jetEnvDown = 0.0002;
+    double m_jetLow[2] = {};
+    double m_jetBand[2] = {};
+    std::uint32_t m_jetSeed = 0x1234567;
     double m_spiralDelay = -1.0;
     double m_spiralCoef = 0.0002;
     double m_spiralLp[2] = {};
