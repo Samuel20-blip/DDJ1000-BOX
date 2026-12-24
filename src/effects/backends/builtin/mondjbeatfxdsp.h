@@ -188,6 +188,7 @@ class BeatFx {
             m_hp[c].reset();
             m_peak[c].reset();
             m_bp2[c].reset();
+            m_jetHp[c].reset();
             m_diff1[c].clear();
             m_diff2[c].clear();
             m_comb[c].clear();
@@ -213,6 +214,7 @@ class BeatFx {
         m_jetBeats = -1;
         m_jetGain = 1.0;
         m_jetEnv = 0.0;
+        m_jetFast = 0.0;
         m_loopLen = 0;
         m_loopRec = 0;
         m_loopPos = 0;
@@ -341,6 +343,8 @@ class BeatFx {
             m_freePos = std::fmod(m_freePos, 1024.0);
         }
     }
+
+    double m_jetMusic = 0.5, m_jetSweep = 2.0; // dosage du jet : musique, souffle
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
     void setSpeed(double speed) {
@@ -574,8 +578,9 @@ class BeatFx {
             rev[c] = w;
         }
         // (24 dec. 0 h 06 : « ca spirale pas assez ; un peu comme du pan, et les mid-high qui vont
-        // vers les basses et reviennent ») : le son de la boucle TOURNE. Aigu au centre, il
-        // descend en passant a droite, grave au centre, puis remonte en passant a gauche. Un tour
+        // vers les basses et reviennent » ; 0 h 13 : « inverser ca : partir des basses, monter, et
+        // pas trop haut ») : le son de la boucle TOURNE. Grave au centre, il monte en passant a
+        // droite, plus clair au centre, puis redescend en passant a gauche. Un tour
         // = 2 BEAT (entre 2 et 8 temps).
         const double turn = std::clamp(2.0 * beats, 2.0, 8.0) * periodSec / beats * m_sr;
         if (m_since <= 1.0 && !m_inTail) {
@@ -585,8 +590,8 @@ class BeatFx {
         m_spinPhase -= std::floor(m_spinPhase);
         if (--m_spinTick <= 0) {
             m_spinTick = 16;
-            const double up = 0.5 + 0.5 * std::cos(2.0 * kPi * m_spinPhase); // 1 aigu, 0 grave
-            const double f = std::min(0.45 * m_sr, 160.0 * std::exp2(4.4 * up)); // 160 Hz <-> 3,4 kHz
+            const double up = 0.5 - 0.5 * std::cos(2.0 * kPi * m_spinPhase); // 0 grave, 1 clair
+            const double f = std::min(0.45 * m_sr, 130.0 * std::exp2(3.6 * up)); // 130 Hz <-> 1,6 kHz
             m_spinG = std::tan(kPi * f / m_sr);
             const double side = 0.92 * std::sin(2.0 * kPi * m_spinPhase); // + a droite
             m_spinL = std::cos(0.25 * kPi * (1.0 + side)) * std::sqrt(2.0);
@@ -730,6 +735,17 @@ class BeatFx {
             m_jetBand[c] += f1 * high;
             noise[c] = m_jetBand[c] * air * std::sqrt(6400.0 / (fc + 400.0));
         }
+        // (24 dec. 0 h 13 : « ca attaque trop la musique ; le jet doit etre PAR-DESSUS, sans creer
+        // d'artefacts dedans ») : la musique sort intacte, au complet. Le jet est ajoute a cote :
+        // c'est surtout le souffle qui passe dans le flanger, avec un peu de musique, sans ses
+        // basses ni ses attaques (elles creusaient et claquaient dans le mix).
+        const double peak = std::max(std::abs(xl), std::abs(xr));
+        m_jetFast += (peak - m_jetFast) * (peak > m_jetFast ? m_jetGainCoef : m_jetEnvUp);
+        const double calm = std::min(1.0, 1.4 * m_jetEnv / std::max(1.0e-5, m_jetFast));
+        double feed[2];
+        for (int c = 0; c < 2; ++c) {
+            feed[c] = m_jetHp[c].process(in[c]) * calm * m_jetMusic + noise[c] * m_jetSweep;
+        }
         double sum[2] = {0.0, 0.0};
         for (int v = 0; v < kJetVoices; ++v) {
             double p = cycle + static_cast<double>(v) / kJetVoices;
@@ -742,19 +758,14 @@ class BeatFx {
                 const double d = line.read(delay);
                 // la resonance perd un peu d'aigus a chaque tour : chaud, pas metallique
                 m_jetLp[c][v] += (d - m_jetLp[c][v]) * m_jetLpCoef;
-                const double back = in[c] + noise[c] + fb * m_jetGain * amp * m_jetLp[c][v];
+                const double back = feed[c] + fb * m_jetGain * amp * m_jetLp[c][v];
                 line.write(back / (1.0 + 0.08 * std::abs(back))); // plafond doux
                 sum[c] += amp * d;
             }
         }
-        // (23 dec. au soir : « trop faible a 100 % ») la musique recule un peu dans le haut du
-        // bouton pour laisser passer l'effet, et le volume est rendu
-        const double dry = 1.0 - kJetDry * L * L;
-        const double g = (1.0 + kJetMakeup * L * L) / std::sqrt(1.0 + kJetNorm * wet * wet);
-        const double jl = (in[0] * dry + noise[0] + wet * comp * sum[0]) * g;
-        const double jr = (in[1] * dry + noise[1] + wet * comp * sum[1]) * g;
-        yl = in[0] + (jl - in[0]) * amount;
-        yr = in[1] + (jr - in[1]) * amount;
+        const double g = 1.0 / std::sqrt(1.0 + kJetNorm * wet * wet);
+        yl = in[0] + (noise[0] + wet * comp * sum[0]) * g * amount;
+        yr = in[1] + (noise[1] + wet * comp * sum[1]) * g * amount;
     }
 
     void roll(double xl, double xr, double& yl, double& yr, double L, double periodSec, double beats) {
@@ -866,6 +877,7 @@ class BeatFx {
             m_hp[c].setHighPass(350.0, 0.707, m_sr);
             m_peak[c].setPeak(450.0, 0.9, 5.0, m_sr);
             m_bp2[c].setHighShelf(4000.0, 12.0, m_sr);
+            m_jetHp[c].setHighPass(500.0, 0.6, m_sr);
         }
     }
 
@@ -898,6 +910,8 @@ class BeatFx {
     double m_spiralCoef = 0.0002;
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
+    Biquad m_jetHp[2];
+    double m_jetFast = 0.0;
     double m_spinPhase = 0.0, m_spinG = 0.1, m_spinL = 1.0, m_spinR = 1.0, m_spinComp = 1.0;
     double m_spinS1[2] = {0.0, 0.0}, m_spinS2[2] = {0.0, 0.0};
     int m_spinTick = 0;
