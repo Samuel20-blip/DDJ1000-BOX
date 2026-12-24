@@ -344,3 +344,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   2 BEAT), plus fort. ECHO / LOW CUT / MT DELAY : changer le BEAT ne glisse plus (son metallique), fondu 20 ms. TRANS et PITCH : intouchables.
 - 0 h 13 : ECHO approuve (fondu au changement de BEAT). SPIRAL inversee (grave -> clair, max 1,6 kHz). ENIGMA JET : musique intacte, jet AJOUTE par-dessus ;
   extraits v100, choix A (m_jetMusic 0, m_jetSweep 4,5) ou B (0,4 / 3) a mettre dans le .h. Rien pousse.
+- 0 h 19 : ENIGMA JET version B ADOPTEE (« unique, on ne touche plus »). SPIRAL : bonne piste, couper les mids et les attaques ; extraits v101
+  A (m_spinOct 3,0 / m_spinCut -9) ou B (2,4 / -18, valeurs du .h). Rien pousse.

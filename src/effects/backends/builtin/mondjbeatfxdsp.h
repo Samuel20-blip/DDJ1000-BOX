@@ -189,6 +189,7 @@ class BeatFx {
             m_peak[c].reset();
             m_bp2[c].reset();
             m_jetHp[c].reset();
+            m_spinTop[c].reset();
             m_diff1[c].clear();
             m_diff2[c].clear();
             m_comb[c].clear();
@@ -205,6 +206,7 @@ class BeatFx {
         m_spinS1[0] = m_spinS1[1] = m_spinS2[0] = m_spinS2[1] = 0.0;
         m_spinPhase = 0.0;
         m_spinTick = 0;
+        m_spinFast = m_spinSlow = 0.0;
         m_since = 0.0;
         m_memory = 0.0;
         m_firstBeat = false;
@@ -344,7 +346,8 @@ class BeatFx {
         }
     }
 
-    double m_jetMusic = 0.5, m_jetSweep = 2.0; // dosage du jet : musique, souffle
+    double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
+    double m_spinOct = 2.4, m_spinCut = -18.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
     void setSpeed(double speed) {
@@ -591,17 +594,23 @@ class BeatFx {
         if (--m_spinTick <= 0) {
             m_spinTick = 16;
             const double up = 0.5 - 0.5 * std::cos(2.0 * kPi * m_spinPhase); // 0 grave, 1 clair
-            const double f = std::min(0.45 * m_sr, 130.0 * std::exp2(3.6 * up)); // 130 Hz <-> 1,6 kHz
+            const double f = std::min(0.45 * m_sr, 130.0 * std::exp2(m_spinOct * up));
             m_spinG = std::tan(kPi * f / m_sr);
             const double side = 0.92 * std::sin(2.0 * kPi * m_spinPhase); // + a droite
             m_spinL = std::cos(0.25 * kPi * (1.0 + side)) * std::sqrt(2.0);
             m_spinR = std::sin(0.25 * kPi * (1.0 + side)) * std::sqrt(2.0);
-            m_spinComp = 1.0 + 0.9 * up; // l'aigu porte moins d'energie que le grave
+            m_spinComp = 1.0 + 0.25 * up;
         }
+        // (0 h 19 : « couper beaucoup plus dans les mids ; des frequences attaquent trop ») : plus de
+        // son direct a cote du filtre, un passe-bas de plus, et les attaques sont arrondies.
+        const double peak = std::max(std::abs(rev[0]), std::abs(rev[1]));
+        m_spinFast += (peak - m_spinFast) * (peak > m_spinFast ? m_jetGainCoef : m_jetEnvUp);
+        m_spinSlow += (peak - m_spinSlow) * (peak > m_spinSlow ? m_jetEnvUp : m_jetEnvDown);
+        const double calm = std::min(1.0, 1.25 * m_spinSlow / std::max(1.0e-5, m_spinFast));
         const double mid = 0.5 * (rev[0] + rev[1]);
         double spin[2];
         for (int c = 0; c < 2; ++c) {
-            const double x = 0.6 * mid + 0.4 * rev[c];
+            const double x = (0.6 * mid + 0.4 * rev[c]) * calm;
             // passe-bande large (filtre a etats, stable quand il bouge)
             const double kq = 1.3;
             const double a1 = 1.0 / (1.0 + m_spinG * (m_spinG + kq));
@@ -610,7 +619,7 @@ class BeatFx {
             const double v2 = m_spinS2[c] + m_spinG * v1;
             m_spinS1[c] = 2.0 * v1 - m_spinS1[c];
             m_spinS2[c] = 2.0 * v2 - m_spinS2[c];
-            spin[c] = 0.85 * kq * v1 * m_spinComp + 0.15 * x;
+            spin[c] = m_spinTop[c].process(kq * v1 * m_spinComp);
         }
         yl = xl * dry + spin[0] * m_spinL * wet;
         yr = xr * dry + spin[1] * m_spinR * wet;
@@ -878,6 +887,7 @@ class BeatFx {
             m_peak[c].setPeak(450.0, 0.9, 5.0, m_sr);
             m_bp2[c].setHighShelf(4000.0, 12.0, m_sr);
             m_jetHp[c].setHighPass(500.0, 0.6, m_sr);
+            m_spinTop[c].setHighShelf(900.0, m_spinCut, m_sr);
         }
     }
 
@@ -911,6 +921,8 @@ class BeatFx {
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
     Biquad m_jetHp[2];
+    Biquad m_spinTop[2];
+    double m_spinFast = 0.0, m_spinSlow = 0.0;
     double m_jetFast = 0.0;
     double m_spinPhase = 0.0, m_spinG = 0.1, m_spinL = 1.0, m_spinR = 1.0, m_spinComp = 1.0;
     double m_spinS1[2] = {0.0, 0.0}, m_spinS2[2] = {0.0, 0.0};
