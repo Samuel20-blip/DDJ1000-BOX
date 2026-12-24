@@ -2165,6 +2165,20 @@
             journal("connexion rekordbox : faite avant Mixxx, keepalive actif");
             rb.reglagesAEnvoyer = true;          // envoyes au 1er tic (la sortie MIDI s'ouvre apres init)
             P.setBeatFx(P.beatFx.on);
+            // (24 dec. 11 h) le DDJ avait decroche et le logiciel vient de le reconnecter tout
+            // seul : on lui redit l'ecran, le BEAT FX et les pads, sans toucher au son.
+            if (MOTEUR_FX >= 4) {
+                engine.makeConnection("[Mondj]", "ddj_relie", function(n) {
+                    if (!n) { return; }
+                    journal("DDJ reconnecte par le logiciel (" + n + ")");
+                    rb.reglagesAEnvoyer = true;
+                    engine.beginTimer(400, function() {
+                        midi.sendShortMsg(0x94, 0x4D, P.beatFx.on ? 0x7F : 0x00);
+                        P.beatFxLed(P.beatFxNote.on, P.beatFx.on);
+                        P.decks.forEach(function(d) { P.updateModeLeds(d); });
+                    }, true);
+                });
+            }
         }
         P.decks.forEach(function(deck) {
             P.listen(groupe(deck), "stem_count", function() {

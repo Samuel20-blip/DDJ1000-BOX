@@ -368,3 +368,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   Signature dans mixxx.log : « OFF tardif du DDJ ignore (3 ms) » et OFF->ON immediat.
 - mondj/lanceur/connexion_ddj.py : prechauffe les fichiers de controleurs, libere le port 0,12 s plus tard, ecrit le trou mesure dans connexion_ddj.log.
 - A PROPOSER : faire la connexion dans Mixxx (portmidicontroller.cpp), plus aucun trou possible. Pas encore de go.
+
+## 24 dec. 11 h 30 (v107, commite, PAS POUSSE : il ecoute d'abord)
+- Lanceur OK sur son PC : relais 0,50 s, 0 rebond / 16 ON. Tous les effets approuves de nouveau.
+- ENIGMA JET : 50 % et moins identiques bit a bit ; 75 % +3,6 dB, 100 % +4,7 dB (kJetMore, resonance).
+- PHASER du BEAT FX : cale sur le temps (CycleClock), pics sur les temps meme si le BEAT change. Pad PHASER intact (makeup = 0).
+- mondjrekordboxlink.h : si le DDJ annonce 0x11 (decroche), Mixxx refait la connexion seul, meme en plein set ; [Mondj],ddj_relie previent le mapping
+  (MOTEUR_FX 4). Messages identiques a connexion_ddj.py. Jamais essaye sur le vrai DDJ. Essai propose : debrancher/rebrancher, demarrage a froid.

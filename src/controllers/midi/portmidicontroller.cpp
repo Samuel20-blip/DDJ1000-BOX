@@ -1,5 +1,9 @@
 #include "controllers/midi/portmidicontroller.h"
 
+#include <QDateTime>
+#include <QRandomGenerator>
+
+#include "control/controlobject.h"
 #include "controllers/midi/midiutils.h"
 #include "moc_portmidicontroller.cpp"
 
@@ -181,6 +185,7 @@ bool PortMidiController::poll() {
             // End System Exclusive message if the EOX byte was received
             if (data == MidiUtils::opCodeValue(MidiOpCode::EndOfExclusive)) {
                 m_bInSysex = false;
+                mondjFeedLink(m_cReceiveMsg, m_cReceiveMsg_index);
                 const char* buffer = reinterpret_cast<const char*>(m_cReceiveMsg);
                 receive(QByteArray::fromRawData(buffer, m_cReceiveMsg_index),
                         timestamp);
@@ -189,6 +194,30 @@ bool PortMidiController::poll() {
         }
     }
     return numEvents > 0;
+}
+
+void PortMidiController::mondjFeedLink(const unsigned char* pData, int size) {
+    if (size <= 0 || getName() != QStringLiteral("DDJ-1000")) {
+        return;
+    }
+    std::array<std::uint8_t, 8> random;
+    for (auto& value : random) {
+        value = static_cast<std::uint8_t>(QRandomGenerator::global()->bounded(256));
+    }
+    const auto replies = m_mondjLink.feed(
+            pData, static_cast<std::size_t>(size), QDateTime::currentMSecsSinceEpoch(), random);
+    for (const auto& reply : replies) {
+        qCInfo(m_logBase) << "MonDJ : le DDJ a decroche, connexion refaite, envoi de l'etape"
+                          << reply[mondj::RekordboxLink::header().size()];
+        sendBytes(QByteArray(reinterpret_cast<const char*>(reply.data()),
+                static_cast<int>(reply.size())));
+    }
+    if (m_mondjLink.takeConnected()) {
+        qCInfo(m_logBase) << "MonDJ : DDJ reconnecte en mode rekordbox";
+        // le mapping renvoie les reglages et l'etat du BEAT FX
+        const ConfigKey key(QStringLiteral("[Mondj]"), QStringLiteral("ddj_relie"));
+        ControlObject::set(key, ControlObject::get(key) + 1.0);
+    }
 }
 
 void PortMidiController::sendShortMsg(unsigned char status, unsigned char byte1,

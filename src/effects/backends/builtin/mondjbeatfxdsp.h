@@ -21,6 +21,8 @@
 //               musique, partiels a l'octave (~300/600/1200/2400 Hz), une octave en 5 s (SAW)
 //               ou 2,5 s (TRI) ; a 50 % environ -10 dB sous la musique.
 
+#include "effects/backends/builtin/mondjcycleclock.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -127,68 +129,6 @@ struct DelayLine {
         const double fr = pos - i0;
         const int i1 = (i0 + 1) % n;
         return buf[static_cast<size_t>(i0)] * (1.0 - fr) + buf[static_cast<size_t>(i1)] * fr;
-    }
-};
-
-// Horloge d'un mouvement cale sur la musique.
-// (24 dec. 0 h 52 : « si je passe de 4 a 8 temps pendant qu'il joue, il doit CONTINUER » ;
-// 1 h 22 : « qu'il suive parfaitement le beat »). Le depart est le temps le plus proche du ON, et
-// tous les cycles finissent a un multiple du BEAT compte depuis la. Quand le BEAT change, le
-// mouvement continue d'ou il est rendu et sa vitesse s'ajuste pour finir PILE sur ce multiple.
-struct CycleClock {
-    double count = 0.0; // cycles faits ; la fraction est la position dans le mouvement
-    double beats = -1.0;
-    double origin = 0.0;
-    double fromPos = 0.0, fromCount = 0.0, toPos = 0.0, toCount = 0.0; // raccord en cours
-    void restart() {
-        beats = -1.0;
-    }
-    double next(double pos, double newBeats, double framesPerBeat, bool moving) {
-        if (beats < 0) {
-            beats = newBeats;
-            origin = std::round(pos);
-            toPos = origin;
-            toCount = 0.0;
-            fromPos = toPos - 1.0e9;
-            fromCount = toCount - 1.0e9 / beats;
-            count = (pos - origin) / beats;
-            return count;
-        }
-        if (beats != newBeats) {
-            beats = newBeats;
-            fromPos = pos;
-            fromCount = count;
-            const double endCount = std::floor(count) + 1.0;
-            const double endPos = origin + beats * (std::floor((pos - origin) / beats) + 1.0);
-            double best = 1.0e9;
-            for (int k = 0; k < 3; ++k) {
-                for (int n = 0; n < 3; ++n) {
-                    const double time = std::max(1.0e-3, endPos + n * beats - pos);
-                    const double rate = std::max(1.0e-3, endCount + k - count) * beats / time;
-                    // la vitesse la plus proche de la normale, et le plus tot possible
-                    const double cost = std::abs(std::log(rate)) + 0.12 * (k + n);
-                    if (cost < best) {
-                        best = cost;
-                        toPos = endPos + n * beats;
-                        toCount = endCount + k;
-                    }
-                }
-            }
-        }
-        const bool joining = pos < toPos && fromPos > toPos - 1.0e8;
-        const double rate = joining
-                ? (toCount - fromCount) / std::max(1.0e-3, toPos - fromPos)
-                : 1.0 / beats;
-        double step = rate / framesPerBeat;
-        if (moving) {
-            const double wanted = joining ? fromCount + (pos - fromPos) * rate
-                                          : toCount + (pos - toPos) / beats;
-            double err = wanted - count;
-            err -= std::round(err);
-            step += std::clamp(err, -0.3 * step, 0.3 * step);
-        }
-        count += step;
-        return count;
     }
 };
 
@@ -784,10 +724,13 @@ class BeatFx {
         // (24 dec. 0 h 06 : « j'aime 75 % ; je veux la meme sonorite plus bas, a 25 % on dirait plus
         // un flanger ») : le jet garde TOUJOURS le caractere du 75 % (resonance, souffle). En bas du
         // bouton, seule sa quantite change : 50 % = le 75 % d'avant ; de 50 a 100 % il grossit.
-        const double amount = std::sin(0.5 * kPi * std::min(1.0, L / 0.5));
+        // (11 h 13 : « de 50 a 100 % il n'y a plus une grosse difference ») au-dessus de 50 %, le jet
+        // monte aussi de volume et sa resonance se creuse ; 50 % et moins ne changent pas.
+        const double more = std::max(0.0, (L - 0.5) / 0.5);
+        const double amount = std::sin(0.5 * kPi * std::min(1.0, L / 0.5)) * (1.0 + kJetMore * more);
         L = 0.75 + 0.25 * std::max(0.0, (L - 0.5) / 0.5);
         const double wet = kJetWet * m_jetGain;
-        const double fb = L * kJetFb;
+        const double fb = L * (kJetFb + 0.07 * more);
         const double comp = std::sqrt(1.0 - fb * fb);
         // Le SOUFFLE du jet (22 h 19 : « il suit le temps, il part et il revient ») : un bruit d'air
         // qui grossit et s'ouvre dans les aigus, puis redescend, une fois par BEAT. Il suit le
@@ -957,6 +900,7 @@ class BeatFx {
     double kJetDry = 0.5;
     double kJetMakeup = 0.4;
     double kJetAir = 0.4;
+    double kJetMore = 0.9;
     double kTransTrimDb = -1.6;
 
     void configureFilters() {

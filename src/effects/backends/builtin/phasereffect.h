@@ -1,5 +1,6 @@
 #pragma once
 
+#include "effects/backends/builtin/mondjcycleclock.h"
 #include "effects/backends/effectprocessor.h"
 #include "util/class.h"
 #include "util/sample.h"
@@ -17,6 +18,7 @@ class PhaserGroupState final : public EffectState {
 
     void clear() {
         lfoPhase = 0.0;
+        clock.restart();
         lastLeft = 0;
         lastRight = 0;
         oldDepth = 0;
@@ -32,6 +34,7 @@ class PhaserGroupState final : public EffectState {
     CSAMPLE oldOutLeft[MAXSTAGES];
     CSAMPLE oldOutRight[MAXSTAGES];
     double lfoPhase;
+    mondjfx::CycleClock clock; // Beat FX : mouvement cale sur le temps
     CSAMPLE lastLeft;
     CSAMPLE lastRight;
     CSAMPLE_GAIN oldDepth;
@@ -58,6 +61,10 @@ class PhaserEffect : public EffectProcessorImpl<PhaserGroupState> {
             const GroupFeatureState& groupFeatures) override;
 
   private:
+    // MonDJ : temps ecoules, comme dans MondjBeatFxEffect (fil audio seulement)
+    double m_beatCount = 0.0;
+    double m_lastFrac = -1.0;
+
     QString debugString() const {
         return getId();
     }

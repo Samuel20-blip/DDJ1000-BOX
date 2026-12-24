@@ -155,6 +155,33 @@ void PhaserEffect::processChannel(
         periodSamples = std::max(periodParameter, 1 / 4.0) * engineParameters.sampleRate();
     }
 
+    // MonDJ (24 dec. 11 h 13 : « a 1 temps, il faut que ca continue a finir sur le pic ») : dans le
+    // BEAT FX (seul a utiliser "makeup"), le mouvement part au temps le plus proche du ON et ses
+    // pics tombent toujours sur les temps ; changer le BEAT ne casse rien. Le pad ne change pas.
+    double beatPos = -1.0;
+    double framesPerBeat = 0.0;
+    if (m_pMakeupParameter->value() > 0.0 && groupFeatures.beat_length.has_value() &&
+            groupFeatures.beat_fraction_buffer_end.has_value()) {
+        const double frac = *groupFeatures.beat_fraction_buffer_end;
+        if (m_lastFrac >= 0.0 && frac < m_lastFrac - 0.5) {
+            m_beatCount += 1.0;
+        } else if (m_lastFrac >= 0.0 && frac > m_lastFrac + 0.5) {
+            m_beatCount -= 1.0;
+        }
+        m_lastFrac = frac;
+        if (m_beatCount > 1.0e6 || m_beatCount < 0.0) {
+            m_beatCount = 0.0;
+        }
+        framesPerBeat = math_max(1.0,
+                groupFeatures.beat_length->seconds * engineParameters.sampleRate());
+        beatPos = math_max(0.0,
+                m_beatCount + frac - engineParameters.framesPerBuffer() / framesPerBeat);
+        // 3/4 de temps reste 3/4 (le moteur d'origine l'arrondissait a 1)
+        periodParameter = math_clamp(m_pLFOPeriodParameter->value(), 0.5, 4.0);
+    }
+    const bool moving = groupFeatures.beat_length.has_value() &&
+            groupFeatures.beat_length->scratch_rate > 0.1;
+
     const auto feedback = static_cast<CSAMPLE>(m_pFeedbackParameter->value() * 0.7);
     const auto range = static_cast<CSAMPLE>(m_pRangeParameter->value());
     const auto stages = static_cast<int>(m_pStagesParameter->value());
@@ -206,7 +233,12 @@ void PhaserEffect::processChannel(
         left = pInput[i] + std::tanh(left * feedback);
         right = pInput[i + 1] + std::tanh(right * feedback);
 
-        double phase = pState->lfoPhase + phaseStep;
+        double phase = beatPos >= 0.0
+                ? pState->clock.next(beatPos + counter / framesPerBeat,
+                          periodParameter,
+                          framesPerBeat,
+                          moving)
+                : pState->lfoPhase + phaseStep;
         phase -= std::floor(phase);
         pState->lfoPhase = phase;
 

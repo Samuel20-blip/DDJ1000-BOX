@@ -54,7 +54,9 @@ EffectsManager::EffectsManager(
     // 3 = fader retenu pendant le beat ramasse par l'ECHO ([ChannelN],mondj_fader_hold)
     m_pMondjJetDown = std::make_unique<ControlObject>(
             ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("jet_down")));
-    m_pMondjJetDown->forceSet(3.0);
+    m_pMondjJetDown->forceSet(4.0); // 4 : le moteur refait seul la connexion du DDJ
+    m_pMondjDdjRelie = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("ddj_relie")));
     // EffectsManager n'est pas un QObject : la liste sert de contexte
     QObject::connect(m_pVisibleEffectsList.get(),
             &VisibleEffectsList::visibleEffectsListChanged,

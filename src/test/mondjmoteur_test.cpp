@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "control/controlobject.h"
+#include "controllers/midi/mondjrekordboxlink.h"
 #include "effects/backends/builtin/mondjbeatfxdsp.h"
 #include "effects/backends/builtin/mondjbeatfxeffect.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
@@ -158,6 +159,36 @@ TEST_F(MondjMoteurTest, EchoRevientSurLeTemps) {
         }
     }
     EXPECT_NEAR(retour, 0.5 * 60.0 / 132.0 * 44100.0, 3.0);
+}
+
+// Le DDJ decroche (annonces 0x11) : la connexion se refait seule. Connecte, rien n'est envoye.
+TEST_F(MondjMoteurTest, DdjSeReconnecte) {
+    using Link = mondj::RekordboxLink;
+    Link link;
+    const std::array<std::uint8_t, 8> hasard{1, 2, 3, 4, 5, 6, 7, 8};
+    const auto recoit = [&](const Link::Bytes& m, std::int64_t ms) {
+        return link.feed(m.data(), m.size(), ms, hasard);
+    };
+    const Link::Bytes annonce = Link::message(0x11, {});
+    EXPECT_TRUE(recoit(annonce, 1000).empty()); // une seule : on ne bouge pas
+    auto envoi = recoit(annonce, 1500);
+    ASSERT_EQ(envoi.size(), 1u);
+    EXPECT_EQ(envoi[0][9], 0x12);
+    EXPECT_TRUE(recoit(annonce, 1700).empty()); // pas deux bonjours de suite
+    // la reponse d'un vrai DDJ
+    const Link::Bytes graineDdj{9, 8, 7, 6, 5, 4, 3, 2};
+    const Link::Bytes graine(hasard.begin(), hasard.end());
+    const Link::Bytes secret = Link::u32(0x09080706u ^ 0x680131FBu);
+    Link::Bytes args;
+    Link::add(&args, 0x03, Link::spread(graineDdj));
+    Link::add(&args, 0x04, Link::spread(Link::u32(Link::hash(graine, secret))));
+    envoi = recoit(Link::message(0x13, args), 1800);
+    ASSERT_EQ(envoi.size(), 1u);
+    EXPECT_EQ(envoi[0][9], 0x14);
+    EXPECT_FALSE(link.takeConnected());
+    recoit(Link::message(0x15, {}), 1900);
+    EXPECT_TRUE(link.takeConnected());
+    EXPECT_FALSE(link.takeConnected());
 }
 
 // Bouton REC : rien ne part dans le silence, l'attaque du premier son est complete, et si la musique

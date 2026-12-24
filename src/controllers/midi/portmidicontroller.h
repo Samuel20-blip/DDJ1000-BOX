@@ -5,6 +5,7 @@
 #include <QScopedPointer>
 
 #include "controllers/midi/midicontroller.h"
+#include "controllers/midi/mondjrekordboxlink.h"
 #include "controllers/midi/portmididevice.h"
 
 // Note:
@@ -95,6 +96,9 @@ class PortMidiController : public MidiController {
 
   private:
     int open(const QString& resourcePath) override;
+    // DDJ-1000BOX : remet le DDJ en mode rekordbox des qu'il annonce avoir decroche
+    void mondjFeedLink(const unsigned char* pData, int size);
+    mondj::RekordboxLink m_mondjLink;
     int close() override;
 
     // The sysex data must already contain the start byte 0xf0 and the end byte
