@@ -288,3 +288,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Journal « FADER 4 » (il s'est leve puis baisse seul : poussiere probable, le code n'y touche pas).
 - Rolls des pads : deja des slip rolls (confirme par le DJ). Il trouve le retour de la musique agressant, surtout
   apres un 1/16 et en enchainant les pads. PROPOSE, pas approuve : retour sur le temps + fondu.
+
+## 23 dec. 21 h (v91 : mapping deploye ; moteur v89 toujours PAS pousse)
+- SHIFT + pad FX et potard COLOR FX approuves.
+- ROLLS des pads : au relachement, retour au prochain demi-temps (ROLL_GRILLE, ROLL_AVANCE) ; un autre roll pendant
+  l'attente prend la suite. A FAIRE si encore sec : fondu ~30 ms au retour (moteur).

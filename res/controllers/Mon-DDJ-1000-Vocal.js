@@ -1563,11 +1563,84 @@
     // beatlooproll_<taille>_activate de Mixxx, qui s'empilent. 3/4 et 3/2 n'en ont pas.
     var TAILLES_ROLL = [0.03125, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
     var rollDeBase = P.padRoll;
-    P.padRoll = function(deck, beats, value) {
+    function commandeRoll(deck, beats, value) {
         if (TAILLES_ROLL.indexOf(beats) === -1) {
-            return rollDeBase.apply(P, arguments);
+            rollDeBase.call(P, deck, beats, value);
+        } else {
+            engine.setValue(groupe(deck), "beatlooproll_" + beats + "_activate", value ? 1 : 0);
         }
-        engine.setValue(groupe(deck), "beatlooproll_" + beats + "_activate", value ? 1 : 0);
+    }
+    // RETOUR DOUX DES ROLLS (23 dec. : « agressant quand on laisse ca repartir ») : au
+    // relachement du dernier pad, le roll continue jusqu'au prochain demi-temps, puis la musique
+    // reprend la ou elle serait rendue (slip). Un autre roll appuye pendant cette attente prend
+    // la suite sans trou. La position musicale est comptee depuis l'appui : pendant une boucle,
+    // beat_distance tourne en rond.
+    var ROLL_GRILLE = 0.5;                        // temps
+    var ROLL_AVANCE = 20;                         // ms : on revient juste AVANT, l'attaque reste entiere
+    var rolls = {};
+    function etatRoll(deck) {
+        return rolls[deck] || (rolls[deck] = {tenus: [], attente: null, timer: 0, debut: 0, phase: 0});
+    }
+    function finirRoll(deck) {                    // rend la musique tout de suite
+        var r = etatRoll(deck);
+        if (r.timer) { engine.stopTimer(r.timer); r.timer = 0; }
+        if (r.attente === null) { return false; }
+        var b = r.attente;
+        r.attente = null;
+        commandeRoll(deck, b, 0);
+        return true;
+    }
+    P.padRoll = function(deck, beats, value) {
+        var g = groupe(deck), r = etatRoll(deck);
+        var speciale = function(b) { return TAILLES_ROLL.indexOf(b) === -1; };   // 3/4 et 3/2
+        if (value) {
+            if (r.attente !== null) {
+                var ancien = r.attente;
+                if (r.timer) { engine.stopTimer(r.timer); r.timer = 0; }
+                r.attente = null;
+                if (ancien === beats) {           // le meme pad : il continue
+                    r.tenus.push(beats);
+                    return;
+                }
+                if (speciale(ancien) || speciale(beats)) {
+                    commandeRoll(deck, ancien, 0);     // ces tailles ne s'empilent pas
+                    r.debut = 0;
+                } else {
+                    commandeRoll(deck, beats, 1);      // le nouveau d'abord : pas de trou
+                    commandeRoll(deck, ancien, 0);
+                    r.tenus.push(beats);
+                    return;
+                }
+            }
+            if (!r.tenus.length) {
+                r.debut = Date.now();
+                r.phase = engine.getValue(g, "beat_distance") || 0;
+            }
+            r.tenus.push(beats);
+            commandeRoll(deck, beats, 1);
+            return;
+        }
+        var i = r.tenus.lastIndexOf(beats);
+        if (i === -1) { return; }
+        r.tenus.splice(i, 1);
+        var bpm = engine.getValue(g, "bpm");
+        if (r.tenus.length || !engine.getValue(g, "play") || !(bpm > 0)) {
+            commandeRoll(deck, beats, 0);
+            return;
+        }
+        var unTemps = 60000 / bpm;
+        var position = r.phase + (Date.now() - r.debut) / unTemps;
+        var reste = (ROLL_GRILLE - position % ROLL_GRILLE) * unTemps - ROLL_AVANCE;
+        var retard = (position % ROLL_GRILLE) * unTemps;
+        r.attente = beats;
+        if (reste < 20 || retard < 35) {          // deja sur le temps (ou doigt un peu en retard)
+            finirRoll(deck);
+            return;
+        }
+        r.timer = engine.beginTimer(Math.round(reste), function() {
+            r.timer = 0;
+            finirRoll(deck);
+        }, true);
     };
     var padEffectDeBase = P.padEffect;
     P.padEffect = function(deck, entree, value) {
@@ -2570,6 +2643,31 @@
         }
         return padTemps.apply(P, arguments);
     };
+
+    // Pendant l'attente d'un roll, PLAY, CUE, la jog ou un autre mode de pads rendent d'abord la
+    // musique ; PLAY et CUE passent 25 ms plus tard, sinon le retour du slip effacerait leur saut.
+    ["play", "cue"].forEach(function(nom) {
+        var base = P[nom];
+        P[nom] = function(_channel, _control, value, _status, group) {
+            var moi = this, args = arguments;
+            var r = rolls[P.deckFromGroup(group)];
+            if (r && (r.attente !== null || r.suite)) {
+                finirRoll(P.deckFromGroup(group));
+                r.suite = (r.suite || 0) + 1;
+                engine.beginTimer(25, function() { r.suite--; base.apply(moi, args); }, true);
+                return;
+            }
+            return base.apply(this, args);
+        };
+    });
+    ["jogTouch", "padMode"].forEach(function(nom) {
+        var base = P[nom];
+        if (typeof base !== "function") { return; }
+        P[nom] = function(_channel, _control, value, _status, group) {
+            if (value) { finirRoll(P.deckFromGroup(group)); }
+            return base.apply(this, arguments);
+        };
+    });
 
     // ---- Journal du fader 4 (23 dec. : il s'est leve puis baisse tout seul) --------------
     var initFader4 = P.init;
