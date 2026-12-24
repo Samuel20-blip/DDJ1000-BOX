@@ -1,6 +1,7 @@
 #include "skin/skinloader.h"
 
 #include <QDir>
+#include <QFile>
 #include <QString>
 #include <QtDebug>
 
@@ -95,6 +96,22 @@ SkinPointer SkinLoader::getSkin(const QString& skinName) const {
 
 SkinPointer SkinLoader::getConfiguredSkin() const {
     // DDJ-1000BOX (24 dec.) : toujours la skin MonDJ ; celle du fichier de reglages est ignoree.
+    // Depannage seulement : un fichier mondj-skin.txt dans le dossier des reglages, avec le nom
+    // d'une autre skin (ex. LateNight). Supprimer le fichier pour revenir a la normale.
+    QFile debugFile(QDir(m_pConfig->getSettingsPath()).filePath(QStringLiteral("mondj-skin.txt")));
+    if (debugFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const QString name = QString::fromUtf8(debugFile.readLine(100)).trimmed();
+        // a plain folder name, never a path
+        if (!name.isEmpty() && !name.contains(QLatin1Char('/')) &&
+                !name.contains(QLatin1Char('\\')) && !name.startsWith(QLatin1Char('.'))) {
+            const SkinPointer pDebugSkin = getSkin(name);
+            if (pDebugSkin && pDebugSkin->isValid()) {
+                qWarning() << "[MonDJ] skin de depannage" << name;
+                return pDebugSkin;
+            }
+        }
+        qWarning() << "[MonDJ] mondj-skin.txt ignore : skin introuvable" << name;
+    }
     SkinPointer pSkin = getSkin(kMondjSkinName);
     if (pSkin && pSkin->isValid()) {
         return pSkin;
