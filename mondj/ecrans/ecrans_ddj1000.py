@@ -312,15 +312,32 @@ class Deck:
         self.clock, self.clock_running, self.last_shown, self.track = None, False, None, None
         self.grille_envoyee = False
         # scratch : on suit directement les positions de Mixxx (avec leur vitesse mesuree)
-        self.obs = None          # (instant, position, vitesse en ms par seconde)
-        self.scratch_jusqua = 0.0
+        # scratch / spin (24 dec.) : vitesse du disque (1 = normale) envoyee par Mixxx, sinon None
+        self.disque = None
+        self.vue = self.t_vue = self.pub = self.t_pub = self.t_disque = 0.0
 
     def speed(self):
         return 1 + self.pitch / 100
 
-    def observe(self, now):
+    def observe(self, now, disque=None):
         """Nouvelle position recue de Mixxx (toutes les ~20 ms)."""
         pos = float(self.position)
+        if disque is not None:
+            if self.disque is None:         # le scratch commence : on part de ce que l'aiguille montre
+                self.vue = self.current_position(now) if getattr(self, "t_obs", None) is not None else pos
+                self.t_vue, self.pub, self.t_pub = now, pos, now
+            else:
+                self.current_position(now)  # avance jusqu'ici a l'ancienne vitesse
+            if pos != self.pub:
+                self.pub, self.t_pub = pos, now
+            self.disque, self.t_disque = disque, now
+            self.vit, self.t_obs = disque * 1000.0, now
+            self.dernier_msg = now
+            return
+        if self.disque is not None:         # fin du scratch : retour au calcul habituel, sans a-coup
+            self.pos_obs, self.off, self.off_t = self.current_position(now), 0.0, now
+            self.disque, self.hist, self.t_obs = None, [], now
+            self.vit = 1000.0 * self.speed() if self.playing else 0.0
         # vitesse REELLE mesuree sur ~60 ms (tempo, sync, scratch, frein... tout compris)
         hist = getattr(self, "hist", [])
         if hist and abs(pos - hist[-1][1]) > 400:
@@ -366,7 +383,29 @@ class Deck:
                     self.stat, self.stat_debut = [0, 0.0, 0.0], now
         self.dernier_msg = now
 
+    def position_disque(self, now):
+        """Pendant un scratch ou un spin : l'aiguille tourne a la vitesse reelle du disque et se
+        recale en douceur sur la position de Mixxx (publiee 15 fois par seconde seulement)."""
+        dt = min(max(now - self.t_vue, 0.0), 0.05)
+        self.t_vue = now
+        v = self.disque * 1000.0
+        # plus de message, ou la chanson n'avance plus (debut ou fin de piste) : on s'arrete
+        if now - self.t_disque > 0.1 or (abs(v) > 100 and now - self.t_pub > 0.2):
+            v = 0.0
+        pas = v * dt
+        self.vue += pas
+        ecart = self.pub + v * min(now - self.t_pub, 0.1) - self.vue
+        if abs(ecart) > max(250.0, 0.15 * abs(v)):
+            self.vue += ecart               # vrai saut (hot cue, boucle) : tout de suite
+        else:
+            limite = max(0.5 * abs(pas), 150.0 * dt)    # ne fait jamais repartir l'aiguille a l'envers
+            self.vue += max(-limite, min(limite, ecart * min(1.0, 6.0 * dt)))
+        self.vue = max(-60000.0, min(self.vue, float(self.duration)))
+        return self.vue
+
     def current_position(self, now):
+        if self.disque is not None:
+            return self.position_disque(now)
         if getattr(self, "t_obs", None) is None:
             return max(-60000, min(self.position, self.duration))
         dt = min(max(now - self.t_obs, 0.0), 0.06)
@@ -498,7 +537,8 @@ class Ecrans:
             deck.phase = num(25, 3)
             if len(v) > 28:
                 deck.plage = max(0, min(3, v[28]))
-            deck.observe(time.monotonic())
+            disque = (num(29, 3) - 1000000) / 1000 if v[1] & 16 and len(v) >= 32 else None
+            deck.observe(time.monotonic(), disque)
         if time.time() - self.last_state > 2:
             log.info("etat des decks recu de Mixxx")
             # Mixxx (re)demarre : on renvoie tout aux ecrans 0,5 s, 3 s et 8 s plus tard,
@@ -747,7 +787,7 @@ class Ecrans:
                     for d in decks:
                         tempo = (round(d.pitch, 2), round(d.bpm, 2))
                         bouge = tempo != getattr(d, "tempo_envoye", None)
-                        if d.playing or abs(getattr(d, "vit", 0.0)) > 1 or bouge or tick % IDLE_EVERY == 0:
+                        if d.playing or d.disque is not None or abs(getattr(d, "vit", 0.0)) > 1 or bouge or tick % IDLE_EVERY == 0:
                             d.tempo_envoye = tempo
                             frames.append(d.status(mono))
                     # une piste = sa duree ; l'analyse du BPM ne doit pas la faire "changer"

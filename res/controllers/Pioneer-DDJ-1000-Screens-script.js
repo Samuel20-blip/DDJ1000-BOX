@@ -3,7 +3,8 @@
 // port loopMIDI "DDJ-1000 Screens". Meme format que ddj1000-linux-mixxx :
 // F0 7D 44 31 <deck 0-3> <flags> <position ms 4x7> <duree ms 4x7> <bpm*100 3x7>
 // <bpm fichier*100 3x7> <tempo %*100+100000 3x7> <cle 0-24> <decalage+64>
-// <cue ms 4x7, 0x0FFFFFFF = aucun> <premier beat ms 3x7> F7
+// <cue ms 4x7, 0x0FFFFFFF = aucun> <premier beat ms 3x7> <plage de tempo>
+// [si flag 16 : <vitesse du disque x1000 + 1000000, 3x7>] F7
 
 // Toutes les 500 ms, en plus : F0 7D 44 32 <deck> puis 8 x <etat> <position ms 4x7> <couleur RGB 4x7> F7
 // (hot cues, pour les dessiner sur l'ecran du jog).
@@ -51,7 +52,8 @@ PioneerDDJ1000Screens.deckMessage = function(deck) {
     }
     var flags = (loaded ? 1 : 0) | (engine.getValue(group, "play") > 0 ? 2 : 0) |
         (engine.getValue(group, "sync_leader") > 0 ? 4 : 0) |
-        8; // bit 8 : position decalee de DECALAGE ms (peut etre negative, avant le debut)
+        8 | // bit 8 : position decalee de DECALAGE ms (peut etre negative, avant le debut)
+        (engine.getValue(group, "scratch2_enable") > 0 ? 16 : 0); // bit 16 : scratch / spin, la vitesse du disque suit
     var out = [0xF0, 0x7D, 0x44, 0x31, deck, flags];
     push(out, position * 1000 + PioneerDDJ1000Screens.DECALAGE, 4);
     push(out, duration * 1000, 4);
@@ -65,6 +67,10 @@ PioneerDDJ1000Screens.deckMessage = function(deck) {
     // plage du fader de tempo (SHIFT + MASTER TEMPO) : 0 = ±6 %, 1 = ±10 %, 2 = ±16 %, 3 = WIDE
     var range = engine.getValue(group, "rateRange");
     out.push(range > 0.5 ? 3 : range > 0.13 ? 2 : range > 0.08 ? 1 : 0);
+    if (flags & 16) {
+        var vitesse = engine.getValue(group, "scratch2") || 0;
+        push(out, Math.min(2000000, vitesse * 1000 + 1000000), 3);
+    }
     out.push(0xF7);
     return out;
 };

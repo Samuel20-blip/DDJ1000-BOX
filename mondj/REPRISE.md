@@ -384,3 +384,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   PIEGE : l'effet reste HORS de VisibleEffects (sinon EFFET{} du mapping se decale). 31 parametres seulement pour [OutputEffectRack_[Master]_Effect1].
 - 12 h 16 : GO compile + Preferences au ton du logiciel : res/mondj/preferences.qss + mondjPalette() (dlgpreferences.cpp). Apercu : mondj/banc-eq/apercu-preferences.py.
 - v108 = version 661 (run 51635319865, commit eb68dec) compilee, a installer par lui. Suite proposee : essai des stems (attendre son go).
+- 24 dec. 13 h 44 (v109, sans compilation) : aiguille des ecrans des jogs fluide pendant scratch / spin. Le JS des ecrans envoie scratch2 (flag 16 + 3 octets), ecrans_ddj1000.py fait tourner l'aiguille a cette vitesse (position_disque). Lecture normale inchangee. Banc : mondj/ecrans/banc-aiguille.py. Retour arriere : commit precedent. NE PAS POUSSER seul (lance une compilation) : partira avec la prochaine version.
+- Egaliseur 31 bandes, Preferences noires et allumage des jogs : APPROUVES, ne plus toucher. Suite : stabilite.
