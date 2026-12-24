@@ -32,8 +32,8 @@ WLabel#DeckNum2 { color: #22c3b5; }
 WLabel#DeckNum3 { color: #ff7a5c; }
 WLabel#DeckNum4 { color: #9bdc4a; }
 WPushButton#ViewBtn, WPushButton#ViewBtn[displayValue="0"], WPushButton#ViewBtn[displayValue="1"] {
-  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; }
-WPushButton#ViewBtn:hover { background-color: #33353c; }
+  font-size: 10px; font-weight: 600; border: 1px solid #2f3036; border-radius: 5px; color: #e9eaee; background-color: #26272c; }
+WPushButton#ViewBtn:hover { border-color: #5b5e68; }
 #Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
 #Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }

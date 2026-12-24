@@ -107,12 +107,15 @@ bool EngineRecord::metaDataHasChanged()
     return true;
 }
 
-void EngineRecord::process(const CSAMPLE* pBuffer, const std::size_t bufferSize) {
+void EngineRecord::process(const CSAMPLE* pBufferIn, const std::size_t bufferSizeIn) {
+    const CSAMPLE* pBuffer = pBufferIn;
+    std::size_t bufferSize = bufferSizeIn;
     const auto recordingStatus = static_cast<int>(m_pRecReady->get());
     static const QString tag("EngineRecord recording");
 
     if (recordingStatus == RECORD_OFF) {
         //qDebug("Setting record flag to: OFF");
+        m_mondjWaiting = false;
         if (fileOpen()) {
             Event::end(tag);
             closeFile();  // Close file and free encoder.
@@ -125,15 +128,36 @@ void EngineRecord::process(const CSAMPLE* pBuffer, const std::size_t bufferSize)
         // If we are ready for recording, i.e, the output file has been selected, we
         // open a new file.
 
+        // DDJ-1000BOX : rien ne sort au MASTER, on attend le premier son. Aucun fichier n'existe
+        // encore, un reclic (RECORD_OFF) annule simplement. L'encodeur est verifie des le debut
+        // de l'attente pour que l'erreur sorte au clic et pas au premier kick.
+        const bool firstCall = !m_mondjWaiting;
+        if (firstCall) {
+            m_mondjStart.reset();
+            m_mondjWaiting = true;
+        }
+        const bool sound = m_mondjStart.feed(pBufferIn, bufferSizeIn, &m_mondjFirst);
+        if (!sound && !firstCall) {
+            return;
+        }
+
         // Update file location from preferences.
         if (updateFromPreferences() < 0) {
+            m_mondjWaiting = false;
             // Maybe the encoder could not be initialized
             qDebug() << "Setting record flag to: OFF";
             m_pRecReady->set(RECORD_OFF);
             // Just report that we don't record
             // There was already a message Box
             emit isRecording(false, false);
+        } else if (!sound) {
+            m_pEncoder.reset(); // refait au premier son
+            qDebug() << "MonDJ REC : en attente de la musique";
+            return;
         } else if (openFile()) {
+            m_mondjWaiting = false;
+            pBuffer = m_mondjFirst.data();
+            bufferSize = m_mondjFirst.size();
             Event::start(tag);
             qDebug("Setting record flag to: ON");
             m_pRecReady->set(RECORD_ON);
@@ -153,6 +177,7 @@ void EngineRecord::process(const CSAMPLE* pBuffer, const std::size_t bufferSize)
                 m_cueTrack = 0;
             }
         } else {
+            m_mondjWaiting = false;
             qDebug() << "Could not open" << m_fileName << "for writing.";
             qDebug("Setting record flag to: OFF");
             m_pRecReady->set(RECORD_OFF);

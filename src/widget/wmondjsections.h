@@ -86,6 +86,28 @@ class WMondjLimitButton : public WMondjBase {
     ControlProxy* m_pReduction;
 };
 
+// Bouton REC (barre du haut) : bouton, temps ecoule et vumetre de ce qui est enregistre.
+// Gris = arrete ; clignote = attend la musique ; rouge = enregistre.
+class WMondjRecButton : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjRecButton(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override;
+    void enterEvent(QEnterEvent*) override;
+    void leaveEvent(QEvent*) override;
+
+  private:
+    ControlProxy* m_pStatus;
+    ControlProxy* m_pToggle;
+    ControlProxy* m_pSeconds;
+    ControlProxy* m_pVu;
+    QElapsedTimer m_clock;
+    bool m_hover = false;
+};
+
 // menu d'edition partage (bouton ✎ et clic droit sur la bande)
 void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& globalPos, double atSec);
 

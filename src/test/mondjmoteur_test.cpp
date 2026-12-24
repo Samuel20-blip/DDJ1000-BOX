@@ -14,6 +14,7 @@
 #include "effects/backends/builtin/mondjbeatfxdsp.h"
 #include "effects/backends/builtin/mondjbeatfxeffect.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
+#include "recording/mondjrecstart.h"
 #include "test/signalpathtest.h"
 
 class MondjMoteurTest : public BaseSignalPathTest {
@@ -157,6 +158,25 @@ TEST_F(MondjMoteurTest, EchoRevientSurLeTemps) {
         }
     }
     EXPECT_NEAR(retour, 0.5 * 60.0 / 132.0 * 44100.0, 3.0);
+}
+
+// Bouton REC : rien ne part dans le silence, l'attaque du premier son est complete, et si la musique
+// joue deja l'enregistrement part avec le premier bloc.
+TEST_F(MondjMoteurTest, RecPartAvecLaMusique) {
+    const std::vector<float> silence(6000, 0.0002f);
+    std::vector<float> kick(6000, 0.0f);
+    std::fill(kick.begin() + 2001, kick.end(), 0.5f);
+    std::vector<float> premier;
+    mondj::RecStart rec;
+    for (int i = 0; i < 5; ++i) {
+        EXPECT_FALSE(rec.feed(silence.data(), silence.size(), &premier));
+    }
+    ASSERT_TRUE(rec.feed(kick.data(), kick.size(), &premier));
+    ASSERT_EQ(premier.size(), mondj::RecStart::kBefore + 4000);
+    EXPECT_EQ(std::count(premier.begin(), premier.end(), 0.5f), 3999); // tout le kick y est
+    rec.reset();
+    ASSERT_TRUE(rec.feed(kick.data() + 3000, 3000, &premier));
+    EXPECT_EQ(premier.size(), 3000u);
 }
 
 // Slip allume, deck arrete : un deplacement garde sa place quand on eteint le slip.

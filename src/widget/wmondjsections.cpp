@@ -10,6 +10,7 @@
 #include <QWidgetAction>
 #include <QFontMetricsF>
 #include <QIcon>
+#include <QLinearGradient>
 #include <QMenu>
 #include <QPixmap>
 #include <QMouseEvent>
@@ -345,6 +346,96 @@ void WMondjEditButton::leaveEvent(QEvent*) {
     update();
 }
 
+// ------------------------------------------------------------------ bouton REC
+namespace {
+constexpr int kRecButtonWidth = 66;
+} // namespace
+
+WMondjRecButton::WMondjRecButton(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 40),
+          m_pStatus(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("status"), this)),
+          m_pToggle(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("toggle_recording"), this)),
+          m_pSeconds(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("mondj_seconds"), this)),
+          m_pVu(new ControlProxy(QStringLiteral("[Recording]"), QStringLiteral("vu_meter"), this)) {
+    setToolTip(tr("Enregistrer le mix : part quand la musique sort au MASTER ; un autre clic arrête"));
+    m_clock.start();
+}
+
+void WMondjRecButton::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const int status = static_cast<int>(m_pStatus->get());
+    const bool waiting = status == 1;
+    const bool recording = status >= 2;
+    const bool lit = recording || (waiting && (m_clock.elapsed() / 450) % 2 == 0);
+
+    // le bouton : meme contour et meme hauteur que ZOOM
+    const QRectF b(0.5, 0.5, kRecButtonWidth - 1.0, height() - 1.0);
+    p.setPen(QPen(recording || waiting ? QColor("#ff4d4d") : (m_hover ? QColor("#5b5e68") : QColor("#2f3036")), 1));
+    p.setBrush(recording ? QColor("#d92f2f") : (lit ? QColor("#5a2226") : QColor("#26272c")));
+    p.drawRoundedRect(b, 5, 5);
+    QFont f = font();
+    f.setPixelSize(10);
+    f.setBold(true);
+    p.setFont(f);
+    const QString text = QStringLiteral("REC");
+    const double textWidth = p.fontMetrics().horizontalAdvance(text);
+    const double left = b.center().x() - (textWidth + 14.0) / 2.0;
+    const QColor ink = recording ? QColor("#ffffff")
+                                 : (waiting ? QColor(lit ? "#ff6b6b" : "#a4555a") : QColor("#e9eaee"));
+    p.setPen(Qt::NoPen);
+    p.setBrush(recording ? QColor("#ffffff") : (waiting ? ink : QColor("#8b8e97")));
+    p.drawEllipse(QPointF(left + 4.0, b.center().y()), 4.0, 4.0);
+    p.setPen(ink);
+    p.drawText(QRectF(left + 14.0, b.top(), textWidth + 4.0, b.height()), Qt::AlignLeft | Qt::AlignVCenter, text);
+
+    // le temps
+    const int s = recording ? std::max(0, static_cast<int>(m_pSeconds->get())) : 0;
+    const QString time = s >= 3600
+            ? QStringLiteral("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'))
+            : QStringLiteral("%1:%2").arg(s / 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
+    f.setPixelSize(12);
+    f.setBold(false);
+    p.setFont(f);
+    p.setPen(recording ? QColor("#e9eaee") : QColor("#8b8e97"));
+    p.drawText(QRectF(kRecButtonWidth, 0, 62, height()), Qt::AlignCenter, time);
+
+    // le vumetre de ce qui entre dans l'enregistrement
+    const QRectF v(kRecButtonWidth + 64, height() / 2.0 - 4.0, width() - kRecButtonWidth - 64, 8);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#2a2b30"));
+    p.drawRoundedRect(v, 2, 2);
+    const double level = std::clamp(m_pVu->get(), 0.0, 1.0);
+    if (level > 0.01) {
+        QLinearGradient g(v.topLeft(), v.topRight());
+        g.setColorAt(0.0, QColor("#33d14a"));
+        g.setColorAt(0.65, QColor("#33d14a"));
+        g.setColorAt(0.82, QColor("#e8d317"));
+        g.setColorAt(1.0, QColor("#ff4d4d"));
+        p.setBrush(g);
+        p.drawRoundedRect(QRectF(v.left(), v.top(), v.width() * level, v.height()), 2, 2);
+    }
+}
+
+void WMondjRecButton::mousePressEvent(QMouseEvent* e) {
+    if (e->button() != Qt::LeftButton || e->pos().x() > kRecButtonWidth) {
+        return;
+    }
+    m_pToggle->set(1.0);
+    m_pToggle->set(0.0);
+    update();
+}
+
+void WMondjRecButton::enterEvent(QEnterEvent*) {
+    m_hover = true;
+    update();
+}
+
+void WMondjRecButton::leaveEvent(QEvent*) {
+    m_hover = false;
+    update();
+}
+
 // ------------------------------------------------------------------ bouton LIMIT
 WMondjLimitButton::WMondjLimitButton(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 100),
@@ -360,12 +451,13 @@ WMondjLimitButton::WMondjLimitButton(QWidget* pParent, const QString& group)
 void WMondjLimitButton::paintEvent(QPaintEvent*) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
-    const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+    // meme hauteur et meme contour que les boutons ZOOM (24 dec.)
+    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
     const bool on = m_pEnabled->get() > 0.5;
     const bool active = on && m_pActive->get() > 0.5;
-    p.setPen(QPen(active ? QColor("#ff8a1f") : QColor("#3a3b42"), 1));
-    p.setBrush(active ? QColor(255, 138, 31, 70) : QColor("#1f2024"));
-    p.drawRoundedRect(r, 4, 4);
+    p.setPen(QPen(active ? QColor("#ff8a1f") : QColor("#2f3036"), 1));
+    p.setBrush(active ? QColor(255, 138, 31, 70) : QColor("#26272c"));
+    p.drawRoundedRect(r, 5, 5);
     QFont f = font();
     f.setPixelSize(10);
     f.setBold(true);

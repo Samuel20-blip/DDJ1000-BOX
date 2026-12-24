@@ -356,3 +356,8 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 1 h 22 : MT DELAY B ADOPTE (-10 dB). ENIGMA JET : CycleClock part au temps le plus proche du ON et finit pile sur un multiple du BEAT (ecart 0,001 temps).
   MOBIUS : BEAT 1 = 8 temps par octave (table), TRI deux fois plus vite. Extraits v104, rien pousse.
 - 1 h 27 : TOUS LES BEAT FX APPROUVES (MOBIUS, ENIGMA JET compris) : ne plus toucher. REC : image d'abord, puis tout compiler ensemble.
+
+## 24 dec. 1 h 45 : v105, REC + tous les Beat FX approuves, pousse et compile
+- WMondjRecButton (<MondjRec>), mondjrecstart.h (attente du premier son, 0,1 s d'avance), [Recording],mondj_seconds, [Recording],vu_meter (signal enregistre).
+  Statut RECORD_READY = en attente ; reclic annule sans fichier. Test bloquant RecPartAvecLaMusique.
+- Barre du haut : ZOOM, 2 DECKS, REC, LIMIT = 24 px, contour #2f3036, rayon 5.

@@ -65,6 +65,8 @@ RecordingManager::RecordingManager(UserSettingsPointer pConfig, EngineMixer* pEn
             this,
             &RecordingManager::slotToggleRecording);
     m_pCoRecStatus = std::make_unique<ControlObject>(ConfigKey(RECORDING_PREF_KEY, "status"));
+    m_pCoMondjSeconds = std::make_unique<ControlObject>(
+            ConfigKey(RECORDING_PREF_KEY, "mondj_seconds"));
 
     m_split_size = getFileSplitSize();
     m_split_time = getFileSplitSeconds();
@@ -96,10 +98,16 @@ QString RecordingManager::formatDateTimeForFilename(const QDateTime& dateTime) c
     return formatted;
 }
 
+// DDJ-1000BOX : REC est arme, le premier son lancera l'enregistrement
+bool RecordingManager::isWaitingForMusic() const {
+    return m_pCoRecStatus->get() == RECORD_READY;
+}
+
 void RecordingManager::slotSetRecording(bool recording) {
-    if (recording && !isRecordingActive()) {
+    const bool busy = isRecordingActive() || isWaitingForMusic();
+    if (recording && !busy) {
         startRecording();
-    } else if (!recording && isRecordingActive()) {
+    } else if (!recording && busy) {
         stopRecording();
     }
 }
@@ -107,7 +115,7 @@ void RecordingManager::slotSetRecording(bool recording) {
 void RecordingManager::slotToggleRecording(double value) {
     bool toggle = static_cast<bool>(value);
     if (toggle) {
-        if (isRecordingActive()) {
+        if (isRecordingActive() || isWaitingForMusic()) {
             stopRecording();
         } else {
             startRecording();
@@ -169,6 +177,7 @@ void RecordingManager::startRecording() {
     m_pConfig->set(ConfigKey(RECORDING_PREF_KEY, "Path"), m_recordingLocation);
     m_pConfig->set(ConfigKey(RECORDING_PREF_KEY, "CuePath"), ConfigValue(m_recording_base_file + QStringLiteral(".cue")));
 
+    m_pCoMondjSeconds->set(0.0);
     m_pCoRecStatus->set(RECORD_READY);
 }
 
@@ -198,6 +207,10 @@ void RecordingManager::splitContinueRecording()
 void RecordingManager::stopRecording() {
     qDebug() << "Recording stopped";
     m_pCoRecStatus->set(RECORD_OFF);
+    m_pCoMondjSeconds->set(0.0);
+    if (!isRecordingActive()) {
+        emit isRecording(false); // attente annulee : le menu et la page Enregistrer se decochent
+    }
     m_recordingFile = "";
     m_recordingLocation = "";
     m_iNumberOfBytesRecorded = 0;
@@ -237,6 +250,9 @@ void RecordingManager::slotDurationRecorded(quint64 duration) {
             qDebug() << "Splitting after " << duration << " seconds";
             // This will reuse the previous filename but append a suffix.
             splitContinueRecording();
+        }
+        if (m_pCoRecStatus->get() != RECORD_OFF) {
+            m_pCoMondjSeconds->set(static_cast<double>(m_secondsRecorded) + m_secondsRecordedSplit);
         }
         emit durationRecorded(getRecordedDurationStr(m_secondsRecorded+m_secondsRecordedSplit));
     }

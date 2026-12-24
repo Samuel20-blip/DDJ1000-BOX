@@ -2,6 +2,7 @@
 
 #include <QDataStream>
 #include <QFile>
+#include <vector>
 
 #include "audio/types.h"
 #include "control/pollingcontrolproxy.h"
@@ -9,6 +10,7 @@
 #include "encoder/encodercallback.h"
 #include "engine/sidechain/sidechainworker.h"
 #include "preferences/usersettings.h"
+#include "recording/mondjrecstart.h"
 #include "track/track_decl.h"
 
 class ControlProxy;
@@ -85,4 +87,9 @@ class EngineRecord : public QObject, public EncoderCallback, public SideChainWor
     QString m_cueFileName;
     quint64 m_cueTrack;
     bool m_bCueIsEnabled;
+
+    // DDJ-1000BOX : REC attend le premier son (statut RECORD_READY pendant l'attente)
+    mondj::RecStart m_mondjStart;
+    std::vector<float> m_mondjFirst;
+    bool m_mondjWaiting = false;
 };

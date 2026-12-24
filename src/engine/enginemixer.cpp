@@ -102,6 +102,7 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
           m_pLatencyCompensationDelay(std::make_unique<EngineDelay>(
                   ConfigKey(group, "microphoneLatencyCompensation"))),
           m_pVumeter(std::make_unique<EngineVuMeter>(kMainGroup, kLegacyGroup)),
+          m_pMondjRecVu(std::make_unique<EngineVuMeter>(QStringLiteral("[Recording]"))),
           m_pMondjLimiter(std::make_unique<mondj::MasterLimiter>()),
           m_pMondjMasterTempo(std::make_unique<ControlObject>(
                   ConfigKey(group, "mondj_master_tempo"))),
@@ -767,6 +768,7 @@ void EngineMixer::process(const std::size_t bufferSize) {
         // via before (called by SoundManager::pushInputBuffers())
         if (m_pEngineSideChain) {
             m_pEngineSideChain->writeSamples(m_sidechainMix.data(), iFrames);
+            m_pMondjRecVu->process(m_sidechainMix.data(), bufferSize);
         }
 
         // Process effects that apply to main hardware output only but not

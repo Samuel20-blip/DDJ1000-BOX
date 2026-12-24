@@ -333,6 +333,7 @@ class EngineMixer : public QObject, public AudioSource {
     std::unique_ptr<EngineDelay> m_pLatencyCompensationDelay;
 
     std::unique_ptr<EngineVuMeter> m_pVumeter;
+    std::unique_ptr<EngineVuMeter> m_pMondjRecVu; // [Recording],vu_meter : ce qui est enregistre
     std::unique_ptr<mondj::MasterLimiter> m_pMondjLimiter;
     // DDJ-1000BOX : vaut 1 ; dit au mapping que les effets sur MASTER recoivent le tempo
     std::unique_ptr<ControlObject> m_pMondjMasterTempo;

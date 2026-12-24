@@ -130,15 +130,17 @@ def topbar():
     zoom = H(label("ZOOM", "ZoomLbl", "44f,24f") + zb("\u2212", "waveform_zoom_up", "waveform_zoom_up")
              + zb("+", "waveform_zoom_down", "waveform_zoom_down") + zb("\u21ba", "waveform_zoom_set_default", "waveform_zoom_set_default"),
              obj="ZoomBox", size="220f,0me")
-    vue = (f"<PushButton><ObjectName>ViewBtn</ObjectName><Size>80f,22f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>2</NumberStates>"
+    vue = (f"<PushButton><ObjectName>ViewBtn</ObjectName><Size>80f,24f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>2</NumberStates>"
            "<State><Number>0</Number><Text>2 DECKS</Text></State><State><Number>1</Number><Text>4 DECKS</Text></State>"
            "<Connection><ConfigKey>[Skin],mondj_4decks</ConfigKey><ButtonState>LeftButton</ButtonState></Connection></PushButton>")
     vue = V(SPV + vue + SPV, policy="min,me")
-    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "10f,0me") + vue + label("", "Gap", "10f,0me") + SP
+    # le vide de 292 px a gauche equilibre le REC a droite : le titre reste au centre
+    return H(label("", "Gap", "14f,0me") + zoom + label("", "Gap", "10f,0me") + vue + label("", "Gap", "302f,0me") + SP
              + label("DDJ-1000BOX", "AppTitle", "170f,0me")
              + label("PRO", "AppPro", "64f,0me") + SP
-             + H(SP + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,20f</Size></MondjLimit>" + SPV, policy="min,me")
-                 + label("", "Gap", "12f,0me") + cpu, size="320f,0me") + label("", "Gap", "14f,0me"),
+             + H(SP + V(SPV + "<MondjRec><ObjectName>Rec</ObjectName><Group>[Recording]</Group><Size>240f,24f</Size></MondjRec>" + SPV, policy="min,me")
+                 + label("", "Gap", "22f,0me") + V(SPV + "<MondjLimit><ObjectName>Limit</ObjectName><Group>[Main]</Group><Size>78f,24f</Size></MondjLimit>" + SPV, policy="min,me")
+                 + label("", "Gap", "12f,0me") + cpu, size="612f,0me") + label("", "Gap", "14f,0me"),
              obj="TopBar", size="0me,34f")
 
 
@@ -661,8 +663,8 @@ WLabel#DeckNum2 { color: #22c3b5; }
 WLabel#DeckNum3 { color: #ff7a5c; }
 WLabel#DeckNum4 { color: #9bdc4a; }
 WPushButton#ViewBtn, WPushButton#ViewBtn[displayValue="0"], WPushButton#ViewBtn[displayValue="1"] {
-  font-size: 10px; font-weight: 600; border: none; border-radius: 5px; color: #c9ccd3; background-color: #25262b; }
-WPushButton#ViewBtn:hover { background-color: #33353c; }
+  font-size: 10px; font-weight: 600; border: 1px solid #2f3036; border-radius: 5px; color: #e9eaee; background-color: #26272c; }
+WPushButton#ViewBtn:hover { border-color: #5b5e68; }
 #Title { font-size: 15px; font-weight: 600; color: #e9eaee; padding-left: 10px; }
 #Artist, #Duration, #Unit, #BpmSmall { font-size: 12px; color: #a4a7b0; padding-left: 10px; }
 #Unit { padding-left: 4px; }

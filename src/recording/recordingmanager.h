@@ -59,6 +59,9 @@ class RecordingManager : public QObject {
     void splitContinueRecording();
     void warnFreespace();
     std::unique_ptr<ControlObject> m_pCoRecStatus;
+    // DDJ-1000BOX : secondes enregistrees, pour le compteur du bouton REC
+    std::unique_ptr<ControlObject> m_pCoMondjSeconds;
+    bool isWaitingForMusic() const;
     std::unique_ptr<ControlPushButton> m_pToggleRecording;
 
     quint64 getFileSplitSize();
