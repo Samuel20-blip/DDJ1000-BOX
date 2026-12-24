@@ -361,3 +361,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - WMondjRecButton (<MondjRec>), mondjrecstart.h (attente du premier son, 0,1 s d'avance), [Recording],mondj_seconds, [Recording],vu_meter (signal enregistre).
   Statut RECORD_READY = en attente ; reclic annule sans fichier. Test bloquant RecPartAvecLaMusique.
 - Barre du haut : ZOOM, 2 DECKS, REC, LIMIT = 24 px, contour #2f3036, rayon 5.
+
+## 24 dec. 11 h : « gros problemes » (ON/OFF qui flashe, ecran fige, effets hors temps, TRANS qui coupe mal)
+- PAS les effets : le DDJ avait DECROCHE du mode rekordbox (il lache apres 2 s sans keepalive) et remettait SES effets par-dessus. Demarrage a froid :
+  3,2 a 3,7 s entre « port libere » et l'ouverture du DDJ par Mixxx (logs 10:30 et 10:43) ; a chaud 0,5 s (soirs approuves).
+  Signature dans mixxx.log : « OFF tardif du DDJ ignore (3 ms) » et OFF->ON immediat.
+- mondj/lanceur/connexion_ddj.py : prechauffe les fichiers de controleurs, libere le port 0,12 s plus tard, ecrit le trou mesure dans connexion_ddj.log.
+- A PROPOSER : faire la connexion dans Mixxx (portmidicontroller.cpp), plus aucun trou possible. Pas encore de go.
