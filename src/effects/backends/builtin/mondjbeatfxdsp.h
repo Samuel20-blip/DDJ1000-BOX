@@ -150,6 +150,10 @@ class BeatFx {
         m_jetEnvDown = 1.0 - std::exp(-1.0 / (0.250 * sampleRate));
         m_jetGainCoef = 1.0 - std::exp(-1.0 / (0.0015 * sampleRate));
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
+        m_echoInDecay = std::exp(-1.0 / (8.0 * sampleRate));
+        m_echoLoopDecay = std::exp(-1.0 / (0.15 * sampleRate));
+        m_echoDown = 1.0 - std::exp(-1.0 / (0.002 * sampleRate));
+        m_echoUp = 1.0 - std::exp(-1.0 / (0.15 * sampleRate));
         configureFilters();
         reset();
     }
@@ -176,6 +180,9 @@ class BeatFx {
         m_since = 0.0;
         m_memory = 0.0;
         m_firstBeat = false;
+        m_echoIn = 0.0;
+        m_echoLoop = 0.0;
+        m_echoGain = 1.0;
         m_jetBeats = -1;
         m_jetGain = 1.0;
         m_jetEnv = 0.0;
@@ -440,33 +447,41 @@ class BeatFx {
 
     void echo(int mode, double xl, double xr, double& yl, double& yr, double L, double periodSec) {
         const double d = std::min(smoothDelay(periodSec * m_sr), m_delay[0].buf.size() - 2.0);
-        // (23 dec. 22 h 19 : « sur le pad ils sont ecoeurants, ici je perds tout au premier beat »)
-        // Il part l'echo juste avant le temps voulu, a 50 %, et baisse le fader : le beat ramasse
-        // doit revenir presque aussi fort, et durer. 50 % = le pad ECHO OUT (retour 0,68,
-        // -3 dB par beat). Au-dela, ca dure de plus en plus. La musique reste toujours entiere.
-        double dry = 1.0, send, fb, wet;
+        // (23 dec. 23 h 42 : « un coup de CUE sur le kick, le pad et le Beat FX sont bien
+        // differents ») 50 % = EXACTEMENT le pad ECHO : tout le son entre, TOUT LE TEMPS (plus
+        // seulement pendant le premier beat), retour 0,55, dosage 0,6. Au-dela, ca dure et
+        // ressort de plus en plus.
+        double dry = 1.0, send = 1.0, fb, wet;
+        double u = 0.0;
         if (L <= 0.5) {
-            const double u = L / 0.5;
-            wet = 0.9 * std::sin(0.5 * kPi * u);
-            fb = 0.45 + 0.23 * u;
+            const double v = L / 0.5;
+            wet = 0.6 * std::sin(0.5 * kPi * v);
+            fb = 0.35 + 0.20 * v;
         } else {
-            const double u = (L - 0.5) / 0.5;
-            wet = 0.9;
-            fb = 0.68 + 0.27 * std::sqrt(u); // 100 % : -0,4 dB par beat, presque une boucle
+            u = (L - 0.5) / 0.5;
+            wet = 0.6 + 0.3 * u;
+            fb = 0.55 + 0.40 * std::sqrt(u) * (0.35 + 0.65 * u);
         }
-        // apres le beat ramasse, le reste entre moins fort : une note tenue ne s'empile pas
-        send = std::min(1.0, 1.6 * (1.0 - fb));
         const double memory = captureFirstBeat(d, dry, send, fb);
         const double in[2] = {xl, xr};
-        double outv[2];
+        double w[2], outv[2];
         for (int c = 0; c < 2; ++c) {
             const double v = m_delay[c].read(d) * memory;
-            double s = in[c] * send;
-            if (mode == kLowCutEcho) {
-                s = m_hp[c].process(s);
-            }
-            m_delay[c].write(s + fb * v);
+            const double s = mode == kLowCutEcho ? m_hp[c].process(in[c] * send) : in[c] * send;
+            w[c] = s + fb * v;
             outv[c] = in[c] * dry + v * wet;
+        }
+        // Garde-fou : la boucle ne monte pas plus haut que la musique qui y entre (x 2,3 a 50 %,
+        // le maximum du pad ; x 1,3 a 100 %). Un coup isole n'est jamais touche.
+        const double lin = std::max(std::abs(xl), std::abs(xr));
+        m_echoIn = lin > m_echoIn ? lin : m_echoIn * m_echoInDecay;
+        const double lw = std::max(std::abs(w[0]), std::abs(w[1]));
+        m_echoLoop = lw > m_echoLoop ? lw : m_echoLoop * m_echoLoopDecay;
+        const double top = (2.3 - 1.0 * u) * m_echoIn;
+        const double g = m_echoLoop > top && m_echoLoop > 1.0e-6 ? top / m_echoLoop : 1.0;
+        m_echoGain += (g - m_echoGain) * (g < m_echoGain ? m_echoDown : m_echoUp);
+        for (int c = 0; c < 2; ++c) {
+            m_delay[c].write(std::clamp(w[c] * m_echoGain, -1.0, 1.0));
         }
         yl = outv[0];
         yr = outv[1];
@@ -791,6 +806,8 @@ class BeatFx {
     double m_spiralCoef = 0.0002;
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
+    double m_echoIn = 0.0, m_echoLoop = 0.0, m_echoGain = 1.0; // garde-fou de la boucle d'echo
+    double m_echoInDecay = 1.0, m_echoLoopDecay = 1.0, m_echoDown = 1.0, m_echoUp = 1.0;
     double m_since = 0.0;   // ECHO : echantillons depuis le dernier ON
     double m_memory = 1.0;  // ECHO : 0 = ce qui date d'avant l'appui reste muet
     bool m_firstBeat = false;

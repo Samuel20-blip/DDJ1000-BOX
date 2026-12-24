@@ -320,3 +320,9 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - Bancs : banc-echo-fader.js (mapping), banc-echo-fader.cpp (son).
 - A FAIRE (pas encore de go) : SPIRAL trop faible a 50 % (-14 dB), muette avant le 1er BEAT, 16/32 temps hors temps (memoire 4 s) ;
   ENIGMA JET negatif : le souffle doit descendre avec le jet, et baisser encore. Extraits d'abord.
+- REC (approuve 23 h 41, pour la prochaine version compilee) : barre du haut, toujours visible : bouton REC + compteur + petit vumetre du signal
+  enregistre. Pas de mode AUTO. Clic : si du son sort au MASTER, part tout de suite (rouge fixe) ; sinon clignote et attend le son
+  (tampon d'avance pour garder l'attaque). Reclic : arrete, ou annule sans fichier. Montrer l'image avant.
+- 23 h 50 : son test (deck arrete, un coup de CUE) refait hors ligne : l'ancien Beat FX ECHO rendait -6,7 dB puis -3,4/temps contre -4,4 puis -5,2 pour le
+  pad, et -22 dB a 100 % (le son n'entrait plein que le 1er beat apres ON). NOUVEAU echo() : a 50 % identique au pad ECHO (ecart -120 dB), envoi toujours
+  plein, garde-fou de boucle. Commite, PAS POUSSE : attend son oreille (extraits 1 et 2) puis son go pour compiler. Banc : banc-echo-pad.cpp.
