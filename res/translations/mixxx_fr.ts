@@ -6661,10 +6661,6 @@ vous permettant ainsi d&apos;ajuster la tonalité afin de produire une mixage ha
         <translation>Classique</translation>
     </message>
     <message>
-        <source>traditional</source>
-        <translation>classique</translation>
-    </message>
-    <message>
         <source>Export Library to Engine DJ...</source>
         <translation>Exporter la bibliothèque vers Engine DJ...</translation>
     </message>

@@ -188,11 +188,8 @@ DlgPrefLibrary::DlgPrefLibrary(
     for (QWidget* pWidget : hidden) {
         pWidget->hide();
     }
-    // Key notation: Camelot, traditional or both
+    // Key notation: Camelot (default) or traditional
     m_pKeyNotation = new QComboBox(this);
-    m_pKeyNotation->addItem(QStringLiteral("Camelot + ") + tr("traditional") +
-                    QStringLiteral(" : 8A (Am)"),
-            QStringLiteral(KEY_NOTATION_LANCELOT_AND_TRADITIONAL));
     m_pKeyNotation->addItem(QStringLiteral("Camelot : 8A"),
             QStringLiteral(KEY_NOTATION_LANCELOT));
     m_pKeyNotation->addItem(tr("Traditional") + QStringLiteral(" : Am"),
@@ -339,7 +336,7 @@ void DlgPrefLibrary::slotResetToDefaults() {
 
 void DlgPrefLibrary::slotUpdate() {
     populateDirList();
-    // unknown or former notations fall back to the first entry (both)
+    // unknown or former notations fall back to the first entry (Camelot)
     m_pKeyNotation->setCurrentIndex(std::max(0,
             m_pKeyNotation->findData(KeyDetectionSettings(m_pConfig).getKeyNotation())));
     checkBox_library_scan->setChecked(m_pConfig->getValue(
