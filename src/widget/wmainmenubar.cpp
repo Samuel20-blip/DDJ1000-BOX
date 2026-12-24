@@ -665,21 +665,8 @@ void WMainMenuBar::initialize() {
     externalLinkSuffix = QChar(' ') + QChar(0x2197); // north-east arrow
 #endif
 
-    // User Manual
-    QUrl manualUrl = documentationUrl(m_pConfig->getResourcePath(),
-            MIXXX_MANUAL_FILENAME,
-            MIXXX_MANUAL_URL);
-    QString manualSuffix = manualUrl.isLocalFile() ? QString() : externalLinkSuffix;
-
-    QString manualTitle = tr("&User Manual") + manualSuffix;
-    QString manualText = tr("Read the Mixxx user manual.");
-    auto* pHelpManual = new QAction(manualTitle, this);
-    pHelpManual->setStatusTip(manualText);
-    pHelpManual->setWhatsThis(buildWhatsThis(manualTitle, manualText));
-    connect(pHelpManual, &QAction::triggered, this, [this, manualUrl] {
-        slotVisitUrl(manualUrl);
-    });
-    pHelpMenu->addAction(pHelpManual);
+    // DDJ-1000BOX : pas de manuel pour l'instant (celui de Mixxx decrit un autre ecran). Notre PDF
+    // ira ici quand les stems, Tidal et le DVS seront faits.
 
     // Keyboard Shortcuts
     QUrl keyboardShortcutsUrl = documentationUrl(m_pConfig->getResourcePath(),
