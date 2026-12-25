@@ -29,8 +29,42 @@ travaux = queue.Queue()
 annules = set()
 
 
+def lignes_recues():
+    """Messages du logiciel, une ligne a la fois ; se termine quand le logiciel ferme."""
+    if os.name != "nt":
+        for ligne in sys.stdin:
+            yield ligne
+        return
+    # Windows : une lecture en attente sur l'entree bloque tout le programme des qu'une bibliotheque
+    # (numpy, torch) regarde cette entree. On regarde donc s'il y a quelque chose avant de lire.
+    import ctypes
+    import msvcrt
+    import time
+    from ctypes import wintypes
+    peek = ctypes.WinDLL("kernel32", use_last_error=True).PeekNamedPipe
+    peek.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD]
+    peek.restype = wintypes.BOOL
+    entree = wintypes.HANDLE(msvcrt.get_osfhandle(0))
+    reste = b""
+    while True:
+        pret = wintypes.DWORD(0)
+        if not peek(entree, None, 0, None, ctypes.byref(pret), None):
+            if ctypes.get_last_error() not in (1, 6, 87):
+                return  # le logiciel a ferme (tuyau rompu)
+            for ligne in sys.stdin:  # l'entree n'est pas un tuyau (essai a la main)
+                yield ligne
+            return
+        if not pret.value:
+            time.sleep(0.05)
+            continue
+        reste += os.read(0, pret.value)
+        *completes, reste = reste.split(b"\n")
+        for ligne in completes:
+            yield ligne.decode("utf-8", "replace")
+
+
 def ecouter():
-    for ligne in sys.stdin:
+    for ligne in lignes_recues():
         try:
             m = json.loads(ligne)
         except ValueError:
@@ -43,7 +77,6 @@ def ecouter():
 
 
 def main():
-    threading.Thread(target=ecouter, daemon=True).start()
     try:
         import numpy as np
         import torch
@@ -69,6 +102,7 @@ def main():
     except Exception as e:
         dire(pret=False, erreur="%s: %s" % (type(e).__name__, e))
         return
+    threading.Thread(target=ecouter, daemon=True).start()
     dire(pret=True, carte=torch.cuda.get_device_name(0) if appareil == "cuda" else "CPU")
 
     while True:

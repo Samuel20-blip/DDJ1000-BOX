@@ -478,3 +478,7 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   * DDJ pas branche au demarrage : PortMidiController virtuel « DDJ-1000 » -> le mapping tourne quand meme ([Mondj],sans_ddj = 1). DDJ branche apres l'ouverture : il faut toujours redemarrer.
   * Essaye dans le vrai logiciel ouvert ici, sans DDJ : liste, ECHO tenu / relache, KEY SHIFT, fleches de pages. Banc : mondj/ecrans/banc-pages-souris.js.
   * A LA PROCHAINE COMPILATION, copier aussi sur son PC (dossier utilisateur prioritaire) : Mon-DDJ-1000-Vocal.js, Pioneer-DDJ-1000-scripts-PR17174.js, skins/MonDJ/skin.xml et style.qss. Avec sa permission.
+- 25 dec. 14 h 23, STEMS DE LA 701 : pads clignotent 3 min puis s'eteignent, jamais de stems. CAUSE PROUVEE : sous Windows, la lecture en attente sur stdin bloque l'import de numpy/torch ; le logiciel abandonne apres 180 s (« le moteur n'a pas demarre »). Reproduit ici avec un Python Windows sous wine (/tmp/w).
+  * Corrige dans res/stems/mondj_stems.py (PeekNamedPipe, ecoute lancee apres les imports), commit local.
+  * CORRECTIF SANS COMPILER : mondj/stems/correctif-701 (2 fichiers mondj_correctif.pth/.py a mettre dans outils/venv/Lib/site-packages) : essaye avec le script exact de la 701, pret en 0,7 s. ATTENDRE SON OK POUR COPIER. A supprimer apres la prochaine version.
+  * Journal des waveforms : ~48 images/s au lieu de 60 pendant la lecture, dessin ~14 ms par image (budget 16,7), SANS separation en cours. Donc pas les stems. Peut-etre le lag du 24 dec. A etudier, avec son go.
