@@ -482,3 +482,4 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   * Corrige dans res/stems/mondj_stems.py (PeekNamedPipe, ecoute lancee apres les imports), commit local.
   * CORRECTIF SANS COMPILER : mondj/stems/correctif-701 (2 fichiers mondj_correctif.pth/.py a mettre dans outils/venv/Lib/site-packages) : essaye avec le script exact de la 701, pret en 0,7 s. ATTENDRE SON OK POUR COPIER. A supprimer apres la prochaine version.
   * Journal des waveforms : ~48 images/s au lieu de 60 pendant la lecture, dessin ~14 ms par image (budget 16,7), SANS separation en cours. Donc pas les stems. Peut-etre le lag du 24 dec. A etudier, avec son go.
+- 25 dec. 14 h 35 : correctif-701 COPIE sur son PC avec son accord (outils/venv/Lib/site-packages/mondj_correctif.py et .pth). A enlever apres la prochaine version.
