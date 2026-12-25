@@ -28,7 +28,9 @@ void WaveformWidgetAbstract::release() {
 
 mixxx::Duration WaveformWidgetAbstract::render() {
     if (m_pWidget) {
-        m_pWidget->repaint(); // Repaints the widget directly by calling paintEvent()
+        // DDJ-1000BOX : tout ce qui bouge est dessine et envoye a l'ecran en UNE fois par image,
+        // a la fin de WaveformWidgetFactory::renderSelf (avant : une fois par waveform et par vu-metre)
+        m_pWidget->update();
     }
     // Time for Painter setup, unknown in this case
     return mixxx::Duration();

@@ -12,6 +12,7 @@
 #include <QIcon>
 #include <QLinearGradient>
 #include <QMenu>
+#include <QtMath>
 #include <QPixmap>
 #include <QMouseEvent>
 #include <QPainter>
@@ -138,8 +139,23 @@ void mondjShowEditMenu(QWidget* pOwner, const QString& group, const QPoint& glob
 WMondjBase::WMondjBase(QWidget* pParent, const QString& group, int refreshMs)
         : WWidget(pParent),
           m_group(group) {
-    connect(&m_refresh, &QTimer::timeout, this, [this]() { update(); });
+    connect(&m_refresh, &QTimer::timeout, this, [this]() {
+        if (isVisible() && changed()) {
+            update();
+        }
+    });
     m_refresh.start(refreshMs);
+}
+
+void WMondjBase::followWaveforms() {
+    connect(WaveformWidgetFactory::instance(),
+            &WaveformWidgetFactory::waveformUpdateTick,
+            this,
+            [this]() {
+                if (isVisible() && moving()) {
+                    update();
+                }
+            });
 }
 
 mondj::SectionControl* WMondjBase::control() const {
@@ -645,12 +661,19 @@ void WPhraseCounter::paintEvent(QPaintEvent*) {
 
 // ------------------------------------------------------------------ platine
 WMondjPlatter::WMondjPlatter(QWidget* pParent, const QString& group)
-        : WMondjBase(pParent, group, 16),
+        : WMondjBase(pParent, group, 250),
           m_pBpm(new ControlProxy(group, QStringLiteral("bpm"), this)),
           m_pRatio(new ControlProxy(group, QStringLiteral("rate_ratio"), this)),
           m_pPlay(new ControlProxy(group, QStringLiteral("play"), this)),
           m_pScratch(new ControlProxy(group, QStringLiteral("scratch2_enable"), this)) {
     m_clock.start();
+    followWaveforms();
+}
+
+bool WMondjPlatter::moving() {
+    // arretee : la minuterie (4 fois par seconde) suffit pour les textes
+    const auto* c = control();
+    return m_pPlay->get() > 0.0 || m_pScratch->get() > 0.0 || (c && c->positionSec() != m_affiche);
 }
 
 void WMondjPlatter::paintEvent(QPaintEvent*) {
@@ -694,17 +717,34 @@ void WMondjPlatter::paintEvent(QPaintEvent*) {
     }
 
     m_affiche = pos;
-    // plateau
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor("#0b0b0e"));
-    p.drawEllipse(outer);
-    // anneau exterieur = barre d'avancement de la chanson
+    // (25 dec.) le plateau et le centre (textes) changent rarement : dessines une fois, puis recopies.
+    // Seuls l'anneau d'avancement et l'aiguille sont redessines a chaque image.
     const QRectF arcRect = outer.adjusted(3, 3, -3, -3);
-    QColor track = ring;
-    track.setAlpha(50);
+    const qreal dpr = devicePixelRatioF();
+    const auto blank = [&] {
+        QPixmap pixmap(QSize(qCeil(width() * dpr), qCeil(height() * dpr)));
+        pixmap.setDevicePixelRatio(dpr);
+        pixmap.fill(Qt::transparent);
+        return pixmap;
+    };
+    const bool resized = m_plate.isNull() || m_plate.devicePixelRatio() != dpr || m_plateSize != size();
+    if (resized) {
+        m_plateSize = size();
+        m_plate = blank();
+        QPainter plate(&m_plate);
+        plate.setRenderHint(QPainter::Antialiasing);
+        plate.setPen(Qt::NoPen);
+        plate.setBrush(QColor("#0b0b0e"));
+        plate.drawEllipse(outer);
+        QColor track = ring;
+        track.setAlpha(50);
+        plate.setBrush(Qt::NoBrush);
+        plate.setPen(QPen(track, 5));
+        plate.drawEllipse(arcRect);
+    }
+    p.drawPixmap(QPointF(0, 0), m_plate);
+    // anneau exterieur = barre d'avancement de la chanson
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(track, 5));
-    p.drawEllipse(arcRect);
     const double dur = c ? c->data().durationSec : 0.0;
     double frac = 0.0;
     if (c && dur > 0.0) {
@@ -722,37 +762,53 @@ void WMondjPlatter::paintEvent(QPaintEvent*) {
     p.setBrush(QColor("#e9eaee"));
     p.drawRoundedRect(QRectF(-2.5, -side / 2.0 + 10, 5, side * 0.13), 2, 2);
     p.restore();
-    const QRectF inner = outer.adjusted(side * 0.17, side * 0.17, -side * 0.17, -side * 0.17);
-    p.setBrush(QColor("#26272c"));
-    p.drawEllipse(inner);
+
     const double bpm = m_pBpm->get();
     const double pitch = (m_pRatio->get() - 1.0) * 100.0;
-    QString phrase, reste;
-    QColor phraseCol("#a4a7b0");
+    CenterText text;
+    text.started = frac > 0.0;
+    text.pitch = (pitch >= 0 ? QStringLiteral("+") : QString()) + QString::number(pitch, 'f', 1) + QStringLiteral(" %");
+    text.bpm = bpm > 0 ? QString::number(bpm, 'f', 1) : QStringLiteral("—");
+    text.phraseColor = QColor("#a4a7b0").rgb();
     if (c && c->data().valid) {
         const auto& d = c->data();
         const int si = d.sectionAt(pos);
         if (si >= 0) {
             const auto& s = d.sections[static_cast<size_t>(si)];
-            phrase = QString::fromStdString(s.label);
-            phraseCol = colorFor(s.label);
+            text.phrase = QString::fromStdString(s.label);
+            text.phraseColor = colorFor(s.label).rgb();
             const int left = d.barAt(s.endSec - 0.01) - d.barAt(pos);
-            reste = QStringLiteral("-%1").arg(std::max(0, left + 1));
+            text.bars = QStringLiteral("-%1").arg(std::max(0, left + 1));
         }
     }
-    const double h = inner.height();
-    QFont f = font();
-    auto line = [&](const QString& t, double y, int px, bool bold, const QColor& col) {
-        f.setPixelSize(px);
-        f.setBold(bold);
-        p.setFont(f);
-        p.setPen(col);
-        p.drawText(QRectF(inner.left(), inner.top() + y * h, inner.width(), h * 0.25), Qt::AlignCenter, t);
-    };
-    line((pitch >= 0 ? QStringLiteral("+") : QString()) + QString::number(pitch, 'f', 1) + QStringLiteral(" %"), 0.08, static_cast<int>(h * 0.11), false, QColor("#a4a7b0"));
-    line(bpm > 0 ? QString::number(bpm, 'f', 1) : QStringLiteral("—"), 0.28, static_cast<int>(h * 0.19), true, QColor("#e9eaee"));
-    line(phrase, 0.50, static_cast<int>(h * 0.13), true, phraseCol);
-    line(reste, 0.68, static_cast<int>(h * 0.16), false, QColor("#e9eaee"));
+    if (resized || m_center.isNull() || !(text == m_centerText)) {
+        m_centerText = text;
+        m_center = blank();
+        QPainter center(&m_center);
+        center.setRenderHint(QPainter::Antialiasing);
+        const QRectF inner = outer.adjusted(side * 0.17, side * 0.17, -side * 0.17, -side * 0.17);
+        QColor border = ring; // contour du centre : couleur du deck des que la chanson est partie
+        if (!text.started) {
+            border.setAlpha(50);
+        }
+        center.setPen(QPen(border, 5));
+        center.setBrush(QColor("#26272c"));
+        center.drawEllipse(inner);
+        const double h = inner.height();
+        QFont f = font();
+        const auto line = [&](const QString& t, double y, int px, bool bold, const QColor& col) {
+            f.setPixelSize(px);
+            f.setBold(bold);
+            center.setFont(f);
+            center.setPen(col);
+            center.drawText(QRectF(inner.left(), inner.top() + y * h, inner.width(), h * 0.25), Qt::AlignCenter, t);
+        };
+        line(text.pitch, 0.08, static_cast<int>(h * 0.11), false, QColor("#a4a7b0"));
+        line(text.bpm, 0.28, static_cast<int>(h * 0.19), true, QColor("#e9eaee"));
+        line(text.phrase, 0.50, static_cast<int>(h * 0.13), true, QColor::fromRgb(text.phraseColor));
+        line(text.bars, 0.68, static_cast<int>(h * 0.16), false, QColor("#e9eaee"));
+    }
+    p.drawPixmap(QPointF(0, 0), m_center);
 }
 
 // ------------------------------------------------------------------ pads de sections
@@ -789,24 +845,31 @@ static void mondjDrawPad(QPainter& p, const QRect& r, const QString& name, const
     p.drawPath(tri);
 }
 
-void WSectionPad::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    auto* c = control();
-    QString name = QStringLiteral("—");
-    QColor col("#3a3b42");
-    bool current = false;
+WSectionPad::Look WSectionPad::look() const {
+    Look look{QStringLiteral("—"), QColor("#3a3b42").rgb(), false};
+    const auto* c = control();
     if (c && c->data().valid) {
         const auto pads = c->data().smartPads();
         const int si = pads[static_cast<size_t>(m_index)];
         if (si >= 0) {
             const auto& s = c->data().sections[static_cast<size_t>(si)];
-            name = QString::fromStdString(s.label);
-            col = colorFor(s.label);
-            current = c->data().sectionAt(c->positionSec()) == si;
+            look.name = QString::fromStdString(s.label);
+            look.color = colorFor(s.label).rgb();
+            look.current = c->data().sectionAt(c->positionSec()) == si;
         }
     }
-    mondjDrawPad(p, rect(), name, QColor("#c9ccd3"), col, current, current);
+    return look;
+}
+
+bool WSectionPad::changed() {
+    return !(look() == m_drawn);
+}
+
+void WSectionPad::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    m_drawn = look();
+    mondjDrawPad(p, rect(), m_drawn.name, QColor("#c9ccd3"), QColor::fromRgb(m_drawn.color), m_drawn.current, m_drawn.current);
 }
 
 void WSectionPad::mousePressEvent(QMouseEvent* e) {
@@ -830,30 +893,41 @@ WMondjCuePad::WMondjCuePad(QWidget* pParent, const QString& group, int number)
           m_pClear(new ControlProxy(group, QStringLiteral("hotcue_%1_clear").arg(number), this)) {
 }
 
-void WMondjCuePad::paintEvent(QPaintEvent*) {
-    QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    const int status = static_cast<int>(m_pStatus->get());
-    const bool set = status > 0;
-    const bool active = status == 2;
-    QColor col = set ? QColor::fromRgb(static_cast<QRgb>(m_pColor->get())) : QColor("#3a3b42");
-    col.setAlpha(255);
+WMondjCuePad::Look WMondjCuePad::look() const {
+    Look look;
+    look.status = static_cast<int>(m_pStatus->get());
+    const bool set = look.status > 0;
+    look.color = set ? static_cast<QRgb>(m_pColor->get()) : QColor("#3a3b42").rgb();
     // lettre A..H comme sur les jogs du DDJ-1000, puis le nom de la cue s'il y en a un
-    const QString lettre = QString(QChar(static_cast<char16_t>(u'A' + (m_number - 1))));
-    QString name = lettre;
+    look.name = QString(QChar(static_cast<char16_t>(u'A' + (m_number - 1))));
     if (set) {
-        TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(m_group);
+        const TrackPointer pTrack = PlayerInfo::instance().getTrackInfo(m_group);
         if (pTrack) {
             const auto cues = pTrack->getCuePoints();
             for (const auto& pCue : cues) {
                 if (pCue && pCue->getHotCue() == m_number - 1 && !pCue->getLabel().isEmpty()) {
-                    name = lettre + QStringLiteral("  ") + pCue->getLabel();
+                    look.name += QStringLiteral("  ") + pCue->getLabel();
                     break;
                 }
             }
         }
     }
-    mondjDrawPad(p, rect(), name, set ? QColor("#e9eaee") : QColor("#6b6e77"), col, active, active);
+    return look;
+}
+
+bool WMondjCuePad::changed() {
+    return !(look() == m_drawn);
+}
+
+void WMondjCuePad::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    m_drawn = look();
+    const bool set = m_drawn.status > 0;
+    const bool active = m_drawn.status == 2;
+    QColor col = QColor::fromRgb(m_drawn.color);
+    col.setAlpha(255);
+    mondjDrawPad(p, rect(), m_drawn.name, set ? QColor("#e9eaee") : QColor("#6b6e77"), col, active, active);
 }
 
 void WMondjCuePad::mousePressEvent(QMouseEvent* e) {
@@ -901,14 +975,7 @@ void WMondjTempoInfo::paintEvent(QPaintEvent*) {
 WSectionScroll::WSectionScroll(QWidget* pParent, const QString& group)
         : WMondjBase(pParent, group, 250) {
     // redessinee a chaque image de la waveform (meme cadence, meme position) : plus de saccades
-    connect(WaveformWidgetFactory::instance(),
-            &WaveformWidgetFactory::waveformUpdateTick,
-            this,
-            [this]() {
-                if (isVisible()) {
-                    update();
-                }
-            });
+    followWaveforms();
 }
 
 void WSectionScroll::paintEvent(QPaintEvent*) {

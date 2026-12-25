@@ -3,6 +3,7 @@
 #include <QPoint>
 #include <QString>
 #include <QElapsedTimer>
+#include <QPixmap>
 #include <QTimer>
 #include <QEnterEvent>
 
@@ -23,6 +24,16 @@ class WMondjBase : public WWidget {
 
   protected:
     mondj::SectionControl* control() const;
+    /// Appele par la minuterie : faux si rien de visible n'a change (inutile de redessiner).
+    virtual bool changed() {
+        return true;
+    }
+    /// Se redessine avec chaque image des waveforms, dans le meme envoi a l'ecran.
+    void followWaveforms();
+    /// Avec followWaveforms : faux quand rien ne bouge.
+    virtual bool moving() {
+        return true;
+    }
     QString m_group;
     QTimer m_refresh;
 };
@@ -58,6 +69,9 @@ class WMondjEditButton : public WMondjBase {
     WMondjEditButton(QWidget* pParent, const QString& group);
 
   protected:
+    bool changed() override {
+        return false;
+    }
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent* e) override;
     void enterEvent(QEnterEvent*) override;
@@ -75,6 +89,9 @@ class WMondjPadMenu : public WMondjBase {
     WMondjPadMenu(QWidget* pParent, const QString& group);
 
   protected:
+    bool changed() override {
+        return false; // suit ddj_pads_<deck>
+    }
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent* e) override;
     void enterEvent(QEnterEvent*) override;
@@ -147,9 +164,23 @@ class WMondjPlatter : public WMondjBase {
     WMondjPlatter(QWidget* pParent, const QString& group);
 
   protected:
+    bool moving() override;
     void paintEvent(QPaintEvent*) override;
 
   private:
+    struct CenterText {
+        QString pitch;
+        QString bpm;
+        QString phrase;
+        QString bars;
+        bool started = false;
+        QRgb phraseColor = 0;
+        bool operator==(const CenterText&) const = default;
+    };
+    QPixmap m_plate;
+    QPixmap m_center;
+    QSize m_plateSize;
+    CenterText m_centerText;
     ControlProxy* m_pBpm;
     ControlProxy* m_pRatio;
     ControlProxy* m_pPlay;
@@ -170,11 +201,20 @@ class WMondjCuePad : public WMondjBase {
     WMondjCuePad(QWidget* pParent, const QString& group, int number);
 
   protected:
+    bool changed() override;
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent* e) override;
     void mouseReleaseEvent(QMouseEvent* e) override;
 
   private:
+    struct Look {
+        QString name;
+        int status = -1;
+        QRgb color = 0;
+        bool operator==(const Look&) const = default;
+    };
+    Look look() const;
+    Look m_drawn;
     int m_number; // 1..8
     ControlProxy* m_pStatus;
     ControlProxy* m_pColor;
@@ -212,9 +252,18 @@ class WSectionPad : public WMondjBase {
     WSectionPad(QWidget* pParent, const QString& group, int index);
 
   protected:
+    bool changed() override;
     void paintEvent(QPaintEvent*) override;
     void mousePressEvent(QMouseEvent* e) override;
 
   private:
+    struct Look {
+        QString name;
+        QRgb color = 0;
+        bool current = false;
+        bool operator==(const Look&) const = default;
+    };
+    Look look() const;
+    Look m_drawn;
     int m_index;
 };

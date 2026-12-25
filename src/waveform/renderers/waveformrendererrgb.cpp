@@ -1,6 +1,7 @@
 #include "waveformrendererrgb.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "mondj/sectioncontrol.h"
 
@@ -110,6 +111,18 @@ void WaveformRendererRGB::draw(
 
     const bool mondjFlip = m_pWaveformRenderer->isMondjFlip();
 
+    // DDJ-1000BOX (25 dec.) : meme image au pixel pres, mais les colonnes sont ecrites dans une image
+    // dessinee en une fois, au lieu d'un trait de crayon par colonne (~2000 par image et par deck).
+    const int columns = static_cast<int>(length);
+    const int rows = static_cast<int>(std::ceil(breadth * devicePixelRatio));
+    const bool asImage = s_mondjAsImage && m_pWaveformRenderer->getOrientation() == Qt::Horizontal &&
+            m_alignment == Qt::AlignCenter && pen.widthF() == 1.0 && columns > 0 && rows > 0;
+    if (asImage) {
+        m_mondjTop.assign(columns, 0);
+        m_mondjBottom.assign(columns, 0);
+        m_mondjColor.assign(columns, 0);
+    }
+
     for (int x = 0; x < static_cast<int>(length); ++x) {
         // Width of the x position in visual indices.
         const double xSampleWidth = gain * x;
@@ -204,14 +217,16 @@ void WaveformRendererRGB::draw(
                 color.setRgbF(sr * k, sg * k, sb * k);
             }
 
-            pen.setColor(color);
             {
                 const float lim = halfBreadth / std::max(1e-6f, heightFactor * eqGain);
                 maxAllLeft = std::min(maxAllLeft, lim);
                 maxAllRight = std::min(maxAllRight, lim);
             }
 
-            painter->setPen(pen);
+            if (!asImage) {
+                pen.setColor(color);
+                painter->setPen(pen);
+            }
             switch (m_alignment) {
                 case Qt::AlignBottom:
                 case Qt::AlignRight:
@@ -231,11 +246,37 @@ void WaveformRendererRGB::draw(
                                     math_max(maxAllLeft, maxAllRight)));
                     break;
                 default:
+                    if (asImage) {
+                        m_mondjTop[x] = qRound(static_cast<int>(halfBreadth - heightFactor * eqGain * maxAllLeft) *
+                                devicePixelRatio);
+                        m_mondjBottom[x] = qRound(static_cast<int>(halfBreadth + heightFactor * eqGain * maxAllRight) *
+                                devicePixelRatio);
+                        m_mondjColor[x] = color.rgb();
+                        break;
+                    }
                     painter->drawLine(x,
                             static_cast<int>(halfBreadth - heightFactor * eqGain * maxAllLeft),
                             x,
                             static_cast<int>(halfBreadth + heightFactor * eqGain * maxAllRight));
             }
         }
+    }
+
+    if (asImage) {
+        if (m_mondjImage.width() != columns || m_mondjImage.height() != rows) {
+            m_mondjImage = QImage(columns, rows, QImage::Format_ARGB32_Premultiplied);
+        }
+        const int* const pTop = m_mondjTop.data();
+        const int* const pBottom = m_mondjBottom.data();
+        const QRgb* const pColor = m_mondjColor.data();
+        for (int y = 0; y < rows; ++y) {
+            QRgb* const pLine = reinterpret_cast<QRgb*>(m_mondjImage.scanLine(y));
+            for (int x = 0; x < columns; ++x) {
+                pLine[x] = (y >= pTop[x]) & (y < pBottom[x]) ? pColor[x] : 0u;
+            }
+        }
+        m_mondjImage.setDevicePixelRatio(devicePixelRatio);
+        painter->resetTransform();
+        painter->drawImage(QPointF(0, 0), m_mondjImage);
     }
 }

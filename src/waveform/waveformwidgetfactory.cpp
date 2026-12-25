@@ -912,6 +912,21 @@ void WaveformWidgetFactory::renderSelf() {
         emit waveformUpdateTick();
         // qDebug() << "emit" << m_vsyncThread->elapsed() - t1;
 
+        // DDJ-1000BOX : waveforms, vu-metres, jogs et bandes de sections demandes ci-dessus : dessines
+        // maintenant, ensemble, en un seul envoi a l'ecran.
+        QVarLengthArray<QWidget*, 4> windows;
+        for (const auto& holder : std::as_const(m_waveformWidgetHolders)) {
+            QWidget* const pWidget = holder.m_pWaveformWidget ? holder.m_pWaveformWidget->getWidget() : nullptr;
+            QWidget* const pWindow = pWidget && pWidget->isVisible() ? pWidget->window() : nullptr;
+            if (pWindow && !windows.contains(pWindow)) {
+                windows.append(pWindow);
+            }
+        }
+        for (QWidget* const pWindow : windows) {
+            QEvent sync(QEvent::UpdateRequest);
+            QCoreApplication::sendEvent(pWindow, &sync);
+        }
+
         s_mondjDraw = std::max(s_mondjDraw, s_mondjClock.elapsed());
         m_frameCnt += 1.0f;
         mixxx::Duration timeCnt = m_time.elapsed();

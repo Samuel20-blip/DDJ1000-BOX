@@ -148,7 +148,7 @@ void WVuMeterLegacy::updateState(mixxx::Duration elapsed) {
 
 void WVuMeterLegacy::maybeUpdate() {
     if (m_dParameter != m_dLastParameter || m_dPeakParameter != m_dLastPeakParameter) {
-        repaint();
+        update(); // dessine avec le reste de l'image (WaveformWidgetFactory::renderSelf)
     }
 }
 
