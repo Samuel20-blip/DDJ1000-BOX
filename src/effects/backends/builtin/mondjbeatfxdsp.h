@@ -251,6 +251,8 @@ class BeatFx {
             if (on) {
                 m_since = 0.0;
                 m_firstBeat = true;
+                m_biteStart = -1.0;
+                m_biteDone = false;
                 m_jetClock.restart();
                 m_mobClock.restart();
                 if (!m_tailActive) {
@@ -354,6 +356,7 @@ class BeatFx {
 
     double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
     double m_mtCut = -10.0; // MT DELAY : baisse des mids et des aigus (dB)
+    double m_biteGain = 0.8, m_biteFade = 1.2; // SPIRAL : force et fondu de la premiere repetition
     double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
@@ -630,6 +633,31 @@ class BeatFx {
         }
         yl = xl * dry + spin[0] * m_spinL * wet;
         yr = xr * dry + spin[1] * m_spinR * wet;
+        // (24 dec. 19 h 18 : « il manque un peu de mordant sur le premier beat », il s'en sert comme
+        // d'un echo out) : la PREMIERE repetition sort aussi nette, avec son attaque, puis elle fond
+        // dans la spirale. Rien n'entre dans la boucle : les tours suivants ne changent pas.
+        if (!m_biteDone && m_since > d) {
+            if (m_biteStart < 0.0) {
+                m_biteStart = m_since;
+                m_biteLen = d;
+                m_biteLow[0] = m_biteLow[1] = 0.0;
+            }
+            const double t = (m_since - m_biteStart) / m_biteLen; // 0 a 1 pendant ce beat
+            if (t >= 1.0) {
+                m_biteDone = true;
+            } else {
+                const double attack = std::min(1.0, (m_since - m_biteStart) / (0.002 * m_sr));
+                const double g = m_biteGain * std::pow(std::min(1.0, wet), 0.6) * attack *
+                        std::pow(1.0 - t, m_biteFade) * memory;
+                const double clean[2] = {m_delay[0].read(d) * g, m_delay[1].read(d) * g};
+                const double lowCoef = 1.0 - std::exp(-2.0 * kPi * 140.0 / m_sr);
+                for (int c = 0; c < 2; ++c) { // sans l'extreme grave : il reste a l'autre chanson
+                    m_biteLow[c] += (clean[c] - m_biteLow[c]) * lowCoef;
+                }
+                yl += clean[0] - 0.7 * m_biteLow[0];
+                yr += clean[1] - 0.7 * m_biteLow[1];
+            }
+        }
     }
 
     void mtDelay(double xl, double xr, double& yl, double& yr, double L, double periodSec) {
@@ -940,6 +968,9 @@ class BeatFx {
     double m_jetBand[2] = {};
     std::uint32_t m_jetSeed = 0x1234567;
     double m_spiralDelay = -1.0;
+    double m_biteStart = -1.0, m_biteLen = 1.0; // SPIRAL : premiere repetition nette
+    double m_biteLow[2] = {};
+    bool m_biteDone = true;
     double m_spiralCoef = 0.0002;
     double m_spiralLp[2] = {};
     double m_spiralLpCoef = 0.5;
