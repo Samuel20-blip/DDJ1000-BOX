@@ -178,6 +178,10 @@ class BeatFx {
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
         m_tapCoef = 1.0 - std::exp(-1.0 / (0.03 * sampleRate));
         m_echoInDecay = std::exp(-1.0 / (8.0 * sampleRate));
+        m_spiralRefUp = 1.0 - std::exp(-1.0 / (0.3 * sampleRate));
+        m_spiralRefDown = 1.0 - std::exp(-1.0 / (2.0 * sampleRate));
+        m_spiralMeterCoef = 1.0 - std::exp(-1.0 / (0.2 * sampleRate));
+        m_spiralLiftCoef = 1.0 - std::exp(-1.0 / (0.03 * sampleRate));
         m_spiralInDecay = std::exp(-1.0 / (0.07 * sampleRate));
         m_echoLoopDecay = std::exp(-1.0 / (0.15 * sampleRate));
         m_echoDown = 1.0 - std::exp(-1.0 / (0.002 * sampleRate));
@@ -207,6 +211,8 @@ class BeatFx {
         m_gateGain = 1;
         m_spiralDelay = -1.0;
         m_spiralLp[0] = m_spiralLp[1] = 0.0;
+        m_spiralIn = m_spiralQuiet = m_spiralHush = m_spiralRef = m_spiralMeter = 0.0;
+        m_spiralLift = 1.0;
         m_spinS1[0] = m_spinS1[1] = m_spinS2[0] = m_spinS2[1] = 0.0;
         m_spinPhase = 0.0;
         m_spinTick = 0;
@@ -359,7 +365,9 @@ class BeatFx {
     double m_mtCut = -10.0; // MT DELAY : baisse des mids et des aigus (dB)
     double m_biteGain = 0.8, m_biteFade = 1.2; // SPIRAL : force et fondu de la premiere repetition
     double m_biteBeats = 1.0;   // SPIRAL : nombre de repetitions nettes
-    double m_spiralLong = 0.4;  // SPIRAL : duree de la queue (0 = comme avant)
+    double m_spiralLong = 0.8;  // SPIRAL : duree de la queue (0 = comme avant)
+    double m_spiralLevel = 0.8; // SPIRAL : volume tenu, par rapport a la musique d'avant
+    double m_spiralHold = 4.0, m_spiralFall = 6.0; // SPIRAL : temps tenus, puis temps de descente
     double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
@@ -579,7 +587,24 @@ class BeatFx {
         m_spiralIn = lin > m_spiralIn ? lin : m_spiralIn * m_spiralInDecay;
         const double quiet = m_spiralIn < 0.01 ? 1.0 : 0.0;
         m_spiralQuiet += (quiet - m_spiralQuiet) * (quiet > 0.5 ? m_spiralCoef * 2.0 : m_spiralCoef * 20.0);
-        fb += m_spiralLong * (1.0 - fb) * m_spiralQuiet;
+        // (19 h 33 : « ca fade trop rapidement et ca laisse un son faible jusqu'a la fin » : -20 dB en 3
+        // temps, puis une trainee) : la tornade TIENT son volume, puis elle descend d'un trait et finit.
+        const double beatLen = periodSec / beats * m_sr;
+        if (quiet > 0.5) {
+            m_spiralHush += 1.0 / beatLen;
+        } else {
+            m_spiralHush = 0.0;
+            m_spiralRef += (lin * lin - m_spiralRef) * (lin * lin > m_spiralRef ? m_spiralRefUp : m_spiralRefDown);
+        }
+        const double hold = std::max(m_spiralHold, 1.5 * beats); // BEAT long : au moins un tour et demi
+        const double fall = std::max(m_spiralFall, 1.5 * beats);
+        const double after = std::max(0.0, m_spiralHush - hold);
+        fb += m_spiralLong * (1.0 - fb) * m_spiralQuiet * std::max(0.0, 1.0 - after / fall);
+        double shape = 1.0;
+        if (after > 0.0) { // -30 dB en ligne droite, puis plus rien
+            shape = after >= fall ? 0.0 : std::pow(10.0, -1.5 * after / fall) *
+                            std::min(1.0, 4.0 * (1.0 - after / fall));
+        }
         const double memory = captureFirstBeat(d, dry, send, fb);
         // les diffuseurs retardent le son : on lit un peu plus tot pour rester sur le temps
         const double early = std::max(1.0, d - std::min(0.25 * d, 0.016 * m_sr));
@@ -641,8 +666,15 @@ class BeatFx {
             m_spinS2[c] = 2.0 * v2 - m_spinS2[c];
             spin[c] = m_spinTop[c].process(kq * v1 * m_spinComp);
         }
-        yl = xl * dry + spin[0] * m_spinL * wet;
-        yr = xr * dry + spin[1] * m_spinR * wet;
+        const double out[2] = {spin[0] * m_spinL * wet, spin[1] * m_spinR * wet};
+        // volume de la tornade, compare a celui de la musique qui vient de se taire
+        const double now = std::max(out[0] * out[0], out[1] * out[1]);
+        m_spiralMeter += (now - m_spiralMeter) * m_spiralMeterCoef;
+        const double wish = m_spiralLevel * std::min(1.0, wet) * std::sqrt(m_spiralRef / std::max(1.0e-10, m_spiralMeter));
+        const double lift = 1.0 + (std::clamp(wish, 1.0, 5.0) * shape - 1.0) * m_spiralQuiet;
+        m_spiralLift += (lift - m_spiralLift) * m_spiralLiftCoef;
+        yl = xl * dry + out[0] * m_spiralLift;
+        yr = xr * dry + out[1] * m_spiralLift;
         // (24 dec. 19 h 18 : « il manque un peu de mordant sur le premier beat », il s'en sert comme
         // d'un echo out) : la PREMIERE repetition sort aussi nette, avec son attaque, puis elle fond
         // dans la spirale. Rien n'entre dans la boucle : les tours suivants ne changent pas.
@@ -978,6 +1010,8 @@ class BeatFx {
     double m_jetBand[2] = {};
     std::uint32_t m_jetSeed = 0x1234567;
     double m_spiralDelay = -1.0;
+    double m_spiralHush = 0.0, m_spiralRef = 0.0, m_spiralMeter = 0.0, m_spiralLift = 1.0;
+    double m_spiralRefUp = 1.0, m_spiralRefDown = 1.0, m_spiralMeterCoef = 1.0, m_spiralLiftCoef = 1.0;
     double m_spiralInDecay = 1.0, m_spiralIn = 0.0, m_spiralQuiet = 0.0; // SPIRAL : la musique s'est tue ?
     double m_biteStart = -1.0, m_biteLen = 1.0; // SPIRAL : premiere repetition nette
     double m_biteLow[2] = {};
