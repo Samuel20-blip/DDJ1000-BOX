@@ -270,7 +270,9 @@ QList<Controller*> PortMidiEnumerator::queryDevices() {
 
     // DDJ-1000BOX : loin du controleur, le mapping tourne quand meme (pads de la skin, PAD FX, pages)
     const bool ddj = std::any_of(m_devices.cbegin(), m_devices.cend(), [](const Controller* pDevice) {
-        return pDevice->getName() == QStringLiteral("DDJ-1000");
+        // Windows peut l'appeler « 2- DDJ-1000 » sur un autre port USB : jamais deux mappings a la fois
+        return pDevice->getName().contains(QStringLiteral("DDJ-1000")) &&
+                !pDevice->getName().contains(QStringLiteral("Screens"));
     });
     ControlObject::set(ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("sans_ddj")), ddj ? 0.0 : 1.0);
     if (!ddj) {

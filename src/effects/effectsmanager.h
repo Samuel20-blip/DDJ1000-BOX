@@ -116,8 +116,8 @@ class EffectsManager {
     // effets visibles, lu par le mapping du DDJ ([Mondj],beatfx_effect)
     std::unique_ptr<ControlObject> m_pMondjBeatFxIndex;
     std::unique_ptr<ControlObject> m_pMondjJetDown;
-    std::unique_ptr<ControlObject> m_pMondjDdjRelie;
-    std::unique_ptr<ControlObject> m_pMondjSansDdj; // compte les reconnexions du DDJ
+    std::unique_ptr<ControlObject> m_pMondjDdjRelie; // compte les reconnexions du DDJ
+    std::unique_ptr<ControlObject> m_pMondjSansDdj;
     void updateMondjBeatFxIndex();
     EffectPresetManagerPointer m_pEffectPresetManager;
     EffectChainPresetManagerPointer m_pChainPresetManager;
