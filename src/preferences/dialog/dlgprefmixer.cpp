@@ -236,7 +236,6 @@ DlgPrefMixer::DlgPrefMixer(
     slotNumDecksChanged(m_pNumDecks->get());
 
     setScrollSafeGuard(SliderXFader);
-    GroupEQSliders->hide();
     setScrollSafeGuard(SliderHiEQ);
     setScrollSafeGuard(SliderLoEQ);
     setScrollSafeGuard(comboBoxMainEq);
@@ -849,9 +848,7 @@ void DlgPrefMixer::slotUpdate() {
     highEqFreq = highEqCoarse.isEmpty() ? highEqFreq : highEqCoarse.toDouble();
     highEqFreq = highEqPrecise.isEmpty() ? highEqFreq : highEqPrecise.toDouble();
 
-    // DDJ-1000BOX (25 dec.) : coins LOW et HIGH verrouilles, les curseurs sont caches. Le 24 dec. ils etaient
-    // tombes a 26 Hz et 20 kHz sans qu'on sache comment : LOW ne coupait plus.
-    if (lowEqFreq < 200 || lowEqFreq > 300 || highEqFreq < 2000 || highEqFreq > 3000) {
+    if (lowEqFreq == 0.0 || highEqFreq == 0.0 || lowEqFreq == highEqFreq) {
         setDefaultShelves();
     } else {
         SliderHiEQ->setValue(
