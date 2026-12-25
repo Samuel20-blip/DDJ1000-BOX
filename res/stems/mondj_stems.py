@@ -11,6 +11,14 @@ import os
 import queue
 import sys
 import threading
+import time
+
+# (25 dec.) la separation passe apres le son et l'affichage : peu de fils, et aucun qui tourne a vide
+os.environ.setdefault("OMP_NUM_THREADS", "2")
+os.environ.setdefault("MKL_NUM_THREADS", "2")
+os.environ.setdefault("KMP_BLOCKTIME", "0")
+TRAVAIL_MAX = 0.012  # secondes de calcul d'affilee sur la carte graphique
+PAUSE = 0.003        # puis on la laisse a l'affichage
 
 SORTIE = sys.stdout
 sys.stdout = sys.stderr  # rien d'autre que nos messages ne doit passer dans la sortie
@@ -29,6 +37,42 @@ travaux = queue.Queue()
 annules = set()
 
 
+def derriere_l_affichage():
+    """Windows : priorite la plus basse, processeur et carte graphique. Sans effet ailleurs."""
+    if os.name != "nt":
+        return
+    import ctypes
+    try:
+        noyau = ctypes.WinDLL("kernel32")
+        noyau.GetCurrentProcess.restype = ctypes.c_void_p
+        moi = ctypes.c_void_p(noyau.GetCurrentProcess())
+        noyau.SetPriorityClass(moi, 0x40)  # IDLE_PRIORITY_CLASS
+        r = ctypes.WinDLL("gdi32").D3DKMTSetProcessSchedulingPriorityClass(moi, 0)  # carte graphique : IDLE
+        print("priorite de la carte graphique : %s" % ("basse" if r == 0 else hex(r & 0xFFFFFFFF)), flush=True)
+    except (OSError, AttributeError) as e:
+        print("priorite :", e, flush=True)
+
+
+def respirer(modele, torch):
+    """Une courte pause apres chaque petite tranche de calcul. Ne change rien au resultat."""
+    carte = torch.cuda.is_available()
+    dernier = [time.perf_counter()]
+
+    def crochet(_module, _entree, _sortie):
+        if carte:
+            fini = torch.cuda.Event(blocking=True)  # attend sans occuper le processeur
+            fini.record()
+            fini.synchronize()
+        if time.perf_counter() - dernier[0] >= TRAVAIL_MAX:
+            time.sleep(PAUSE)
+            dernier[0] = time.perf_counter()
+
+    n = torch.nn
+    for module in modele.modules():
+        if isinstance(module, (n.Conv1d, n.Conv2d, n.ConvTranspose1d, n.ConvTranspose2d, n.Linear)):
+            module.register_forward_hook(crochet)
+
+
 def lignes_recues():
     """Messages du logiciel, une ligne a la fois ; se termine quand le logiciel ferme."""
     if os.name != "nt":
@@ -39,7 +83,6 @@ def lignes_recues():
     # (numpy, torch) regarde cette entree. On regarde donc s'il y a quelque chose avant de lire.
     import ctypes
     import msvcrt
-    import time
     from ctypes import wintypes
     peek = ctypes.WinDLL("kernel32", use_last_error=True).PeekNamedPipe
     peek.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD]
@@ -99,9 +142,12 @@ def main():
         else:
             modele = get_model("htdemucs")
         modele.eval()
+        torch.set_num_threads(2)
+        respirer(modele, torch)
     except Exception as e:
         dire(pret=False, erreur="%s: %s" % (type(e).__name__, e))
         return
+    derriere_l_affichage()
     threading.Thread(target=ecouter, daemon=True).start()
     dire(pret=True, carte=torch.cuda.get_device_name(0) if appareil == "cuda" else "CPU")
 

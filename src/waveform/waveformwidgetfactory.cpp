@@ -920,7 +920,7 @@ void WaveformWidgetFactory::renderSelf() {
             m_frameCnt = m_frameCnt * 1000 / timeCnt.toIntegerMillis(); // latency correction
             emit waveformMeasured(m_frameCnt, m_pVsyncThread->droppedFrames());
             const int dropped = m_pVsyncThread->droppedFrames();
-            if ((s_mondjGap >= 60 || dropped - s_mondjDropped >= 10) && s_mondjLines < 500) {
+            if ((s_mondjGap >= 60 || dropped - s_mondjDropped >= 30) && s_mondjLines < 500) {
                 ++s_mondjLines;
                 qWarning().nospace() << "[MonDJ] waveforms en retard : " << qRound(m_frameCnt) << " images/s, " << dropped - s_mondjDropped
                                      << " perdues, trou de " << s_mondjGap << " ms, dessin " << s_mondjDraw << " ms, stems "

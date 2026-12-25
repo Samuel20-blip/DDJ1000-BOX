@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QTemporaryDir>
 #include <QTest>
@@ -12,6 +13,7 @@
 #include <cmath>
 #include <complex>
 #include <iostream>
+#include <random>
 #include <vector>
 
 #include "control/controlobject.h"
@@ -46,6 +48,18 @@ class MondjMoteurTest : public BaseSignalPathTest {
             QTest::qWait(1); // laisse le lecteur de fichiers travailler
         }
     }
+    // Sous Windows, qWait(1) dure 15 ms : ici on attend le lecteur de fichiers un bloc sur 8.
+    void vite(int nombre) {
+        for (int i = 0; i < nombre; ++i) {
+            ProcessBuffer();
+            if (++m_blocsVite % 8 == 0) {
+                QTest::qWait(1);
+            } else {
+                QCoreApplication::processEvents();
+            }
+        }
+    }
+    int m_blocsVite = 0;
     float niveauMaster() {
         float pic = 0.0f;
         for (const CSAMPLE v : m_pEngineMixer->getMainBuffer()) {
@@ -515,7 +529,7 @@ TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
     const auto ecouter = [&](int nombre, double vitesse, double hauteur) {
         std::vector<float> x;
         for (int b = 0; b < nombre; ++b) {
-            blocs(1);
+            vite(1);
             const auto bloc = m_pEngineMixer->getMainBuffer();
             for (std::size_t i = 0; i < static_cast<std::size_t>(kProcessBufferSize); i += 2) {
                 x.push_back(bloc[i]);
@@ -559,7 +573,7 @@ TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
             QTest::qWait(20);
             ControlObject::set(ConfigKey(unite, "enabled"), 0.0);
             ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
-            blocs(40);
+            vite(40);
             const Son normal = ecouter(60, 0, hauteur);
             ASSERT_GT(normal.voix, 0.02);
 
@@ -569,32 +583,32 @@ TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
             const Son passage = ecouter(6, 0, hauteur);
             EXPECT_EQ(4, m_pChannel1->getEngineBuffer()->getChannelCount());
             EXPECT_LT(passage.saut, 1.6 * normal.saut);
-            blocs(20);
+            vite(20);
             const Son choisi = ecouter(60, 0, hauteur);
             EXPECT_NEAR(choisi.voix, normal.voix, 0.05 * normal.voix);
             EXPECT_NEAR(choisi.grave, normal.grave, 0.05 * normal.grave);
 
             // passe-bas ON : la voix part, la bass reste
             ControlObject::set(ConfigKey(unite, "enabled"), 1.0);
-            blocs(20);
+            vite(20);
             const Son voix = ecouter(60, 0, hauteur);
             EXPECT_LT(voix.voix, 0.1 * normal.voix);
             EXPECT_NEAR(voix.grave, normal.grave, 0.05 * normal.grave);
             // seulement la bass : la voix revient intacte
             stem(4, "mondj_fx", 0);
             stem(2, "mondj_fx", 1);
-            blocs(20);
+            vite(20);
             const Son bass = ecouter(60, 0, hauteur);
             EXPECT_NEAR(bass.voix, normal.voix, 0.05 * normal.voix);
             // aucun stem choisi : toute la chanson dans l'effet
             stem(2, "mondj_fx", 0);
-            blocs(20);
+            vite(20);
             const Son tout = ecouter(60, 0, hauteur);
             EXPECT_LT(tout.voix, 0.1 * normal.voix);
             // couper un stem marche toujours, l'autre continue
             ControlObject::set(ConfigKey(unite, "enabled"), 0.0);
             stem(2, "mute", 1);
-            blocs(20);
+            vite(20);
             const Son coupe = ecouter(60, 0, hauteur);
             EXPECT_LT(coupe.grave, 0.01 * normal.grave);
             EXPECT_NEAR(coupe.voix, normal.voix, 0.05 * normal.voix);
@@ -602,12 +616,12 @@ TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
             stem(4, "mondj_fx", 1);
             // saut dans la chanson, boucle : toujours la
             ControlObject::set(ConfigKey(m_sGroup1, "playposition"), 0.6);
-            blocs(20);
+            vite(20);
             EXPECT_NEAR(ecouter(60, 0, hauteur).grave, normal.grave, 0.05 * normal.grave);
             EXPECT_NEAR(ControlObject::get(ConfigKey(m_sGroup1, "playposition")), 0.6, 0.1);
 
             ControlObject::set(ConfigKey(m_sGroup1, "play"), 0.0);
-            blocs(5);
+            vite(5);
         }
     }
     // nouvelle chanson : plus rien de choisi, chemin normal
@@ -615,6 +629,59 @@ TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
     QTest::qWait(20);
     EXPECT_EQ(2, m_pChannel1->getEngineBuffer()->getChannelCount());
     EXPECT_EQ(0.0, ControlObject::get(ConfigKey(QStringLiteral("[Channel1_Stem4]"), "mondj_fx")));
+}
+
+// 1500 gestes au hasard : rien d'infini, rien de trop fort, rien ne plante.
+TEST_F(MondjMoteurTest, StemsGestesAuHasard) {
+    std::mt19937 hasard(12);
+    const auto de = [&](int n) { return static_cast<int>(hasard() % n); };
+    const auto regler = [&](const QString& g, const char* cle, double v) { ControlObject::set(ConfigKey(g, cle), v); };
+    TrackPointer pTrack = chanson();
+    for (int tour = 0; tour < 6; ++tour) {
+        regler(m_sGroup1, "play", 0);
+        vite(2);
+        ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), pTrack));
+        mondj::StemMixer* const pStems = m_pChannel1->getEngineBuffer()->mondjStemMixer();
+        auto pData = std::make_shared<mondj::StemData>();
+        pData->key = pStems->expected();
+        pData->frames = 29 * 44100; // un peu plus court que la chanson
+        pData->pcm.resize(static_cast<std::size_t>(pData->frames) * mondj::StemData::kChannels);
+        for (std::size_t i = 0; i < pData->pcm.size(); i += 5) {
+            pData->pcm[i] = static_cast<std::int16_t>(de(8000) - 4000);
+        }
+        regler(QStringLiteral("[App]"), "keylock_engine", tour % 2 ? 2 : 0);
+        for (int geste = 0; geste < 250; ++geste) {
+            if (geste == 20) {
+                ASSERT_TRUE(pStems->publish(pData));
+                m_pChannel1->mondjSetStemsState(2, false);
+            }
+            const QString stem = QStringLiteral("[Channel1_Stem%1]").arg(1 + de(4));
+            switch (de(12)) {
+            case 0: regler(m_sGroup1, "play", de(4) ? 1 : 0); break;
+            case 1: regler(m_sGroup1, "playposition", de(1100) / 1000.0 - 0.05); break;
+            case 2: regler(m_sGroup1, "reverse", de(3) ? 0 : 1); break;
+            case 3: regler(m_sGroup1, "keylock", de(2)); break;
+            case 4: regler(m_sGroup1, "rate", de(200) / 100.0 - 1); break;
+            case 5: regler(stem, "mute", de(2)); break;
+            case 6: regler(stem, "volume", de(100) / 100.0); break;
+            case 7:
+            case 8: regler(stem, "mondj_fx", de(2)); break;
+            case 9: regler(m_sGroup1, "beatloop_activate", 1); break;
+            case 10: regler(m_sGroup1, "slip_enabled", de(2)); break;
+            case 11:
+                regler(m_sGroup1, "scratch2_enable", 1);
+                regler(m_sGroup1, "scratch2", de(800) / 100.0 - 4);
+                vite(2);
+                regler(m_sGroup1, "scratch2_enable", 0);
+                break;
+            }
+            vite(1 + de(3));
+            for (const CSAMPLE v : m_pEngineMixer->getMainBuffer()) {
+                ASSERT_TRUE(std::isfinite(v)) << tour << " " << geste;
+                ASSERT_LT(std::abs(v), 4.0f) << tour << " " << geste;
+            }
+        }
+    }
 }
 
 // La reserve : ecrire, relire a l'identique, fichier abime, place maximum.
@@ -707,8 +774,11 @@ TEST_F(MondjInfoTest, StemsChaineComplete) {
             EXPECT_EQ(0.0, ControlObject::get(voix));
             EXPECT_EQ(4.0, ControlObject::get(ConfigKey(m_sGroup1, "stem_count")));
             const qint64 duree = chrono.elapsed();
+            // chemin normal, puis chemin en deux sons (effets sur la voix)
+            for (const double fx : {0.0, 1.0})
             for (const double place : {0.1, 0.5, 0.8}) {
                 for (const double sens : {0.0, 1.0}) {
+                    ControlObject::set(ConfigKey(QStringLiteral("[Channel1_Stem4]"), "mondj_fx"), fx);
                     ControlObject::set(ConfigKey(m_sGroup1, "reverse"), sens);
                     ControlObject::set(ConfigKey(m_sGroup1, "playposition"), place);
                     const float plein = niveau();
@@ -716,7 +786,7 @@ TEST_F(MondjInfoTest, StemsChaineComplete) {
                     const float coupe = niveau();
                     ControlObject::set(voix, 0.0);
                     EXPECT_GT(plein, 0.01f) << qPrintable(fichier) << place;
-                    EXPECT_LT(coupe, 0.003f * plein) << qPrintable(fichier) << place << " a l'envers " << sens;
+                    EXPECT_LT(coupe, 0.003f * plein) << qPrintable(fichier) << place << " a l'envers " << sens << " fx " << fx;
                 }
             }
             ControlObject::set(ConfigKey(m_sGroup1, "reverse"), 0.0);
