@@ -38,9 +38,9 @@ MAGIC_CUES = [0x7D, 0x44, 0x32]
 MAX_JPEG = 32 * 58 - 2
 TICK, IDLE_EVERY = 0.01, 10
 MAX_EXTRAPOLATION, SNAP_MS, CORRECTION_GAIN, MAX_CORRECTION = 0.25, 100.0, 1 / 800.0, 0.05
-# Voyant SYNC du jog (en face de MASTER) : (octet, bit) de la trame d'etat. Inconnu pour l'instant,
-# a trouver avec l'essai ci-dessous ; None = jamais allume.
-VOYANT_SYNC = None
+# Voyant SYNC du jog (en face de MASTER) : (octet, bit) de la trame d'etat. Trouve le 24 dec. a
+# 19 h 08 avec l'essai ci-dessous (signal numero 2) ; None = jamais allume.
+VOYANT_SYNC = (5, 0x20)
 # ESSAI DES VOYANTS : si le fichier essai-voyants.txt apparait a cote de ce programme, chaque jog
 # allume un signal inconnu a la fois, 4 s chacun, et montre son NUMERO a la place du BPM. Le
 # numero 0 allume MASTER (deja connu). Le fichier est efface au debut : l'essai ne revient pas.
