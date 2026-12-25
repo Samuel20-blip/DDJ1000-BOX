@@ -1063,6 +1063,15 @@
     };
 
     // ---- BEAT FX ----------------------------------------------------------
+    // (25 dec.) Mixxx ignore « loaded_effect = 0 » : de vieux effets (phaser, flanger) restaient
+    // charges, eteints, derriere le BEAT FX. « clear » les enleve pour de vrai.
+    function viderCase(g) {
+        if (engine.getValue(g, "loaded") > 0 || engine.getValue(g, "loaded_effect") > 0) {
+            engine.setValue(g, "enabled", 0);
+            engine.setValue(g, "clear", 1);
+            engine.setValue(g, "clear", 0);
+        }
+    }
     function chargerSlots(unite, liste) {
         if (liste && liste.mondj !== undefined) {
             var idx = indexMondj();
@@ -1075,7 +1084,7 @@
                     engine.setValue(gj, "parameter1", liste.mondj);
                     engine.setValue(gj, "enabled", 1);
                 } else {
-                    engine.setValue(gj, "loaded_effect", 0);
+                    viderCase(gj);
                     engine.setValue(gj, "enabled", 0);
                 }
             }
@@ -1086,6 +1095,7 @@
             var g = "[EffectRack1_EffectUnit" + unite + "_Effect" + i + "]";
             var item = liste[i - 1];
             var voulu = item ? (item.length ? item[0] : item) : 0;
+            if (unite === 1 && !voulu) { viderCase(g); }
             if (engine.getValue(g, "loaded_effect") !== voulu) {
                 engine.setValue(g, "loaded_effect", voulu);
             }
@@ -2898,6 +2908,102 @@
                 return original.apply(P, arguments);
             };
         });
+
+    // ---- (25 dec.) SECOURS : SHIFT + BEAT FX ON/OFF -------------------------------------------
+    // Le MT DELAY est reste colle le 25 dec. (cause pas prouvee) et il fallait redemarrer. Ce
+    // geste remet tous les effets a neuf sans arreter la musique (avant : il arretait le deck) :
+    // OFF, pads d'effet relaches, unites debranchees, effet du BEAT FX enleve puis recharge
+    // (sa memoire repart vide), et le DDJ recoit OFF et ses reglages, comme a l'ouverture.
+    var secours = {timer: 0};
+    P.secoursEffets = function() {
+        journal("SECOURS : remise a neuf des effets. Avant : " + etatEffets());
+        P.setBeatFx(false);
+        arreterReverbBfx();
+        finEchoOut();
+        if (queueReverb.timer) { finirQueue(); }
+        Object.keys(P.heldUnits).forEach(function(u) {
+            rendrePhaser(u);
+            delete queueReverb.tenue[u];
+            releaseDeBase.call(P, u);
+        });
+        [1, 2, 3, 4].forEach(function(u) {
+            var unite = "[EffectRack1_EffectUnit" + u + "]";
+            engine.setValue(unite, "enabled", 0);
+            P.routingGroups().forEach(function(grp) { engine.setValue(unite, "group_" + grp + "_enable", 0); });
+        });
+        for (var i = 1; i <= 4; i++) { viderCase("[EffectRack1_EffectUnit1_Effect" + i + "]"); }
+        if (P.rbConnecte) {
+            midi.sendShortMsg(0x94, 0x4D, 0x00);
+            rb.reglagesAEnvoyer = true;            // renvoyes au prochain tic, comme a la reconnexion
+        }
+        if (secours.timer) { engine.stopTimer(secours.timer); }
+        secours.timer = engine.beginTimer(300, function() {
+            secours.timer = 0;
+            P.beatFxLed(P.beatFxNote.on, P.beatFx.on);
+            if (P.beatFx.target !== null) { P.routeBeatFx(P.beatFx.target); }
+            chargerBeatFx(P.beatFx.position === null ? 1 : P.beatFx.position);
+            engine.beginTimer(700, function() { journal("SECOURS : fini. Maintenant : " + etatEffets()); }, true);
+        }, true);
+    };
+    P.releaseFx = function(_channel, _control, value) {
+        P.beatFxLed(P.beatFxNote.release, value > 0);
+        if (value) { P.secoursEffets(); }
+    };
+
+    // ---- (25 dec.) JOURNAL DES EFFETS ---------------------------------------------------------
+    // Ce qui est vraiment allume et branche dans le moteur, 0,4 s apres chaque changement.
+    function etatEffets() {
+        var t = "cible=" + P.beatFx.target + " BEAT=" + P.beatValue() + " LEVEL=" + Math.round(niveauBfx * 100)
+            + " voyant=" + (P.beatFx.on ? "ON" : "OFF");
+        for (var u = 1; u <= 4; u++) {
+            var unite = "[EffectRack1_EffectUnit" + u + "]";
+            var vers = P.routingGroups().filter(function(grp) {
+                return engine.getValue(unite, "group_" + grp + "_enable") > 0;
+            });
+            var allumes = [];
+            for (var i = 1; i <= 4; i++) {
+                var g = "[EffectRack1_EffectUnit" + u + "_Effect" + i + "]";
+                if (engine.getValue(g, "loaded_effect") > 0 && (u === 1 || engine.getValue(g, "enabled") > 0)) {
+                    allumes.push(i + ":" + engine.getValue(g, "loaded_effect")
+                        + (engine.getValue(g, "enabled") > 0 ? "" : "(eteint)")
+                        + (engine.getValue(g, "loaded_effect") === indexMondj()
+                            ? "[mode " + engine.getValue(g, "parameter1") + " on " + engine.getValue(g, "button_parameter1") + "]" : ""));
+                }
+            }
+            if (u === 1 || (engine.getValue(unite, "enabled") > 0 && vers.length)) {
+                t += " | unite " + u + (engine.getValue(unite, "enabled") > 0 ? "" : " eteinte") + " vers "
+                    + (vers.join(",") || "rien") + " : " + (allumes.join(" ") || "vide");
+            }
+        }
+        return t;
+    }
+    var journalFx = {timer: 0, desaccord: 0};
+    var setBfxJournal = P.setBeatFx;
+    P.setBeatFx = function() {
+        setBfxJournal.apply(P, arguments);
+        if (journalFx.timer) { engine.stopTimer(journalFx.timer); }
+        journalFx.timer = engine.beginTimer(400, function() {
+            journalFx.timer = 0;
+            journal("ETAT FX : " + etatEffets());
+        }, true);
+    };
+    var initJournalFx = P.init;
+    P.init = function() {
+        initJournalFx.apply(P, arguments);
+        viderCase("[EffectRack1_EffectUnit1_Effect4]");
+        // surveillance : voyant a OFF mais effet encore allume dans le moteur -> on l'eteint
+        engine.beginTimer(500, function() {
+            var colle = !P.beatFx.on && P.beatFx.position !== null && estMondj()
+                && engine.getValue(SLOT_BFX, "loaded_effect") === indexMondj()
+                && engine.getValue(SLOT_BFX, "button_parameter1") > 0;
+            journalFx.desaccord = colle ? journalFx.desaccord + 1 : 0;
+            if (journalFx.desaccord === 2) {
+                journal("DESACCORD : voyant OFF mais effet ON, eteint de force. " + etatEffets());
+                engine.setValue(SLOT_BFX, "button_parameter1", 0);
+                journalFx.desaccord = 0;
+            }
+        });
+    };
 
     // ---- (24 dec. 18 h) PADS BLANCS au premier appui d'un mode -------------------------------
     // P.send saute les couleurs qu'il croit deja sur le DDJ ; or le DDJ les oublie (connexion,
