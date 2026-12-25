@@ -468,3 +468,5 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
   * Skin : petit voyant / bouton FX sous chaque potard, PAS APPLIQUE, image envoyee (mondj/propositions/voyant-fx-stems.patch), attendre son OK.
   * PAD FX qui bougent la musique (roll, brake, backspin...) et ECHO OUT (arrete le deck) : toute la chanson, comme avant.
   * Sur son PC, le mapping du dossier utilisateur (v116) passe avant celui du msi : pour voir les pads clignoter avec la version 8d3201c, copier SON mapping (outputs/Mon-DDJ-1000-Vocal.js), avec sa permission. Le mapping des effets ne va qu'avec la compilation suivante.
+- 25 dec. 13 h 50 : version 701 (8d3201c) COMPILEE, 12/12 tests MonDJ, memes 10 echecs informatifs. A installer par lui ; mapping a copier avec sa permission (outputs/Mon-DDJ-1000-Vocal.js) pour voir les pads clignoter.
+  * Skin, sa demande : potards de volume des stems OTES, remplaces par des pads « FX DRUMS / FX BASS / FX OTHER / FX VOCALS » (orange = choisi). Fait dans gen2.py, commit local, image envoyee, attendre son OK. Volume des stems : reste le potard NOISE = VOCAL du DDJ.

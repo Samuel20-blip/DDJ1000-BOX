@@ -352,15 +352,9 @@ def pads(d):
     st = []
     for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1):
         st.append(toggle(name, f"[Channel{d}_Stem{s}],mute", f"Stem{s}", "0e,0e"))
-    def potard_stem(key):
-        return (f"<KnobComposed><ObjectName>StemKnob</ObjectName><Size>32f,32f</Size>"
-                f"<BackPath>{S}img/knob_bg.svg</BackPath>"
-                "<MinAngle>-135</MinAngle><MaxAngle>135</MaxAngle><ArcRadius>14</ArcRadius>"
-                "<ArcUnipolar>true</ArcUnipolar><ArcColor>#e9eaee</ArcColor><ArcBgColor>#2a2b30</ArcBgColor>"
-                "<ArcThickness>2.5</ArcThickness><ArcBgThickness>2.5</ArcBgThickness>"
-                f"<Connection><ConfigKey>{key}</ConfigKey></Connection></KnobComposed>")
-    st += [V(SPV + H(SP + potard_stem(f"[Channel{d}_Stem{s}],volume") + SP, policy="me,min") + SPV, obj="StemVol")
-           for s in range(1, 5)]
+    # (25 dec.) bas : ce stem recoit BEAT FX et PAD FX (plus de potards de volume)
+    st += [toggle(f"FX\n{name}", f"[Channel{d}_Stem{s}],mondj_fx", f"StemFx{s}", "0e,0e")
+           for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1)]
     pages.append(grid(st))
     pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
     pages.append(grid([fxcase(t, f"Pad{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx2"])]))
@@ -730,7 +724,7 @@ WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { col
 WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: transparent; color: #b07aff; }
-#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4, #StemFx1, #StemFx2, #StemFx3, #StemFx4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
 /* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */
 WPushButton#JumpP1C1, WPushButton#JumpP1C1[displayValue="0"] { color: #3ddcff; }
 WPushButton#JumpP1C2, WPushButton#JumpP1C2[displayValue="0"] { color: #5ee07a; }
@@ -753,6 +747,7 @@ WPushButton#PageArr, WPushButton#PageArr[displayValue="0"] { font-size: 14px; fo
 WPushButton#PageArr:hover { color: #ffffff; }
 WPushButton#PageArr:pressed { color: #e8a317; }
 #PageVal { font-size: 11px; color: #c9ccd3; qproperty-alignment: AlignCenter; }
+#StemFx1[displayValue="1"], #StemFx2[displayValue="1"], #StemFx3[displayValue="1"], #StemFx4[displayValue="1"] { background-color: #f5a623; color: #0a0a0c; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }

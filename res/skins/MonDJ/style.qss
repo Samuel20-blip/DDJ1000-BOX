@@ -87,7 +87,7 @@ WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { col
 WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
 WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
 #PadKey { background-color: transparent; color: #b07aff; }
-#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
+#JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4, #StemFx1, #StemFx2, #StemFx3, #StemFx4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
 /* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */
 WPushButton#JumpP1C1, WPushButton#JumpP1C1[displayValue="0"] { color: #3ddcff; }
 WPushButton#JumpP1C2, WPushButton#JumpP1C2[displayValue="0"] { color: #5ee07a; }
@@ -110,6 +110,7 @@ WPushButton#PageArr, WPushButton#PageArr[displayValue="0"] { font-size: 14px; fo
 WPushButton#PageArr:hover { color: #ffffff; }
 WPushButton#PageArr:pressed { color: #e8a317; }
 #PageVal { font-size: 11px; color: #c9ccd3; qproperty-alignment: AlignCenter; }
+#StemFx1[displayValue="1"], #StemFx2[displayValue="1"], #StemFx3[displayValue="1"], #StemFx4[displayValue="1"] { background-color: #f5a623; color: #0a0a0c; }
 #Stem1[displayValue="1"], #Stem2[displayValue="1"], #Stem3[displayValue="1"], #Stem4[displayValue="1"] { background-color: #333; color: #777; }
 #Loop[displayValue="1"] { background-color: #33d14a; color: #0d0d10; }
 #Mixer { background-color: #141417; padding-top: 6px; }
