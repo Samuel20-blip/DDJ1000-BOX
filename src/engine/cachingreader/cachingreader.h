@@ -5,9 +5,11 @@
 #include <QList>
 #include <QVarLengthArray>
 #include <QVector>
+#include <atomic>
 #include <list>
 
 #include "engine/cachingreader/cachingreaderworker.h"
+#include "mondj/stemmixer.h"
 #include "preferences/usersettings.h"
 #include "track/track_decl.h"
 #include "util/fifo.h"
@@ -122,6 +124,11 @@ class CachingReader : public QObject {
     void newTrack(TrackPointer pTrack);
 #endif
 
+    /// DDJ-1000BOX : stems de la chanson, appliques a la lecture (voir mondj/stemmixer.h)
+    mondj::StemMixer* mondjStemMixer() {
+        return &m_mondjStems;
+    }
+
     void setScheduler(EngineWorkerScheduler* pScheduler) {
         m_worker.setScheduler(pScheduler);
     }
@@ -196,6 +203,9 @@ class CachingReader : public QObject {
 
     // The readable frame index range as reported by the worker.
     mixxx::IndexRange m_readableFrameIndexRange;
+
+    mondj::StemMixer m_mondjStems;
+    std::atomic<double> m_mondjSampleRate{44100.0};
 
     CachingReaderWorker m_worker;
 };

@@ -92,7 +92,7 @@ B = {
     "fx_lfo": [("FILTER LFO", "FILTER LFO"), ("Opens and closes a filter in time with the beat.", "Ouvre et ferme un filtre sur le temps.")],
     "jump_back": [("BEAT JUMP", "BEAT JUMP"), ("Jumps back by this many beats.", "Recule de ce nombre de temps.")],
     "jump_forward": [("BEAT JUMP", "BEAT JUMP"), ("Jumps ahead by this many beats.", "Avance de ce nombre de temps.")],
-    "stem": [("STEMS", "STEMS"), ("Mutes this part of the song, or brings it back.", "Coupe cette partie de la chanson, ou la ramène."), ("Works with stem files only.", "Seulement avec des fichiers stems.")],
+    "stem": [("STEMS", "STEMS"), ("Mutes this part of the song, or brings it back.", "Coupe cette partie de la chanson, ou la ramène."), ("The pads blink while the song is separated.", "Les pads clignotent pendant la séparation.")],
     "stem_volume": [("STEMS", "STEMS"), ("Volume of this part of the song.", "Volume de cette partie de la chanson.")],
     "keyboard": [("KEYBOARD", "KEYBOARD"), ("Plays the hot cue at another pitch.", "Joue le hot cue à une autre hauteur."), ("Use the pads on the controller.", "Avec les pads du contrôleur.")],
     "loop_pad": [("BEAT LOOP", "BEAT LOOP"), ("Loops this many beats. Click again to exit.", "Répète ce nombre de temps. Un autre clic pour sortir.")],

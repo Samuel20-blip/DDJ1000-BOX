@@ -61,7 +61,7 @@
 | **FILTER LFO** : Ouvre et ferme un filtre sur le temps. | **FILTER LFO**: Opens and closes a filter in time with the beat. |
 | **BEAT JUMP** : Recule de ce nombre de temps. | **BEAT JUMP**: Jumps back by this many beats. |
 | **BEAT JUMP** : Avance de ce nombre de temps. | **BEAT JUMP**: Jumps ahead by this many beats. |
-| **STEMS** : Coupe cette partie de la chanson, ou la ramène. Seulement avec des fichiers stems. | **STEMS**: Mutes this part of the song, or brings it back. Works with stem files only. |
+| **STEMS** : Coupe cette partie de la chanson, ou la ramène. Les pads clignotent pendant la séparation. | **STEMS**: Mutes this part of the song, or brings it back. The pads blink while the song is separated. |
 | **STEMS** : Volume de cette partie de la chanson. | **STEMS**: Volume of this part of the song. |
 | **KEYBOARD** : Joue le hot cue à une autre hauteur. Avec les pads du contrôleur. | **KEYBOARD**: Plays the hot cue at another pitch. Use the pads on the controller. |
 | **BEAT LOOP** : Répète ce nombre de temps. Un autre clic pour sortir. | **BEAT LOOP**: Loops this many beats. Click again to exit. |

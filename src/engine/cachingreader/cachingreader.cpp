@@ -3,6 +3,8 @@
 #include <QtDebug>
 
 #include "moc_cachingreader.cpp"
+#include "mondj/stemkey.h"
+#include "track/track.h"
 #include "util/assert.h"
 #include "util/compatibility/qatomic.h"
 #include "util/counter.h"
@@ -88,6 +90,14 @@ CachingReader::CachingReader(const QString& group,
             Qt::DirectConnection);
     connect(&m_worker, &CachingReaderWorker::trackLoadFailed,
             this, &CachingReader::trackLoadFailed,
+            Qt::DirectConnection);
+
+    connect(&m_worker,
+            &CachingReaderWorker::trackLoaded,
+            this,
+            [this](TrackPointer, mixxx::audio::SampleRate sampleRate, mixxx::audio::ChannelCount, mixxx::audio::FramePos) {
+                m_mondjSampleRate.store(sampleRate.toDouble());
+            },
             Qt::DirectConnection);
 
     m_worker.start(QThread::HighPriority);
@@ -210,6 +220,7 @@ void CachingReader::newTrack(TrackPointer pTrack, mixxx::StemChannelSelection st
 #else
 void CachingReader::newTrack(TrackPointer pTrack) {
 #endif
+    m_mondjStems.expect(pTrack ? mondj::stemKey(pTrack->getLocation()) : 0);
     auto newState = pTrack ? STATE_TRACK_LOADING : STATE_TRACK_UNLOADING;
     auto oldState = m_state.fetchAndStoreAcquire(newState);
 
@@ -354,6 +365,7 @@ CachingReader::ReadResult CachingReader::read(SINT startSample,
     }
 
     SINT samplesRemaining = numSamples;
+    CSAMPLE* const pMondjBuffer = buffer;
 
     // Process new messages from the reader thread before looking up
     // the first chunk and to update m_readableFrameIndexRange
@@ -529,6 +541,18 @@ CachingReader::ReadResult CachingReader::read(SINT startSample,
     }
     // Finally fill the remaining buffer with silence
     DEBUG_ASSERT(samplesRemaining >= 0);
+    // DDJ-1000BOX : enleve les stems coupes de la partie deja lue (le reste est du silence)
+    if (channelCount == mixxx::audio::ChannelCount::stereo()) {
+        const int frames = static_cast<int>(numSamples / 2);
+        const int missing = static_cast<int>(samplesRemaining / 2);
+        m_mondjStems.process(pMondjBuffer,
+                sample / 2,
+                frames,
+                reverse ? missing : 0,
+                reverse ? frames : frames - missing,
+                reverse,
+                m_mondjSampleRate.load(std::memory_order_relaxed));
+    }
     if (samplesRemaining > 0) {
         SampleUtil::clear(buffer, samplesRemaining);
         result = ReadResult::PARTIALLY_AVAILABLE;

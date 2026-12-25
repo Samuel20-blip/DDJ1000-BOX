@@ -10,6 +10,7 @@
 #include "engine/enginebuffer.h"
 #include "engine/enginepregain.h"
 #include "moc_enginedeck.cpp"
+#include "mondj/stemmixer.h"
 #include "track/track.h"
 #include "util/assert.h"
 #include "util/sample.h"
@@ -66,6 +67,8 @@ EngineDeck::EngineDeck(
 
     m_pStemCount = std::make_unique<ControlObject>(ConfigKey(getGroup(), "stem_count"));
     m_pStemCount->setReadOnly();
+    m_pMondjStemsState = std::make_unique<ControlObject>(ConfigKey(getGroup(), "mondj_stems_etat"));
+    m_pMondjStemsState->setReadOnly();
 
     m_stemGain.reserve(mixxx::kMaxSupportedStems);
     m_stemMute.reserve(mixxx::kMaxSupportedStems);
@@ -102,9 +105,41 @@ void EngineDeck::slotTrackLoaded(TrackPointer pNewTrack,
     m_stemClonedState = false;
     if (pNewTrack) {
         int stemCount = pNewTrack->getStemInfo().size();
+        if (stemCount == 0 && m_pBuffer->mondjStemMixer()->ready()) {
+            stemCount = mondj::kStemCount;
+        }
         m_pStemCount->forceSet(stemCount);
     } else {
         m_pStemCount->forceSet(0);
+    }
+}
+
+int EngineDeck::mondjStemsState() const {
+    return m_pMondjStemsState ? static_cast<int>(m_pMondjStemsState->get()) : 0;
+}
+
+void EngineDeck::mondjSetStemsState(int state, bool fromFile) {
+    if (!m_pStemCount) {
+        return;
+    }
+    if (!fromFile) {
+        const double count = state == 2 ? mondj::kStemCount : 0;
+        if (m_pStemCount->get() != count) {
+            m_pStemCount->forceSet(count);
+        }
+    }
+    if (mondjStemsState() != state) {
+        m_pMondjStemsState->forceSet(state);
+    }
+}
+
+void EngineDeck::mondjResetStems() {
+    if (!m_pConfig->getValue(ConfigKey("[Mixer Profile]", "stem_auto_reset"), true)) {
+        return;
+    }
+    for (std::size_t i = 0; i < m_stemGain.size(); ++i) {
+        m_stemGain[i]->set(1.0);
+        m_stemMute[i]->set(0.0);
     }
 }
 #endif
@@ -265,6 +300,12 @@ void EngineDeck::process(CSAMPLE* pOut, const std::size_t bufferSize) {
         // Process the raw audio
         if (m_pBuffer->getChannelCount() <= mixxx::kEngineChannelOutputCount) {
             // Process a single mono or stereo channel
+            if (m_stemGain.size() == mondj::kStemCount) {
+                mondj::StemMixer* const pStems = m_pBuffer->mondjStemMixer();
+                for (int i = 0; i < mondj::kStemCount; ++i) {
+                    pStems->setGain(i, m_stemMute[i]->toBool() ? 0.0f : static_cast<float>(m_stemGain[i]->get()));
+                }
+            }
             m_pBuffer->process(pOut, bufferSize);
             m_pPregain->setSpeedAndScratching(
                     m_pBuffer->getSpeed(), m_pBuffer->getScratching());

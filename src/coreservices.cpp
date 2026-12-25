@@ -2,7 +2,10 @@
 
 #include "mondj/recalagemp3.h"
 
+#include "engine/channels/enginedeck.h"
+#include "mixer/deck.h"
 #include "mondj/services.h"
+#include "mondj/stemmanager.h"
 
 #include <QApplication>
 #include <QFileDialog>
@@ -770,6 +773,15 @@ void CoreServices::initialize(QApplication* pApp) {
     // DDJ-1000BOX : services pour l'editeur de grille et de structure
     mondj::Services::playerManager = getPlayerManager();
     mondj::Services::effectsManager = getEffectsManager();
+#ifdef __STEM__
+    mondj::StemManager::create(getSettings(), [pPlayers = getPlayerManager().get()] {
+        QList<EngineDeck*> decks;
+        for (int i = 0; i < std::min(4, pPlayers->numberOfDecks()); ++i) {
+            decks << pPlayers->getDeck(i)->getEngineDeck();
+        }
+        return decks;
+    });
+#endif
 
 #ifdef MIXXX_USE_QML
     initializeQMLSingletons();
@@ -926,6 +938,9 @@ void CoreServices::finalize() {
     Timer t("CoreServices::~CoreServices");
     t.start();
 
+#ifdef __STEM__
+    mondj::StemManager::destroy();
+#endif
     mondj::Services::playerManager.reset();
     mondj::Services::effectsManager.reset();
 

@@ -69,6 +69,22 @@ T = [
     ("%1 renamed", "%1 renommé"), ("%1 deleted", "%1 supprimé"), ("Start of %1 moved", "Début de %1 déplacé"), ("This song has no sections yet", "Pas encore de sections pour ce morceau"),
     ("Outside the sections: move the playhead into the song", "Hors des sections : place la lecture dans le morceau"), ("A section already starts here", "Une section commence déjà ici"),
     ("Section %1 added", "Section %1 ajoutée"), ("Selection too short", "Sélection trop courte"), ("Section %1 deleted", "Section %1 supprimée"), ("Phrase added", "Phrase ajoutée"),
+    # stems (Preferences)
+    ("Separate the songs", "Séparer les chansons"), ("Separate the songs when I load them on a deck", "Séparer les chansons quand je les charge sur un deck"),
+    ("The song plays right away. The STEMS pads blink while it is being separated, then light up when the stems are ready.",
+     "La chanson joue tout de suite. Les pads STEMS clignotent pendant la séparation, puis restent allumés quand les stems sont prêts."),
+    ("Keep the stems on the disk", "Garder les stems sur le disque"), ("Keep the stems for the next time", "Garder les stems pour la prochaine fois"),
+    ("Maximum space", "Espace maximum"), ("Used", "Utilisé"), ("Empty", "Vider"), ("Folder", "Dossier"), ("Change…", "Changer…"), ("%1 GB", "%1 Go"),
+    ("%1 GB of %2 GB, %3 songs", "%1 Go sur %2 Go, %3 chansons"),
+    ("When the space is full, the stems you have not used for the longest time are erased. Your songs are never touched.",
+     "Quand l'espace est plein, les stems qui n'ont pas servi depuis le plus longtemps s'effacent. Tes chansons ne sont jamais touchées."),
+    ("On the decks", "Sur les decks"), ("Bring back all the stems when I load a new song", "Remettre tous les stems quand je charge une nouvelle chanson"),
+    ("Graphics card", "Carte graphique"), ("%1, ready.", "%1, prête."), ("About %1 seconds for a 4-minute song.", "Environ %1 secondes pour une chanson de 4 minutes."),
+    ("Getting ready…", "Préparation…"), ("No NVIDIA graphics card was found: the songs cannot be separated on this computer.",
+     "Aucune carte graphique NVIDIA trouvée : les chansons ne peuvent pas être séparées sur cet ordinateur."),
+    ("The separation could not start. Click OK to try again, or restart the software.", "La séparation n'a pas pu démarrer. Clique sur OK pour réessayer, ou redémarre le logiciel."),
+    ("The stem separation is off, or not installed on this computer.", "La séparation des stems est désactivée, ou pas installée sur cet ordinateur."),
+    ("Folder for the stems", "Dossier pour les stems"),
     ("Phrase moved", "Phrase déplacée"), ("Phrase deleted", "Phrase supprimée"),
 ]
 assert len({e for e, _ in T}) == len(T) == len({f for _, f in T})

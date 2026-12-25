@@ -1252,6 +1252,8 @@ add_library(
   src/mondj/sectioncontrol.cpp
   src/mondj/gridedit.cpp
   src/mondj/masterlimiter.cpp
+  src/mondj/stemcache.cpp
+  src/mondj/stemmanager.cpp
   src/analyzer/analyzerthread.cpp
   src/analyzer/analyzertrack.cpp
   src/analyzer/analyzerwaveform.cpp
@@ -1607,6 +1609,7 @@ add_library(
   src/preferences/configobject.cpp
   src/preferences/constants.cpp
   src/preferences/dialog/dlgprefautodj.cpp
+  src/preferences/dialog/dlgprefstems.cpp
   src/preferences/dialog/dlgprefautodjdlg.ui
   src/preferences/dialog/dlgprefbeats.cpp
   src/preferences/dialog/dlgprefbeatsdlg.ui

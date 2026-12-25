@@ -3,6 +3,7 @@
 #include "waveform/waveform.h"
 
 #ifdef MIXXX_USE_QOPENGL
+#include <QElapsedTimer>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLWindow>
 #else
@@ -19,6 +20,7 @@
 
 #include "control/controlobject.h"
 #include "moc_waveformwidgetfactory.cpp"
+#include "mondj/stemmanager.h"
 #include "util/cmdlineargs.h"
 #include "util/math.h"
 #include "util/performancetimer.h"
@@ -845,6 +847,15 @@ void WaveformWidgetFactory::notifyZoomChange(WWaveformViewer* pViewer) {
 }
 
 void WaveformWidgetFactory::renderSelf() {
+    // DDJ-1000BOX : journal des images en retard (lag des waveforms du 24 dec. 17 h, cause inconnue)
+    static QElapsedTimer s_mondjClock;
+    static qint64 s_mondjGap = 0, s_mondjDraw = 0;
+    static int s_mondjDropped = 0, s_mondjLines = 0;
+    if (s_mondjClock.isValid()) {
+        s_mondjGap = std::max(s_mondjGap, s_mondjClock.restart());
+    } else {
+        s_mondjClock.start();
+    }
     ScopedTimer t(QStringLiteral("WaveformWidgetFactory::render() %1waveforms"),
             static_cast<int>(m_waveformWidgetHolders.size()));
 
@@ -901,12 +912,23 @@ void WaveformWidgetFactory::renderSelf() {
         emit waveformUpdateTick();
         // qDebug() << "emit" << m_vsyncThread->elapsed() - t1;
 
+        s_mondjDraw = std::max(s_mondjDraw, s_mondjClock.elapsed());
         m_frameCnt += 1.0f;
         mixxx::Duration timeCnt = m_time.elapsed();
         if (timeCnt > mixxx::Duration::fromSeconds(1)) {
             m_time.start();
             m_frameCnt = m_frameCnt * 1000 / timeCnt.toIntegerMillis(); // latency correction
             emit waveformMeasured(m_frameCnt, m_pVsyncThread->droppedFrames());
+            const int dropped = m_pVsyncThread->droppedFrames();
+            if ((s_mondjGap >= 60 || dropped - s_mondjDropped >= 10) && s_mondjLines < 500) {
+                ++s_mondjLines;
+                qWarning().nospace() << "[MonDJ] waveforms en retard : " << qRound(m_frameCnt) << " images/s, " << dropped - s_mondjDropped
+                                     << " perdues, trou de " << s_mondjGap << " ms, dessin " << s_mondjDraw << " ms, stems "
+                                     << (mondj::StemManager::s_busy ? "en separation" : "au repos");
+            }
+            s_mondjDropped = dropped;
+            s_mondjGap = 0;
+            s_mondjDraw = 0;
             m_frameCnt = 0.0;
         }
     }

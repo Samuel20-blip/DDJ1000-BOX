@@ -93,6 +93,16 @@ class EngineDeck : public EngineChannel, public AudioDestination {
     void slotTrackLoaded(TrackPointer pNewTrack, TrackPointer);
 #endif
 
+#ifdef __STEM__
+  public:
+    /// DDJ-1000BOX, fil de l'interface. Etat des stems separes par le logiciel : 0 aucun,
+    /// 1 en preparation (les pads clignotent), 2 prets. Pour un vrai fichier .stem.mp4, stem_count vient du fichier.
+    int mondjStemsState() const;
+    void mondjSetStemsState(int state, bool fromFile);
+    /// Tous les stems a 100 % (si le reglage le demande) : rien ne saute quand ils arrivent dans le deck.
+    void mondjResetStems();
+#endif
+
   private:
 #ifdef __STEM__
     // Process multiple channels and mix them together into the passed buffer
@@ -110,6 +120,7 @@ class EngineDeck : public EngineChannel, public AudioDestination {
     // Stem buffer used to retrieve all the channel to mix together
     mixxx::SampleBuffer m_stemBuffer;
     std::unique_ptr<ControlObject> m_pStemCount;
+    std::unique_ptr<ControlObject> m_pMondjStemsState;
     std::vector<std::unique_ptr<ControlPotmeter>> m_stemGain;
     std::vector<std::unique_ptr<ControlPushButton>> m_stemMute;
     bool m_stemClonedState;

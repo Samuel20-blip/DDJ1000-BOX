@@ -51,6 +51,9 @@ class EngineSync;
 class EngineWorkerScheduler;
 class VisualPlayPosition;
 class EngineMixer;
+namespace mondj {
+class StemMixer;
+}
 
 class EngineBuffer : public EngineObject {
      Q_OBJECT
@@ -118,6 +121,8 @@ class EngineBuffer : public EngineObject {
         return m_channelCount;
     }
     bool getScratching() const;
+    /// DDJ-1000BOX : stems de la chanson chargee (voir mondj/stemmixer.h)
+    mondj::StemMixer* mondjStemMixer() const;
     bool isReverse() const;
     /// Returns current bpm value (not thread-safe)
     mixxx::Bpm getBpm() const;

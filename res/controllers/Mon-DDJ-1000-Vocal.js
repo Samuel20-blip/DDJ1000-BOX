@@ -118,6 +118,7 @@
     var stemGroupe = function(deck, s) { return "[Channel" + deck + "_Stem" + s + "]"; };
     var aDesStems = function(deck) { return engine.getValue(groupe(deck), "stem_count") >= 2; };
 
+    var vocalActif = {};
     function volumesStems(deck, vocal, autres) {
         var n = engine.getValue(groupe(deck), "stem_count");
         for (var s = 1; s <= n; s++) {
@@ -153,11 +154,13 @@
             engine.setParameter(unit, "super1", 0.5);
             engine.setParameter(unit, "mix", 0);
             if (aDesStems(deck)) {
+                vocalActif[deck] = true;
                 volumesStems(deck, v < 0.5 ? 1 - intensite : 1, v > 0.5 ? 1 - intensite : 1);
             }
             return;
         }
-        if (aDesStems(deck)) {
+        if (vocalActif[deck]) {                      // on quitte VOCAL : les autres effets ne touchent pas aux volumes
+            vocalActif[deck] = false;
             volumesStems(deck, 1, 1);
         }
         if (P.colorFx === 2) {                       // PITCH : courbe douce, sans retour en arriere
@@ -1041,10 +1044,10 @@
     }
 
     P.padColors[P.mode.sampler] = function(deck, page, pad) {
-        if (!aDesStems(deck)) {
-            return c.off;
-        }
         var s = (pad % 4) + 1;
+        if (!aDesStems(deck)) {      // en preparation : les pads clignotent, et ne font rien
+            return engine.getValue(groupe(deck), "mondj_stems_etat") === 1 ? P.blinkColor(STEM_COULEUR[s - 1], c.off) : c.off;
+        }
         if (pad < 4) {
             return engine.getValue(stemGroupe(deck, s), "mute") ? c.off : STEM_COULEUR[s - 1];
         }
@@ -2200,6 +2203,9 @@
         P.decks.forEach(function(deck) {
             P.listen(groupe(deck), "stem_count", function() {
                 appliquer(deck);
+                P.renderMode(deck, P.mode.sampler);
+            });
+            P.listen(groupe(deck), "mondj_stems_etat", function() {
                 P.renderMode(deck, P.mode.sampler);
             });
             for (var s = 1; s <= 4; s++) {

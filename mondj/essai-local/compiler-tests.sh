@@ -1,0 +1,2 @@
+cd /tmp/b; ninja build.ninja >/dev/null 2>&1; sed -i 's/ -g -std=gnu++20/ -std=gnu++20/' build.ninja
+timeout ${1:-560} ninja CMakeFiles/mixxx-test.dir/mixxx-test_autogen/PNK5WDWK6L/qrc_mixxx.cpp.o CMakeFiles/mixxx-test.dir/src/test/mondjmoteur_test.cpp.o CMakeFiles/mixxx-test.dir/src/test/stemcontrolobjecttest.cpp.o mixxx-lib > log3.txt 2>&1; tail -1 log3.txt | cut -c1-120; grep "error:" log3.txt | cut -c1-300; bash link.sh 2>&1 | grep -v "^>>>" | head -5

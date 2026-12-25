@@ -53,6 +53,7 @@
         <file>images/keywheel/keywheel.svg</file>
       <!-- dark icon set for preferences -->
         <file>images/preferences/dark/ic_preferences_autodj.svg</file>
+        <file>images/preferences/dark/ic_preferences_stems.svg</file>
         <file>images/preferences/dark/ic_preferences_bpmdetect.svg</file>
         <file>images/preferences/dark/ic_preferences_broadcast.svg</file>
         <file>images/preferences/dark/ic_preferences_bulk.svg</file>
@@ -80,6 +81,7 @@
         <file>images/preferences/dark/ic_none.svg</file>
       <!-- light icon set for preferences -->
         <file>images/preferences/light/ic_preferences_autodj.svg</file>
+        <file>images/preferences/light/ic_preferences_stems.svg</file>
         <file>images/preferences/light/ic_preferences_bpmdetect.svg</file>
         <file>images/preferences/light/ic_preferences_broadcast.svg</file>
         <file>images/preferences/light/ic_preferences_bulk.svg</file>
@@ -112,6 +114,7 @@
         <file>schema.xml</file>
         <file>shaders/filteredsignal.frag</file>
         <file>shaders/passthrough.vert</file>
+        <file>stems/mondj_stems.py</file>
         <file>shaders/rgbsignal.frag</file>
         <file>shaders/stackedsignal.frag</file>
     </qresource>

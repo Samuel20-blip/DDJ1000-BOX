@@ -192,7 +192,7 @@ add("mondj_jump_forward")
 add("mondj_stem")
         << tr("STEMS")
         << tr("Mutes this part of the song, or brings it back.")
-        << tr("Works with stem files only.");
+        << tr("The pads blink while the song is separated.");
 add("mondj_stem_volume")
         << tr("STEMS")
         << tr("Volume of this part of the song.");

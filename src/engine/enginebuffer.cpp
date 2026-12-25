@@ -533,6 +533,10 @@ QString EngineBuffer::getGroup() const {
     return m_group;
 }
 
+mondj::StemMixer* EngineBuffer::mondjStemMixer() const {
+    return m_pReader->mondjStemMixer();
+}
+
 double EngineBuffer::getSpeed() const {
     return m_speed_old;
 }

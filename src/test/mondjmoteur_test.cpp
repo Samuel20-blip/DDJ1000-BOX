@@ -5,9 +5,12 @@
 
 #include <gtest/gtest.h>
 
+#include <QElapsedTimer>
+#include <QTemporaryDir>
 #include <QTest>
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <vector>
 
 #include "control/controlobject.h"
@@ -23,6 +26,10 @@
 #include "effects/visibleeffectslist.h"
 #include "engine/controls/cuecontrol.h"
 #include "effects/backends/builtin/mondjpitchdsp.h"
+#include "mondj/stemcache.h"
+#include "mondj/stemkey.h"
+#include "mondj/stemmanager.h"
+#include "mondj/stemmixer.h"
 #include "recording/mondjrecstart.h"
 #include "test/signalpathtest.h"
 #include "util/mondjecran.h"
@@ -331,4 +338,232 @@ TEST_F(MondjInfoTest, SlipSuitLesDeplacementsArrete) {
     ControlObject::set(ConfigKey(m_sGroup1, "slip_enabled"), 0.0);
     blocs(5);
     EXPECT_NEAR(0.5, ControlObject::get(ConfigKey(m_sGroup1, "playposition")), 0.01);
+}
+
+// ---- STEMS --------------------------------------------------------------
+
+namespace {
+// Faux stems : drums = chanson x .5, bass = chanson x .3, vocals = chanson x .2 (donc other = 0).
+std::shared_ptr<mondj::StemData> fauxStems(std::uint64_t key, const std::vector<float>& chanson) {
+    auto pData = std::make_shared<mondj::StemData>();
+    pData->key = key;
+    pData->frames = static_cast<std::int64_t>(chanson.size() / 2);
+    for (std::size_t f = 0; f < chanson.size() / 2; ++f) {
+        for (const float part : {0.5f, 0.3f, 0.2f}) {
+            for (int c = 0; c < 2; ++c) {
+                pData->pcm.push_back(static_cast<std::int16_t>(std::lround(chanson[2 * f + c] * part / mondj::StemData::kScale)));
+            }
+        }
+    }
+    return pData;
+}
+} // namespace
+
+// Le melange : original intact quand tout est la, bonne partie retiree, a l'endroit et a l'envers.
+TEST_F(MondjMoteurTest, StemsMelange) {
+    constexpr int kFrames = 20000;
+    std::vector<float> chanson(kFrames * 2);
+    for (int i = 0; i < kFrames * 2; ++i) {
+        chanson[i] = 0.8f * std::sin(0.013f * i * (1.0f + i * 1e-5f));
+    }
+    mondj::StemMixer melange;
+    melange.expect(7);
+    EXPECT_FALSE(melange.publish(fauxStems(8, chanson))); // le deck a change de chanson
+    ASSERT_TRUE(melange.publish(fauxStems(7, chanson)));
+    std::vector<float> bloc = chanson;
+    melange.process(bloc.data(), 0, kFrames, 0, kFrames, false, 44100);
+    EXPECT_EQ(bloc, chanson); // bit a bit
+    melange.setGain(mondj::kStemVocals, 0.0f);
+    melange.process(bloc.data(), 0, kFrames, 0, kFrames, false, 44100);
+    float saut = 0;
+    for (int f = 1; f < kFrames; ++f) {
+        if (f > 1000) {
+            ASSERT_NEAR(bloc[2 * f], chanson[2 * f] * 0.8f, 2e-4f) << f; // instrumental
+        }
+        saut = std::max(saut, std::abs((bloc[2 * f] - bloc[2 * f - 2]) - (chanson[2 * f] - chanson[2 * f - 2])));
+    }
+    EXPECT_LT(saut, 0.02f); // aucun clic
+    // a l'envers, avec le debut du bloc deja rempli de silence (bout de la chanson)
+    std::vector<float> envers(4000);
+    for (int i = 0; i < 2000; ++i) {
+        const int f = 5000 + 1999 - i;
+        envers[2 * i] = i < 100 ? 0.0f : chanson[2 * f];
+        envers[2 * i + 1] = i < 100 ? 0.0f : chanson[2 * f + 1];
+    }
+    melange.process(envers.data(), 5000, 2000, 100, 2000, true, 44100);
+    EXPECT_EQ(envers[0], 0.0f);
+    for (int i = 100; i < 2000; ++i) {
+        ASSERT_NEAR(envers[2 * i + 1], chanson[2 * (6999 - i) + 1] * 0.8f, 2e-4f);
+    }
+    // acapella
+    for (int s = 0; s < 3; ++s) {
+        melange.setGain(s, 0.0f);
+    }
+    melange.setGain(mondj::kStemVocals, 1.0f);
+    bloc = chanson;
+    melange.process(bloc.data(), 0, kFrames, 0, kFrames, false, 44100);
+    EXPECT_NEAR(bloc[30001], chanson[30001] * 0.2f, 2e-4f);
+}
+
+// Dans un vrai deck : les stems arrivent pendant que la chanson joue ; couper et remettre s'entend.
+TEST_F(MondjMoteurTest, StemsDansLeDeck) {
+    TrackPointer pTrack = chanson();
+    ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), pTrack));
+    mondj::StemMixer* const pStems = m_pChannel1->getEngineBuffer()->mondjStemMixer();
+    EXPECT_EQ(pStems->expected(), mondj::stemKey(pTrack->getLocation()));
+    ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+    ControlObject::set(ConfigKey(QStringLiteral("[Channel1_Stem1]"), "mute"), 1.0);
+    const auto niveau = [&] {
+        blocs(10);
+        float pic = 0;
+        for (int i = 0; i < 10; ++i) {
+            blocs(1);
+            pic = std::max(pic, niveauMaster());
+        }
+        return pic;
+    };
+    const float avant = niveau();
+    ASSERT_GT(avant, 0.001f); // pas encore de stems : couper ne change rien
+    // stems silencieux : tout est dans OTHER
+    auto pData = std::make_shared<mondj::StemData>();
+    pData->key = pStems->expected();
+    pData->frames = 30 * 44100;
+    pData->pcm.assign(static_cast<std::size_t>(pData->frames) * mondj::StemData::kChannels, 0);
+    ASSERT_TRUE(pStems->publish(pData));
+    m_pChannel1->mondjSetStemsState(2, false);
+    EXPECT_EQ(4.0, ControlObject::get(ConfigKey(m_sGroup1, "stem_count")));
+    EXPECT_NEAR(niveau(), avant, 0.02f * avant);
+    ControlObject::set(ConfigKey(QStringLiteral("[Channel1_Stem3]"), "mute"), 1.0);
+    EXPECT_LT(niveau(), 0.001f * avant);
+    ControlObject::set(ConfigKey(QStringLiteral("[Channel1_Stem3]"), "mute"), 0.0);
+    EXPECT_NEAR(niveau(), avant, 0.02f * avant);
+    // une autre chanson : plus de stems, son complet
+    ControlObject::set(ConfigKey(m_sGroup1, "play"), 0.0);
+    blocs(5);
+    ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), chanson()));
+    EXPECT_FALSE(pStems->ready());
+    QTest::qWait(20);
+    EXPECT_EQ(0.0, ControlObject::get(ConfigKey(m_sGroup1, "stem_count")));
+}
+
+// La reserve : ecrire, relire a l'identique, fichier abime, place maximum.
+TEST_F(MondjMoteurTest, StemsReserve) {
+    QTemporaryDir dossier;
+    std::vector<float> chanson(40000);
+    for (std::size_t i = 0; i < chanson.size(); ++i) {
+        chanson[i] = std::sin(0.03f * i);
+    }
+    const auto pData = fauxStems(5, chanson);
+    const QString dir = dossier.filePath(QStringLiteral("é & 100% #1"));
+    const QString a = mondj::StemCache::fileFor(dir, QStringLiteral("a.mp3"), 10.0, 44100);
+    const QString b = mondj::StemCache::fileFor(dir, QStringLiteral("b.mp3"), 10.0, 44100);
+    EXPECT_NE(a, b);
+    ASSERT_TRUE(mondj::StemCache::save(a, *pData, 44100));
+    const auto pRelu = mondj::StemCache::load(a, 5);
+    ASSERT_TRUE(pRelu);
+    EXPECT_EQ(pRelu->pcm, pData->pcm);
+    QTest::qWait(1100);
+    ASSERT_TRUE(mondj::StemCache::save(b, *pData, 44100));
+    EXPECT_EQ(2, mondj::StemCache::count(dir));
+    QTest::qWait(1100);
+    mondj::StemCache::touch(a); // a vient de servir : c'est b qui part
+    EXPECT_EQ(1, mondj::StemCache::prune(dir, mondj::StemCache::used(dir) - 1));
+    EXPECT_TRUE(QFile::exists(a));
+    QFile abime(b);
+    ASSERT_TRUE(abime.open(QIODevice::WriteOnly));
+    abime.write("n'importe quoi");
+    abime.close();
+    EXPECT_FALSE(mondj::StemCache::load(b, 5));
+    EXPECT_FALSE(QFile::exists(b));
+}
+
+// Toute la chaine avec le vrai moteur. Seulement si MONDJ_TEST_PYTHON est donne (et MONDJ_TEST_CHANSONS : fichiers, un par ligne).
+// En mode « copie », la voix rendue est la chanson entiere : la couper doit donner le silence, donc tout est aligne.
+TEST_F(MondjInfoTest, StemsChaineComplete) {
+    const QString python = qEnvironmentVariable("MONDJ_TEST_PYTHON");
+    if (python.isEmpty()) {
+        GTEST_SKIP();
+    }
+    qputenv("MONDJ_STEMS_ESSAI", "copie");
+    QTemporaryDir dossier;
+    const QString reserve = dossier.filePath(QStringLiteral("Stems é"));
+    config()->setValue(ConfigKey("[MonDJStems]", "python"), python);
+    config()->setValue(ConfigKey("[MonDJStems]", "folder"), reserve);
+    const auto decks = [this] { return QList<EngineDeck*>{m_pChannel1, m_pChannel2, m_pChannel3}; };
+    const auto etat = [&](const QString& g) { return ControlObject::get(ConfigKey(g, "mondj_stems_etat")); };
+    const auto attendre = [&](const QString& g, double voulu, int sec) {
+        for (int i = 0; i < sec * 50 && etat(g) != voulu; ++i) {
+            ProcessBuffer();
+            QTest::qWait(20);
+        }
+        return etat(g) == voulu;
+    };
+    const auto niveau = [&] {
+        blocs(20);
+        float pic = 0;
+        for (int i = 0; i < 60; ++i) {
+            blocs(1);
+            pic = std::max(pic, niveauMaster());
+        }
+        return pic;
+    };
+    const ConfigKey voix("[Channel1_Stem4]", "mute");
+    const QStringList chansons = qEnvironmentVariable("MONDJ_TEST_CHANSONS", getTestDir().filePath("sine-30.wav")).split('\n');
+    for (int tour = 0; tour < 2; ++tour) {
+        auto pManager = std::make_unique<mondj::StemManager>(config(), decks);
+        // chansons changees tres vite : celles qui ne sont plus la sont abandonnees, la derniere arrive
+        if (tour == 0 && chansons.size() > 3) {
+            QElapsedTimer chrono;
+            chrono.start();
+            for (const int i : {1, 2, 3}) {
+                ASSERT_TRUE(loadTrack(m_pMixerDeck3.get(), Track::newTemporary(chansons[i])));
+                ASSERT_TRUE(attendre(m_sGroup3, 1, 60));
+                QTest::qWait(i == 1 ? 1500 : 200);
+            }
+            ASSERT_TRUE(attendre(m_sGroup3, 2, 60));
+            std::cout << "changees vite : " << chrono.elapsed() << " ms, " << mondj::StemCache::count(reserve) << " separee(s)\n";
+            m_pMixerDeck3->slotEjectTrack(1.0);
+        }
+        for (const QString& fichier : chansons) {
+            QElapsedTimer chrono;
+            chrono.start();
+            TrackPointer pTrack = Track::newTemporary(fichier);
+            ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), pTrack));
+            ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+            ASSERT_TRUE(attendre(m_sGroup1, 1, 60) || etat(m_sGroup1) == 2) << qPrintable(fichier);
+            ControlObject::set(voix, 1.0); // trop tot : sans effet quand les stems arrivent
+            ASSERT_TRUE(attendre(m_sGroup1, 2, 120)) << qPrintable(fichier);
+            EXPECT_EQ(0.0, ControlObject::get(voix));
+            EXPECT_EQ(4.0, ControlObject::get(ConfigKey(m_sGroup1, "stem_count")));
+            const qint64 duree = chrono.elapsed();
+            for (const double place : {0.1, 0.5, 0.8}) {
+                for (const double sens : {0.0, 1.0}) {
+                    ControlObject::set(ConfigKey(m_sGroup1, "reverse"), sens);
+                    ControlObject::set(ConfigKey(m_sGroup1, "playposition"), place);
+                    const float plein = niveau();
+                    ControlObject::set(voix, 1.0);
+                    const float coupe = niveau();
+                    ControlObject::set(voix, 0.0);
+                    EXPECT_GT(plein, 0.01f) << qPrintable(fichier) << place;
+                    EXPECT_LT(coupe, 0.003f * plein) << qPrintable(fichier) << place << " a l'envers " << sens;
+                }
+            }
+            ControlObject::set(ConfigKey(m_sGroup1, "reverse"), 0.0);
+            // meme chanson sur le deck 2 : tout de suite
+            ASSERT_TRUE(loadTrack(m_pMixerDeck2.get(), pTrack));
+            EXPECT_TRUE(attendre(m_sGroup2, 2, 1));
+            std::cout << "tour " << tour << " : " << qPrintable(fichier) << " prets en " << duree << " ms\n";
+            ControlObject::set(ConfigKey(m_sGroup1, "play"), 0.0);
+            blocs(5);
+            m_pMixerDeck2->slotEjectTrack(1.0);
+            m_pMixerDeck1->slotEjectTrack(1.0);
+            EXPECT_TRUE(attendre(m_sGroup1, 0, 2));
+        }
+        QTest::qWait(500);
+        QElapsedTimer fin;
+        fin.start();
+        pManager.reset();
+        EXPECT_LT(fin.elapsed(), 4000);
+    }
+    EXPECT_EQ(chansons.size(), mondj::StemCache::count(reserve));
 }

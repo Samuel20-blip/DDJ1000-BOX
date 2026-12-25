@@ -13448,8 +13448,8 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
         <translation>Coupe cette partie de la chanson, ou la ramène.</translation>
     </message>
     <message>
-        <source>Works with stem files only.</source>
-        <translation>Seulement avec des fichiers stems.</translation>
+        <source>The pads blink while the song is separated.</source>
+        <translation>Les pads clignotent pendant la séparation.</translation>
     </message>
     <message>
         <source>Volume of this part of the song.</source>
@@ -18531,6 +18531,98 @@ Double-clic dans la piste des cues : nouveau hot cue</translation>
     <message>
         <source>Phrase added</source>
         <translation>Phrase ajoutée</translation>
+    </message>
+    <message>
+        <source>Separate the songs</source>
+        <translation>Séparer les chansons</translation>
+    </message>
+    <message>
+        <source>Separate the songs when I load them on a deck</source>
+        <translation>Séparer les chansons quand je les charge sur un deck</translation>
+    </message>
+    <message>
+        <source>The song plays right away. The STEMS pads blink while it is being separated, then light up when the stems are ready.</source>
+        <translation>La chanson joue tout de suite. Les pads STEMS clignotent pendant la séparation, puis restent allumés quand les stems sont prêts.</translation>
+    </message>
+    <message>
+        <source>Keep the stems on the disk</source>
+        <translation>Garder les stems sur le disque</translation>
+    </message>
+    <message>
+        <source>Keep the stems for the next time</source>
+        <translation>Garder les stems pour la prochaine fois</translation>
+    </message>
+    <message>
+        <source>Maximum space</source>
+        <translation>Espace maximum</translation>
+    </message>
+    <message>
+        <source>Used</source>
+        <translation>Utilisé</translation>
+    </message>
+    <message>
+        <source>Empty</source>
+        <translation>Vider</translation>
+    </message>
+    <message>
+        <source>Folder</source>
+        <translation>Dossier</translation>
+    </message>
+    <message>
+        <source>Change…</source>
+        <translation>Changer…</translation>
+    </message>
+    <message>
+        <source>%1 GB</source>
+        <translation>%1 Go</translation>
+    </message>
+    <message>
+        <source>%1 GB of %2 GB, %3 songs</source>
+        <translation>%1 Go sur %2 Go, %3 chansons</translation>
+    </message>
+    <message>
+        <source>When the space is full, the stems you have not used for the longest time are erased. Your songs are never touched.</source>
+        <translation>Quand l&apos;espace est plein, les stems qui n&apos;ont pas servi depuis le plus longtemps s&apos;effacent. Tes chansons ne sont jamais touchées.</translation>
+    </message>
+    <message>
+        <source>On the decks</source>
+        <translation>Sur les decks</translation>
+    </message>
+    <message>
+        <source>Bring back all the stems when I load a new song</source>
+        <translation>Remettre tous les stems quand je charge une nouvelle chanson</translation>
+    </message>
+    <message>
+        <source>Graphics card</source>
+        <translation>Carte graphique</translation>
+    </message>
+    <message>
+        <source>%1, ready.</source>
+        <translation>%1, prête.</translation>
+    </message>
+    <message>
+        <source>About %1 seconds for a 4-minute song.</source>
+        <translation>Environ %1 secondes pour une chanson de 4 minutes.</translation>
+    </message>
+    <message>
+        <source>Getting ready…</source>
+        <translation>Préparation…</translation>
+    </message>
+    <message>
+        <source>No NVIDIA graphics card was found: the songs cannot be separated on this computer.</source>
+        <translation>Aucune carte graphique NVIDIA trouvée : les chansons ne peuvent pas être séparées sur cet ordinateur.</translation>
+    </message>
+    <message>
+        <source>The separation could not start. Click OK to try again, or restart the software.</source>
+        <translation>La séparation n&apos;a pas pu démarrer. Clique sur OK pour réessayer, ou redémarre le logiciel.</translation>
+    </message>
+    <message>
+        <source>The stem separation is off, or not installed on this computer.</source>
+        <translation>La séparation des stems est désactivée, ou pas installée sur cet ordinateur.</translation>
+    </message>
+    <message>
+        <source>Folder for the stems</source>
+        <translation>Dossier pour les stems</translation>
     </message>
     <message>
         <source>Phrase moved</source>

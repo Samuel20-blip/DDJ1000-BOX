@@ -19,6 +19,7 @@
 #include "moc_dlgpreferences.cpp"
 #include "preferences/dialog/dlgpreflibrary.h"
 #include "preferences/dialog/dlgprefsound.h"
+#include "preferences/dialog/dlgprefstems.h"
 #include "util/color/color.h"
 #include "util/desktophelper.h"
 #include "util/widgethelper.h"
@@ -193,6 +194,14 @@ DlgPreferences::DlgPreferences(
                           new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
             tr("Mixer"),
             "ic_preferences_crossfader.svg");
+
+#ifdef __STEM__
+    addPageWidget(PreferencesPage(
+                          new DlgPrefStems(this, m_pConfig),
+                          new QTreeWidgetItem(contentsTreeWidget, QTreeWidgetItem::Type)),
+            QStringLiteral("Stems"),
+            "ic_preferences_stems.svg");
+#endif
 
     addPageWidget(PreferencesPage(
                           new DlgPrefAutoDJ(this, m_pConfig),
