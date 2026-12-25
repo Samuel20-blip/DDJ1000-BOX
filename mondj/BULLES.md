@@ -61,6 +61,7 @@
 | **FILTER LFO** : Ouvre et ferme un filtre sur le temps. | **FILTER LFO**: Opens and closes a filter in time with the beat. |
 | **BEAT JUMP** : Recule de ce nombre de temps. | **BEAT JUMP**: Jumps back by this many beats. |
 | **BEAT JUMP** : Avance de ce nombre de temps. | **BEAT JUMP**: Jumps ahead by this many beats. |
+| **PADS** : Choisit ce que font les 8 pads. Le contrôleur change aussi. | **PADS**: Chooses what the 8 pads do. The controller changes too. |
 | **FX** : Cette partie de la chanson reçoit BEAT FX et PAD FX. Aucune choisie : toute la chanson. | **FX**: This part of the song gets BEAT FX and PAD FX. None chosen: the whole song. |
 | **STEMS** : Coupe cette partie de la chanson, ou la ramène. Les pads clignotent pendant la séparation. | **STEMS**: Mutes this part of the song, or brings it back. The pads blink while the song is separated. |
 | **STEMS** : Volume de cette partie de la chanson. | **STEMS**: Volume of this part of the song. |

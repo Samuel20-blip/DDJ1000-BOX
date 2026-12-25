@@ -21,6 +21,9 @@ const QString kAppGroup = QStringLiteral("[App]");
 // l'ordinateur (souris, clavier...) n'interessent pas un DJ. Un appareil HID ou USB compte
 // seulement s'il est active comme controleur.
 bool isDjController(const Controller& controller) {
+    if (controller.isMondjVirtual()) {
+        return false; // le DDJ n'est pas branche
+    }
     const QString name = controller.getName();
     for (const auto& word : {QLatin1String("Screens"),
                  QLatin1String("loopMIDI"),

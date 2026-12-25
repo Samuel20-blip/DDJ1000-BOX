@@ -488,7 +488,8 @@ PioneerDDJ1000.init = function() {
         PioneerDDJ1000.connectDeck(deck);
     });
 
-    if (PioneerDDJ1000.setting("hardwareHeadphoneMix", true)) {
+    // DDJ-1000BOX : pas de DDJ branche, donc pas de bouton HEADPHONES MIX : on garde celui du logiciel
+    if (PioneerDDJ1000.setting("hardwareHeadphoneMix", true) && !(engine.getValue("[Mondj]", "sans_ddj") > 0)) {
         // The HEADPHONES MIX knob blends cue and main in hardware, so Mixxx
         // sends the cue mix alone to outputs 3-4.
         PioneerDDJ1000.override("[Master]", "headMix", -1);

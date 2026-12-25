@@ -82,6 +82,10 @@ class Controller : public QObject {
     virtual std::optional<uint8_t> getUsbInterfaceNumber() const = 0;
 
     virtual bool isMappable() const = 0;
+    /// DDJ-1000BOX : le DDJ n'est pas branche ; son mapping tourne quand meme pour les boutons de la skin.
+    virtual bool isMondjVirtual() const {
+        return false;
+    }
     inline bool isLearning() const {
         return m_bLearning;
     }

@@ -56,6 +56,12 @@ class PortMidiController : public MidiController {
             int outputDeviceIndex);
     ~PortMidiController() override;
 
+    /// Le DDJ-1000 sans appareil : rien n'est lu ni envoye, seul le mapping tourne.
+    static PortMidiController* createMondjVirtual();
+    bool isMondjVirtual() const override {
+        return m_mondjVirtual;
+    }
+
     PhysicalTransportProtocol getPhysicalTransportProtocol() const override {
         return PhysicalTransportProtocol::UNKNOWN;
     }
@@ -95,9 +101,11 @@ class PortMidiController : public MidiController {
                       unsigned char byte2) override;
 
   private:
+    explicit PortMidiController(const QString& virtualName);
     int open(const QString& resourcePath) override;
     // DDJ-1000BOX : remet le DDJ en mode rekordbox des qu'il annonce avoir decroche
     void mondjFeedLink(const unsigned char* pData, int size);
+    const bool m_mondjVirtual = false;
     mondj::RekordboxLink m_mondjLink;
     int close() override;
 

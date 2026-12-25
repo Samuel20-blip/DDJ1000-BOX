@@ -13440,6 +13440,18 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
         <translation>Avance de ce nombre de temps.</translation>
     </message>
     <message>
+        <source>PADS</source>
+        <translation>PADS</translation>
+    </message>
+    <message>
+        <source>Chooses what the 8 pads do.</source>
+        <translation>Choisit ce que font les 8 pads.</translation>
+    </message>
+    <message>
+        <source>The controller changes too.</source>
+        <translation>Le contrôleur change aussi.</translation>
+    </message>
+    <message>
         <source>FX</source>
         <translation>FX</translation>
     </message>

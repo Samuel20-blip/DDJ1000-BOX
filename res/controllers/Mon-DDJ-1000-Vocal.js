@@ -563,6 +563,29 @@
     var TEMPS_FLANGER = [1, 2, 4, 8, 16];         // un balayage complet (temps)
     var TEMPS_PHASER = [0.25, 0.5, 1, 2, 4];      // periode (temps)
     var clicsBranches = {};
+    // Page choisie a la souris : meme chemin que le bouton de mode du DDJ. Allumer ce bouton fait
+    // changer le DDJ de mode, donc l'ecran et le controleur montrent toujours la meme page.
+    function suivreSkin(deck) {
+        if (!P.deck[deck]) { return; }
+        var voulu = Math.round(engine.getValue("[Skin]", "ddj_pads_" + deck));
+        var mode = voulu === 8 ? P.mode.keyboard : voulu;
+        if (!(mode >= 0 && mode < 8) || P.deck[deck].mode === mode) { return; }
+        journal("page de pads choisie a l'ecran : deck " + deck + ", mode " + mode);
+        var status = P.deckStatus(deck);
+        P.padMode(status & 0x0F, P.modeButtons[mode], 127, status, groupe(deck));
+        P.padMode(status & 0x0F, P.modeButtons[mode], 0, status, groupe(deck));
+    }
+    // Clic sur un pad de la skin (PAD FX, KEY SHIFT) : comme si on pesait sur le pad du DDJ
+    var clicTenu = {};
+    function clicPad(deck, pad, appui) {
+        if (!P.deck[deck]) { return; }
+        var id = deck + ":" + pad;
+        if (appui) { clicTenu[id] = P.deck[deck].mode * 16 + pad; }
+        if (clicTenu[id] === undefined) { return; }
+        var status = P.padStatus(deck, false);
+        P.pad(status & 0x0F, clicTenu[id], appui ? 127 : 0, status);
+        if (!appui) { delete clicTenu[id]; }
+    }
     var clicsTimer = 0;
     var clicsEssais = 0;
     var pagesRelues = false;
@@ -579,6 +602,21 @@
                 var c2 = c1 && engine.makeConnection("[Skin]", cle + "_plus", function(v) { if (v > 0) { changerPage(deck, quoi, 1); } });
                 if (c1 && c2) { clicsBranches[cle] = c1; } else { reste++; }
             });
+        });
+        // (25 dec.) la skin commande comme le DDJ : page de pads choisie dans la liste, clic sur un pad
+        [1, 2, 3, 4].forEach(function(deck) {
+            if (!clicsBranches["pads" + deck]) {
+                var cp = engine.makeConnection("[Skin]", "ddj_pads_" + deck, function() { suivreSkin(deck); });
+                if (cp) { clicsBranches["pads" + deck] = cp; } else { reste++; }
+            }
+            for (var i = 1; i <= 8; i++) {
+                (function(pad) {
+                    var cle = "mondj_clic_" + deck + "_" + pad;
+                    if (clicsBranches[cle]) { return; }
+                    var cc = engine.makeConnection("[Skin]", cle, function(v) { clicPad(deck, pad - 1, v > 0); });
+                    if (cc) { clicsBranches[cle] = cc; } else { reste++; }
+                }(i));
+            }
         });
         if (!pagesRelues && clicsBranches["ddj_jumppage_1"]) {
             pagesRelues = true;

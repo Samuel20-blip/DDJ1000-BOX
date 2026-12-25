@@ -641,7 +641,7 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseBattery(node));
     } else if (nodeName == "SectionStrip" || nodeName == "PhraseCounter" ||
             nodeName == "SectionPad" || nodeName == "MondjPlatter" ||
-            nodeName == "MondjEditMenu" || nodeName == "MondjLimit" || nodeName == "MondjRec" || nodeName == "CuePad" || nodeName == "TempoInfo" ||
+            nodeName == "MondjEditMenu" || nodeName == "MondjPadMenu" || nodeName == "MondjLimit" || nodeName == "MondjRec" || nodeName == "CuePad" || nodeName == "TempoInfo" ||
             nodeName == "SectionScroll") {
         result = wrapWidget(parseMondjWidget(node));
     } else if (nodeName == "SetVariable") {
@@ -1387,6 +1387,8 @@ QWidget* LegacySkinParser::parseMondjWidget(const QDomElement& node) {
         p = new WMondjPlatter(m_pParent, group);
     } else if (nodeName == "MondjEditMenu") {
         p = new WMondjEditButton(m_pParent, group);
+    } else if (nodeName == "MondjPadMenu") {
+        p = new WMondjPadMenu(m_pParent, group);
     } else if (nodeName == "MondjLimit") {
         p = new WMondjLimitButton(m_pParent, group);
     } else if (nodeName == "MondjRec") {

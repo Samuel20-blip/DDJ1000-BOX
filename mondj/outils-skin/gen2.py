@@ -310,7 +310,11 @@ def pads(d):
                 f"<Connection><ConfigKey>[Skin],{cle}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
     # PAD FX (21 dec. soir) : le nom de chaque effet est remonte (tous sur la meme ligne) ;
     # dessous, une mini barre < valeur > pour les pads reglables (bulle « Length »)
-    def fxcase(nom, obj, reg=None):
+    # clic sur un pad de la skin = le meme pad du DDJ (le mapping ecoute [Skin],mondj_clic_<deck>_<pad>)
+    def clic(i):
+        return f"<Connection><ConfigKey>[Skin],mondj_clic_{d}_{i + 1}</ConfigKey><ButtonState>LeftButton</ButtonState></Connection>"
+
+    def fxcase(nom, obj, i, reg=None):
         if reg:
             cle, valeurs = reg
             barre = H(f"<PushButton><ObjectName>PadArr</ObjectName><Size>10f,12f</Size><NumberStates>1</NumberStates>"
@@ -327,7 +331,9 @@ def pads(d):
                       obj="PadBar", size="0e,12f")
         # la case elle-meme reste « me » (min-width egale pour toutes, dans le QSS) ; seul son
         # contenu ignore sa largeur : les 4 cases d'une rangee ont donc la meme largeur
-        return V(label(nom, obj, "0e,0e") + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e", extra=bulle(FX.get(nom, "fx_roll")))
+        touche = (f"<PushButton><ObjectName>{obj}</ObjectName><Size>0e,0e</Size><LeftClickIsPushButton>true</LeftClickIsPushButton><NumberStates>1</NumberStates>"
+                  f"<State><Number>0</Number><Text>{nom}</Text></State>{clic(i)}</PushButton>")
+        return V(touche + barre + label("", "PadBas", "0e,3f"), obj="PadFxBox", policy="e,e", extra=bulle(FX.get(nom, "fx_roll")))
     REG = {"ECHO": ("mondj_echo", ["1/4", "1/2", "3/4", "1"]),
            "ECHO OUT": ("mondj_echoout", ["2", "4", "8"]),
            "SPINBACK": ("mondj_spin", ["2", "4", "8"]),
@@ -337,7 +343,7 @@ def pads(d):
            "REVERB": ("mondj_reverb", ["2", "4", "8"]),
            "FLANGER": ("mondj_flanger", ["1", "2", "4", "8", "16"]),
            "PHASER": ("mondj_phaser", ["1/4", "1/2", "1", "2", "4"])}
-    fx1 = [fxcase(t, f"PadFx{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
+    fx1 = [fxcase(t, f"PadFx{i + 1}", i, REG.get(t)) for i, t in enumerate(PAD_LBL["padfx1"])]
     pages.append(grid(fx1))
     pages_saut = []
     for echelle in (1, 4, 16):
@@ -357,7 +363,7 @@ def pads(d):
            for s, name in enumerate(["DRUMS", "BASS", "OTHER", "VOCALS"], 1)]
     pages.append(grid(st))
     pages.append(grid([label(t, "PadKey", "0e,0e") for t in PAD_LBL["keyboard"]]))
-    pages.append(grid([fxcase(t, f"Pad{i + 1}", REG.get(t)) for i, t in enumerate(PAD_LBL["padfx2"])]))
+    pages.append(grid([fxcase(t, f"Pad{i + 1}", i, REG.get(t)) for i, t in enumerate(PAD_LBL["padfx2"])]))
     def boucle(n):
         t = str(n).replace("0.25", "1/4").replace("0.5", "1/2")
         return (f"<PushButton><ObjectName>Loop</ObjectName><Size>0e,0e</Size><NumberStates>2</NumberStates>"
@@ -366,9 +372,10 @@ def pads(d):
                 f"<Connection><ConfigKey>{ch},beatloop_{n}_enabled</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
     bl = [boucle(n) for n in ["0.25", "0.5", "1", "2", "4", "8", "16", "32"]]
     pages.append(grid(bl))
-    ks = [(f"<PushButton><ObjectName>KeySh</ObjectName><Size>0e,0e</Size><NumberStates>2</NumberStates>"
+    ks = [(f"<PushButton><ObjectName>KeySh</ObjectName><Size>0e,0e</Size><LeftClickIsPushButton>true</LeftClickIsPushButton><NumberStates>2</NumberStates>"
            f"<State><Number>0</Number><Text>{t}</Text></State><State><Number>1</Number><Text>{t}</Text></State>"
-           f"<Connection><ConfigKey>[Skin],mondj_ks_{d}_{i + 1}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection></PushButton>")
+           f"<Connection><ConfigKey>[Skin],mondj_ks_{d}_{i + 1}</ConfigKey><ConnectValueFromWidget>false</ConnectValueFromWidget></Connection>"
+           + clic(i).replace("</Connection>", "<ConnectValueToWidget>false</ConnectValueToWidget></Connection>") + "</PushButton>")
           for i, t in enumerate(PAD_LBL["keyshift"])]
     pages.append(grid(ks))
     # page SECTIONS (SHIFT + HOT CUE) : les 8 pads sautent aux sections de la chanson
@@ -377,7 +384,8 @@ def pads(d):
     pages.append(grid(sec))
     modes = MODES + [("SECTIONS", "sections")]
     pile = stack(f"[Skin],ddj_pads_{d}", [(f"[Skin],ddj_pads_{d}_{k}", p) for (_, k), p in zip(modes, pages)], "PadStack", "me,e")
-    nom = stack(f"[Skin],ddj_pads_{d}", [(None, label(n, "PadMode", "0me,28f")) for n, _ in modes], "FxStack", "me,min")
+    # (25 dec.) le nom de la page est un bouton : il ouvre la liste des pages (et le DDJ suit)
+    nom = (label("", "Gap", "6f,20f") + f"<MondjPadMenu><ObjectName>EditBtn</ObjectName><Size>96f,20f</Size><Channel>{d}</Channel></MondjPadMenu>" + SP)
     edit = f"<MondjEditMenu><ObjectName>EditBtn</ObjectName><Size>78f,20f</Size><Channel>{d}</Channel></MondjEditMenu>"
     # page SECTIONS : attente du saut avec QUANTIZE (1/4/16/32 temps) ; aussi PARAMETER < > du DDJ
     qbtn = (f"<PushButton><ObjectName>QuantBtn</ObjectName><Size>78f,20f</Size><LeftClickIsToggle>true</LeftClickIsToggle><NumberStates>4</NumberStates>"
@@ -714,15 +722,16 @@ WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
 WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
 #Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadFx1, #PadFx2, #PadFx3, #PadFx4, #PadFx5, #PadFx6, #PadFx7, #PadFx8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
-WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
-WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
-WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
-WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+#Pad1 { color: #ff5c5c; background-color: #1d1e23; } #Pad2 { color: #ffb03d; background-color: #1d1e23; }
+#Pad3 { color: #ffe14d; background-color: #1d1e23; } #Pad4 { color: #5ee07a; background-color: #1d1e23; }
+#Pad5 { color: #3ddcff; background-color: #1d1e23; } #Pad6 { color: #5c8aff; background-color: #1d1e23; }
+#Pad7 { color: #b07aff; background-color: #1d1e23; } #Pad8 { color: #ff6fcf; background-color: #1d1e23; }
 /* PAD FX1 : memes couleurs que les hot cues, mais decalees de 4 places (jamais la meme au meme pad) */
-WLabel#PadFx1 { color: #3ddcff; background-color: #1d1e23; } WLabel#PadFx2 { color: #5c8aff; background-color: #1d1e23; }
-WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
-WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
-WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
+#PadFx1 { color: #3ddcff; background-color: #1d1e23; } #PadFx2 { color: #5c8aff; background-color: #1d1e23; }
+#PadFx3 { color: #b07aff; background-color: #1d1e23; } #PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
+#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } #PadFx6 { color: #ffb03d; background-color: #1d1e23; }
+#PadFx7 { color: #ffe14d; background-color: #1d1e23; } #PadFx8 { color: #5ee07a; background-color: #1d1e23; }
+WPushButton#Pad1, WPushButton#Pad1:hover, WPushButton#Pad1:pressed, WPushButton#Pad2, WPushButton#Pad2:hover, WPushButton#Pad2:pressed, WPushButton#Pad3, WPushButton#Pad3:hover, WPushButton#Pad3:pressed, WPushButton#Pad4, WPushButton#Pad4:hover, WPushButton#Pad4:pressed, WPushButton#Pad5, WPushButton#Pad5:hover, WPushButton#Pad5:pressed, WPushButton#Pad6, WPushButton#Pad6:hover, WPushButton#Pad6:pressed, WPushButton#Pad7, WPushButton#Pad7:hover, WPushButton#Pad7:pressed, WPushButton#Pad8, WPushButton#Pad8:hover, WPushButton#Pad8:pressed, WPushButton#PadFx1, WPushButton#PadFx1:hover, WPushButton#PadFx1:pressed, WPushButton#PadFx2, WPushButton#PadFx2:hover, WPushButton#PadFx2:pressed, WPushButton#PadFx3, WPushButton#PadFx3:hover, WPushButton#PadFx3:pressed, WPushButton#PadFx4, WPushButton#PadFx4:hover, WPushButton#PadFx4:pressed, WPushButton#PadFx5, WPushButton#PadFx5:hover, WPushButton#PadFx5:pressed, WPushButton#PadFx6, WPushButton#PadFx6:hover, WPushButton#PadFx6:pressed, WPushButton#PadFx7, WPushButton#PadFx7:hover, WPushButton#PadFx7:pressed, WPushButton#PadFx8, WPushButton#PadFx8:hover, WPushButton#PadFx8:pressed { border: none; padding: 0px; font-size: 11px; }
 #PadKey { background-color: transparent; color: #b07aff; }
 #JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4, #StemFx1, #StemFx2, #StemFx3, #StemFx4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
 /* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */

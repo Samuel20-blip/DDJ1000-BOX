@@ -77,15 +77,16 @@ WPushButton:hover { border-color: #5b5e68; }
 WPushButton[displayValue="1"] { background-color: #e9eaee; color: #0d0d10; }
 WHotcueButton { font-size: 13px; font-weight: 500; border-radius: 5px; margin: 0px; background-color: #1d1e23; color: #c9ccd3; text-align: left; padding: 6px; }
 #Pad1, #Pad2, #Pad3, #Pad4, #Pad5, #Pad6, #Pad7, #Pad8, #PadFx1, #PadFx2, #PadFx3, #PadFx4, #PadFx5, #PadFx6, #PadFx7, #PadFx8, #PadKey, #SecPad { border-radius: 5px; font-weight: bold; margin: 0px; qproperty-alignment: AlignCenter; }
-WLabel#Pad1 { color: #ff5c5c; background-color: #1d1e23; } WLabel#Pad2 { color: #ffb03d; background-color: #1d1e23; }
-WLabel#Pad3 { color: #ffe14d; background-color: #1d1e23; } WLabel#Pad4 { color: #5ee07a; background-color: #1d1e23; }
-WLabel#Pad5 { color: #3ddcff; background-color: #1d1e23; } WLabel#Pad6 { color: #5c8aff; background-color: #1d1e23; }
-WLabel#Pad7 { color: #b07aff; background-color: #1d1e23; } WLabel#Pad8 { color: #ff6fcf; background-color: #1d1e23; }
+#Pad1 { color: #ff5c5c; background-color: #1d1e23; } #Pad2 { color: #ffb03d; background-color: #1d1e23; }
+#Pad3 { color: #ffe14d; background-color: #1d1e23; } #Pad4 { color: #5ee07a; background-color: #1d1e23; }
+#Pad5 { color: #3ddcff; background-color: #1d1e23; } #Pad6 { color: #5c8aff; background-color: #1d1e23; }
+#Pad7 { color: #b07aff; background-color: #1d1e23; } #Pad8 { color: #ff6fcf; background-color: #1d1e23; }
 /* PAD FX1 : memes couleurs que les hot cues, mais decalees de 4 places (jamais la meme au meme pad) */
-WLabel#PadFx1 { color: #3ddcff; background-color: #1d1e23; } WLabel#PadFx2 { color: #5c8aff; background-color: #1d1e23; }
-WLabel#PadFx3 { color: #b07aff; background-color: #1d1e23; } WLabel#PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
-WLabel#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } WLabel#PadFx6 { color: #ffb03d; background-color: #1d1e23; }
-WLabel#PadFx7 { color: #ffe14d; background-color: #1d1e23; } WLabel#PadFx8 { color: #5ee07a; background-color: #1d1e23; }
+#PadFx1 { color: #3ddcff; background-color: #1d1e23; } #PadFx2 { color: #5c8aff; background-color: #1d1e23; }
+#PadFx3 { color: #b07aff; background-color: #1d1e23; } #PadFx4 { color: #ff6fcf; background-color: #1d1e23; }
+#PadFx5 { color: #ff5c5c; background-color: #1d1e23; } #PadFx6 { color: #ffb03d; background-color: #1d1e23; }
+#PadFx7 { color: #ffe14d; background-color: #1d1e23; } #PadFx8 { color: #5ee07a; background-color: #1d1e23; }
+WPushButton#Pad1, WPushButton#Pad1:hover, WPushButton#Pad1:pressed, WPushButton#Pad2, WPushButton#Pad2:hover, WPushButton#Pad2:pressed, WPushButton#Pad3, WPushButton#Pad3:hover, WPushButton#Pad3:pressed, WPushButton#Pad4, WPushButton#Pad4:hover, WPushButton#Pad4:pressed, WPushButton#Pad5, WPushButton#Pad5:hover, WPushButton#Pad5:pressed, WPushButton#Pad6, WPushButton#Pad6:hover, WPushButton#Pad6:pressed, WPushButton#Pad7, WPushButton#Pad7:hover, WPushButton#Pad7:pressed, WPushButton#Pad8, WPushButton#Pad8:hover, WPushButton#Pad8:pressed, WPushButton#PadFx1, WPushButton#PadFx1:hover, WPushButton#PadFx1:pressed, WPushButton#PadFx2, WPushButton#PadFx2:hover, WPushButton#PadFx2:pressed, WPushButton#PadFx3, WPushButton#PadFx3:hover, WPushButton#PadFx3:pressed, WPushButton#PadFx4, WPushButton#PadFx4:hover, WPushButton#PadFx4:pressed, WPushButton#PadFx5, WPushButton#PadFx5:hover, WPushButton#PadFx5:pressed, WPushButton#PadFx6, WPushButton#PadFx6:hover, WPushButton#PadFx6:pressed, WPushButton#PadFx7, WPushButton#PadFx7:hover, WPushButton#PadFx7:pressed, WPushButton#PadFx8, WPushButton#PadFx8:hover, WPushButton#PadFx8:pressed { border: none; padding: 0px; font-size: 11px; }
 #PadKey { background-color: transparent; color: #b07aff; }
 #JumpP1C1, #JumpP1C2, #JumpP1C3, #JumpP1C4, #JumpP2C1, #JumpP2C2, #JumpP2C3, #JumpP2C4, #JumpP3C1, #JumpP3C2, #JumpP3C3, #JumpP3C4, #Loop, #KeySh, #Stem1, #Stem2, #Stem3, #Stem4, #StemFx1, #StemFx2, #StemFx3, #StemFx4 { border-radius: 5px; margin: 0px; border: none; background-color: transparent; }
 /* BEAT JUMP : texte de la couleur des pads du DDJ (page 1 cyan/vert/bleu/violet, pages 2-3 variantes) */

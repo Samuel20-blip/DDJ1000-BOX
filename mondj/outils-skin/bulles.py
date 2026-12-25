@@ -92,6 +92,7 @@ B = {
     "fx_lfo": [("FILTER LFO", "FILTER LFO"), ("Opens and closes a filter in time with the beat.", "Ouvre et ferme un filtre sur le temps.")],
     "jump_back": [("BEAT JUMP", "BEAT JUMP"), ("Jumps back by this many beats.", "Recule de ce nombre de temps.")],
     "jump_forward": [("BEAT JUMP", "BEAT JUMP"), ("Jumps ahead by this many beats.", "Avance de ce nombre de temps.")],
+    "pad_page": [("PADS", "PADS"), ("Chooses what the 8 pads do.", "Choisit ce que font les 8 pads."), ("The controller changes too.", "Le contrôleur change aussi.")],
     "stem_fx": [("FX", "FX"), ("This part of the song gets BEAT FX and PAD FX.", "Cette partie de la chanson reçoit BEAT FX et PAD FX."), ("None chosen: the whole song.", "Aucune choisie : toute la chanson.")],
     "stem": [("STEMS", "STEMS"), ("Mutes this part of the song, or brings it back.", "Coupe cette partie de la chanson, ou la ramène."), ("The pads blink while the song is separated.", "Les pads clignotent pendant la séparation.")],
     "stem_volume": [("STEMS", "STEMS"), ("Volume of this part of the song.", "Volume de cette partie de la chanson.")],
@@ -137,7 +138,7 @@ CLES = [(r"\],waveform_zoom_up<", "zoom_out"), (r"\],waveform_zoom_down<", "zoom
         (r"QuickEffectRack1.*super1<", "color"), (r"audio_latency_usage", "cpu"), (r"\[Main\],vu_meter", "master_vu"), (r"\[Channel\d\],vu_meter", "vu"),
         (r"\],key<", "key"), (r"\],bpm<", "bpm")]
 SEUL = {"MondjRec": "rec", "MondjLimit": "limit", "Visual": "wave", "Overview": "overview", "SectionStrip": "sections", "SectionScroll": "sections_scroll",
-        "NumberPos": "time", "TempoInfo": "tempo_info", "MondjPlatter": "platter", "MondjEditMenu": "edit", "CuePad": "hotcue", "SectionPad": "section_pad"}
+        "NumberPos": "time", "TempoInfo": "tempo_info", "MondjPlatter": "platter", "MondjEditMenu": "edit", "MondjPadMenu": "pad_page", "CuePad": "hotcue", "SectionPad": "section_pad"}
 OBLIGE = ("PushButton", "KnobComposed", "SliderComposed", "VuMeter")
 
 
@@ -152,6 +153,8 @@ def poser(xml):
             corps = m.group(1)
             if tag in SEUL:
                 return met(tag, corps, SEUL[tag])
+            if "mondj_clic_" in corps and "mondj_ks_" not in corps:  # pad d'effet : la bulle de l'effet
+                return met(tag, corps, FX.get(re.search(r"<Text>(.*?)</Text>", corps).group(1), "fx_roll"))
             for motif, nom in CLES:
                 if re.search(motif, corps):
                     return met(tag, corps, nom)

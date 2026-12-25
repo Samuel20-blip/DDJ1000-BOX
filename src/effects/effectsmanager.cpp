@@ -57,6 +57,9 @@ EffectsManager::EffectsManager(
     m_pMondjJetDown->forceSet(4.0); // 4 : le moteur refait seul la connexion du DDJ
     m_pMondjDdjRelie = std::make_unique<ControlObject>(
             ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("ddj_relie")));
+    // 1 : le DDJ n'est pas branche, le mapping tourne pour la skin (voir PortMidiEnumerator)
+    m_pMondjSansDdj = std::make_unique<ControlObject>(
+            ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("sans_ddj")));
     // EffectsManager n'est pas un QObject : la liste sert de contexte
     QObject::connect(m_pVisibleEffectsList.get(),
             &VisibleEffectsList::visibleEffectsListChanged,

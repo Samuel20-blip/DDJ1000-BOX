@@ -41,6 +41,18 @@ PortMidiController::PortMidiController(const PmDeviceInfo* inputDeviceInfo,
     }
 }
 
+PortMidiController::PortMidiController(const QString& virtualName)
+        : MidiController(virtualName),
+          m_cReceiveMsg_index(0),
+          m_bInSysex(false),
+          m_mondjVirtual(true) {
+    setInputDevice(true); // sinon ControllerManager l'ignore
+}
+
+PortMidiController* PortMidiController::createMondjVirtual() {
+    return new PortMidiController(QStringLiteral("DDJ-1000"));
+}
+
 PortMidiController::~PortMidiController() {
     if (isOpen()) {
         close();

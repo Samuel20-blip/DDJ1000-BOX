@@ -67,6 +67,25 @@ class WMondjEditButton : public WMondjBase {
     bool m_hover = false;
 };
 
+// Nom de la page de pads (HOT CUE, STEMS...) : un clic ouvre la liste. Ecrit [Skin],ddj_pads_<deck> ;
+// le mapping suit et change aussi le mode de pads du DDJ.
+class WMondjPadMenu : public WMondjBase {
+    Q_OBJECT
+  public:
+    WMondjPadMenu(QWidget* pParent, const QString& group);
+
+  protected:
+    void paintEvent(QPaintEvent*) override;
+    void mousePressEvent(QMouseEvent* e) override;
+    void enterEvent(QEnterEvent*) override;
+    void leaveEvent(QEvent*) override;
+
+  private:
+    int page() const;
+    ControlProxy* m_pPage;
+    bool m_hover = false;
+};
+
 // Bouton LIMIT (barre du haut, pres du CPU) : plafond et force du compresseur-limiteur
 // du master ; orange quand le limiteur travaille.
 class WMondjLimitButton : public WMondjBase {

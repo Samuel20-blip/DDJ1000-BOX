@@ -259,12 +259,15 @@ void ControllerManager::slotSetUpDevices() {
         QString deviceName = sanitizeDeviceName(name);
 
         // Check if device is enabled
-        if (!m_pConfig->getValue(ConfigKey("[Controller]", deviceName), 0)) {
+        if (!m_pConfig->getValue(ConfigKey("[Controller]", deviceName), pController->isMondjVirtual() ? 1 : 0)) {
             continue;
         }
 
         // Check if device has a configured mapping
         QString mappingFilePath = getConfiguredMappingFileForDevice(deviceName);
+        if (mappingFilePath.isEmpty() && pController->isMondjVirtual()) {
+            mappingFilePath = QStringLiteral("Mon DDJ-1000 Vocal.midi.xml");
+        }
         if (mappingFilePath.isEmpty()) {
             continue;
         }

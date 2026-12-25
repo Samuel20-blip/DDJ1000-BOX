@@ -189,6 +189,10 @@ add("mondj_jump_back")
 add("mondj_jump_forward")
         << tr("BEAT JUMP")
         << tr("Jumps ahead by this many beats.");
+add("mondj_pad_page")
+        << tr("PADS")
+        << tr("Chooses what the 8 pads do.")
+        << tr("The controller changes too.");
 add("mondj_stem_fx")
         << tr("FX")
         << tr("This part of the song gets BEAT FX and PAD FX.")

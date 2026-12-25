@@ -344,6 +344,82 @@ void WMondjEditButton::leaveEvent(QEvent*) {
     update();
 }
 
+// ------------------------------------------------------------------ page des pads
+namespace {
+// valeurs de [Skin],ddj_pads_<deck> : modes du DDJ ; 8 = SECTIONS (touche KEYBOARD du DDJ)
+struct PadPage {
+    int value;
+    const char* name;
+};
+constexpr PadPage kPadPages[] = {{0, "HOT CUE"}, {2, "BEAT JUMP"}, {6, "BEAT LOOP"}, {3, "STEMS"}, {8, "SECTIONS"},
+        {1, "PAD FX1"}, {5, "PAD FX2"}, {7, "KEY SHIFT"}};
+} // namespace
+
+WMondjPadMenu::WMondjPadMenu(QWidget* pParent, const QString& group)
+        : WMondjBase(pParent, group, 500),
+          m_pPage(new ControlProxy(QStringLiteral("[Skin]"), QStringLiteral("ddj_pads_") + group.mid(8, 1), this)) {
+    m_pPage->connectValueChanged(this, [this](double) { update(); });
+    setCursor(Qt::PointingHandCursor);
+}
+
+int WMondjPadMenu::page() const {
+    const int value = static_cast<int>(m_pPage->get());
+    return value == 4 ? 8 : value;
+}
+
+void WMondjPadMenu::paintEvent(QPaintEvent*) {
+    QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
+    const QRectF r = QRectF(rect()).adjusted(1, 1, -1, -1);
+    p.setPen(Qt::NoPen);
+    p.setBrush(m_hover ? QColor("#33353c") : QColor("#25262b"));
+    p.drawRoundedRect(r, 5, 5);
+    QFont f = font();
+    f.setPixelSize(std::max(10, height() - 9));
+    f.setWeight(QFont::Bold);
+    p.setFont(f);
+    p.setPen(QColor("#e9eaee"));
+    const int current = page();
+    for (const PadPage& pad : kPadPages) {
+        if (pad.value == current) {
+            p.drawText(r.adjusted(9, 0, -18, 0), Qt::AlignVCenter | Qt::AlignLeft, QString::fromLatin1(pad.name));
+        }
+    }
+    const QPointF c(r.right() - 11, r.center().y() + 0.5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor("#c9ccd3"));
+    p.drawPolygon(QPolygonF({c + QPointF(-4, -2.2), c + QPointF(4, -2.2), c + QPointF(0, 2.8)}));
+}
+
+void WMondjPadMenu::mousePressEvent(QMouseEvent* e) {
+    if (e->button() != Qt::LeftButton && e->button() != Qt::RightButton) {
+        return;
+    }
+    QMenu menu(this);
+    const int current = page();
+    for (const PadPage& pad : kPadPages) {
+        QAction* const pAction = menu.addAction(QString::fromLatin1(pad.name));
+        pAction->setCheckable(true);
+        pAction->setChecked(pad.value == current);
+        pAction->setData(pad.value);
+    }
+    menu.setStyleSheet(QString::fromLatin1(kMenuStyle));
+    const QAction* const pChosen = menu.exec(mapToGlobal(QPoint(0, height() + 2)));
+    if (pChosen && pChosen->data().toInt() != current) {
+        m_pPage->set(pChosen->data().toInt());
+    }
+}
+
+void WMondjPadMenu::enterEvent(QEnterEvent*) {
+    m_hover = true;
+    update();
+}
+
+void WMondjPadMenu::leaveEvent(QEvent*) {
+    m_hover = false;
+    update();
+}
+
 // ------------------------------------------------------------------ bouton REC
 namespace {
 constexpr int kRecButtonWidth = 66;

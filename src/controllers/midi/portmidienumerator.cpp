@@ -1,5 +1,7 @@
+#include "control/controlobject.h"
 #include "controllers/midi/portmidienumerator.h"
 
+#include <algorithm>
 #include <portmidi.h>
 
 #include <QRegularExpression>
@@ -264,6 +266,16 @@ QList<Controller*> PortMidiEnumerator::queryDevices() {
                         inputDevIndex,
                         outputDevIndex);
         m_devices.push_back(currentDevice);
+    }
+
+    // DDJ-1000BOX : loin du controleur, le mapping tourne quand meme (pads de la skin, PAD FX, pages)
+    const bool ddj = std::any_of(m_devices.cbegin(), m_devices.cend(), [](const Controller* pDevice) {
+        return pDevice->getName() == QStringLiteral("DDJ-1000");
+    });
+    ControlObject::set(ConfigKey(QStringLiteral("[Mondj]"), QStringLiteral("sans_ddj")), ddj ? 0.0 : 1.0);
+    if (!ddj) {
+        qInfo() << "MonDJ : DDJ-1000 pas branche, le mapping tourne sans lui";
+        m_devices.push_back(PortMidiController::createMondjVirtual());
     }
     return m_devices;
 }
