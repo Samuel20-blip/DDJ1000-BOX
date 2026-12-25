@@ -537,6 +537,40 @@ mondj::StemMixer* EngineBuffer::mondjStemMixer() const {
     return m_pReader->mondjStemMixer();
 }
 
+void EngineBuffer::mondjStartSplit(std::size_t stereoBufferSize) {
+    constexpr int kSplitChannels = 4;
+    if (m_mondjSplit || !m_sampleRate.isValid() || !isTrackLoaded() || !m_pause.tryLock()) {
+        return; // on reessaie au prochain bloc
+    }
+    if (m_channelCount == mixxx::audio::ChannelCount::stereo()) {
+        if (m_speed_old != 0.0) {
+            // la suite de la chanson comme avant, pour fondre vers le nouveau chemin
+            readToCrossfadeBuffer(stereoBufferSize);
+            for (SINT i = static_cast<SINT>(stereoBufferSize / 2) - 1; i >= 0; --i) {
+                const CSAMPLE left = m_pCrossfadeBuffer[2 * i];
+                const CSAMPLE right = m_pCrossfadeBuffer[2 * i + 1];
+                m_pCrossfadeBuffer[4 * i] = 0;
+                m_pCrossfadeBuffer[4 * i + 1] = 0;
+                m_pCrossfadeBuffer[4 * i + 2] = left;
+                m_pCrossfadeBuffer[4 * i + 3] = right;
+            }
+        }
+        m_channelCount = mixxx::audio::ChannelCount(kSplitChannels);
+        m_lastBufferSize = stereoBufferSize * 2;
+        m_pReader->mondjSetSplit(true);
+        m_mondjSplit = true;
+        m_pReadAheadManager->notifySeek(m_playPos.toSamplePos(m_channelCount));
+        m_pScaleLinear->setSignal(m_sampleRate, m_channelCount);
+        m_pScaleST->setSignal(m_sampleRate, m_channelCount);
+#ifdef __RUBBERBAND__
+        m_pScaleRB->setSignal(m_sampleRate, m_channelCount);
+#endif
+        m_pScale->clear();
+        m_bScalerChanged = true;
+    }
+    m_pause.unlock();
+}
+
 double EngineBuffer::getSpeed() const {
     return m_speed_old;
 }
@@ -589,6 +623,8 @@ void EngineBuffer::slotTrackLoaded(TrackPointer pTrack,
     m_playPos = kInitialPlayPosition; // for execute seeks to 0.0
     m_pCurrentTrack = pTrack;
 
+    m_mondjSplit = false;
+    m_pReader->mondjSetSplit(false);
     m_channelCount = trackChannelCount;
     if (m_channelCount > mixxx::audio::ChannelCount::stereo()) {
         // The sample count is indicated downmix. This means that for stem

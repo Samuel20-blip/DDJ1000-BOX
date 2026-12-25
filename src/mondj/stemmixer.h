@@ -69,10 +69,65 @@ class StemMixer {
     void setGain(int stem, float gain) {
         m_target[stem] = gain;
     }
+    /// Stem choisi pour recevoir les effets (utilise seulement par processSplit).
+    void setFx(int stem, bool fx) {
+        m_fxTarget[stem] = fx ? 1.0f : 0.0f;
+    }
+    /// Comme process(), mais rend deux sons : [0,1] ce qui va dans les effets, [2,3] le reste.
+    /// Leur somme est exactement ce que process() aurait donne. pOut : nFrames x 4.
+    void processSplit(const float* pIn, float* pOut, std::int64_t firstFrame, int nFrames, int from, int to, bool reverse, double sampleRate) {
+        const StemData* const pData = m_pActive.load(std::memory_order_acquire);
+        if (!m_wasSplit) { // le fondu d'entree est fait par EngineBuffer
+            m_wasSplit = true;
+            m_gain = m_target;
+            m_fx = m_fxTarget;
+        }
+        const float step = static_cast<float>(1.0 / (kRampSec * std::max(8000.0, sampleRate)));
+        for (int i = 0; i < nFrames; ++i) {
+            float* const o = pOut + 4 * i;
+            if (i < from || i >= to) {
+                o[0] = o[1] = o[2] = o[3] = 0.0f;
+                continue;
+            }
+            float fx[kStemCount];
+            float dry[kStemCount];
+            for (int s = 0; s < kStemCount; ++s) {
+                m_gain[s] += std::clamp(m_target[s] - m_gain[s], -step, step);
+                m_fx[s] += std::clamp(m_fxTarget[s] - m_fx[s], -step, step);
+                fx[s] = m_gain[s] * m_fx[s];
+                dry[s] = m_gain[s] * (1.0f - m_fx[s]);
+            }
+            if (!pData) { // les stems viennent d'etre enleves (chargement) : tout passe comme avant
+                o[0] = pIn[2 * i];
+                o[1] = pIn[2 * i + 1];
+                o[2] = o[3] = 0.0f;
+                continue;
+            }
+            const std::int64_t f = reverse ? firstFrame + nFrames - 1 - i : firstFrame + i;
+            const std::int16_t* const p = f >= 0 && f < pData->frames
+                    ? &pData->pcm[static_cast<std::size_t>(f) * StemData::kChannels]
+                    : nullptr;
+            for (int c = 0; c < 2; ++c) {
+                const float in = pIn[2 * i + c];
+                o[c] = in * fx[kStemOther];
+                o[2 + c] = in * dry[kStemOther];
+                if (p) {
+                    const float d = p[c] * StemData::kScale;
+                    const float b = p[2 + c] * StemData::kScale;
+                    const float v = p[4 + c] * StemData::kScale;
+                    o[c] += (fx[kStemDrums] - fx[kStemOther]) * d + (fx[kStemBass] - fx[kStemOther]) * b +
+                            (fx[kStemVocals] - fx[kStemOther]) * v;
+                    o[2 + c] += (dry[kStemDrums] - dry[kStemOther]) * d + (dry[kStemBass] - dry[kStemOther]) * b +
+                            (dry[kStemVocals] - dry[kStemOther]) * v;
+                }
+            }
+        }
+    }
     /// pBuffer : image complete de nFrames stereo ; seules [from, to[ contiennent de la musique.
     /// firstFrame : position dans le fichier de la premiere image lue (la plus petite).
     void process(float* pBuffer, std::int64_t firstFrame, int nFrames, int from, int to, bool reverse, double sampleRate) {
         const StemData* const pData = m_pActive.load(std::memory_order_acquire);
+        m_wasSplit = false;
         if (!pData) {
             m_gain.fill(1.0f);
             return;
@@ -122,6 +177,9 @@ class StemMixer {
     std::atomic<const StemData*> m_pActive{nullptr};
     std::array<float, kStemCount> m_target{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<float, kStemCount> m_gain{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<float, kStemCount> m_fxTarget{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<float, kStemCount> m_fx{1.0f, 1.0f, 1.0f, 1.0f};
+    bool m_wasSplit = false;
     std::mutex m_mutex;
     std::uint64_t m_expected = 0;
     std::shared_ptr<const StemData> m_pOwner;

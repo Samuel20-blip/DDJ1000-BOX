@@ -10,6 +10,7 @@
 #include <QTest>
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <iostream>
 #include <vector>
 
@@ -444,6 +445,176 @@ TEST_F(MondjMoteurTest, StemsDansLeDeck) {
     EXPECT_FALSE(pStems->ready());
     QTest::qWait(20);
     EXPECT_EQ(0.0, ControlObject::get(ConfigKey(m_sGroup1, "stem_count")));
+}
+
+// Effets sur un stem : les deux sons redonnent la chanson, et chaque stem va au bon endroit.
+TEST_F(MondjMoteurTest, StemsEffetsMelange) {
+    constexpr int kFrames = 6000;
+    std::vector<float> chanson(kFrames * 2);
+    for (int i = 0; i < kFrames * 2; ++i) {
+        chanson[i] = 0.7f * std::sin(0.02f * i);
+    }
+    for (const bool envers : {false, true}) {
+        mondj::StemMixer melange;
+        melange.expect(3);
+        ASSERT_TRUE(melange.publish(fauxStems(3, chanson)));
+        for (int s = 0; s < 4; ++s) {
+            melange.setFx(s, s == mondj::kStemVocals);
+        }
+        melange.setGain(mondj::kStemBass, 0.0f);
+        std::vector<float> lu(kFrames * 2);
+        for (int i = 0; i < kFrames; ++i) {
+            const int src = envers ? kFrames - 1 - i : i;
+            lu[2 * i] = chanson[2 * src];
+            lu[2 * i + 1] = chanson[2 * src + 1];
+        }
+        std::vector<float> deux(kFrames * 4);
+        melange.processSplit(lu.data(), deux.data(), 0, kFrames, 0, kFrames, envers, 44100);
+        for (int i = 0; i < kFrames; ++i) {
+            ASSERT_NEAR(deux[4 * i], lu[2 * i] * 0.2f, 2e-4f) << i;          // voix, vers les effets
+            ASSERT_NEAR(deux[4 * i + 3], lu[2 * i + 1] * 0.5f, 2e-4f) << i; // drums ; bass coupee
+        }
+    }
+}
+
+// Dans un vrai deck, avec un vrai effet (passe-bas sur l'unite 1) : 3000 Hz = voix, 200 Hz = bass.
+TEST_F(MondjMoteurTest, StemsEffetsDansLeDeck) {
+    QTemporaryDir dossier;
+    const QString fichier = dossier.filePath(QStringLiteral("deux.wav"));
+    constexpr int kFrames = 40 * 44100;
+    const auto partie = [](int f, double hz, double force) {
+        return static_cast<float>(force * std::sin(2 * 3.14159265358979 * hz * f / 44100.0));
+    };
+    {
+        QFile wav(fichier);
+        ASSERT_TRUE(wav.open(QIODevice::WriteOnly));
+        QByteArray donnees(kFrames * 4, Qt::Uninitialized);
+        auto* const p = reinterpret_cast<qint16*>(donnees.data());
+        for (int i = 0; i < kFrames; ++i) {
+            p[2 * i] = p[2 * i + 1] = static_cast<qint16>(std::lround(32767 * (partie(i, 3000, 0.2) + partie(i, 200, 0.3))));
+        }
+        const auto u32 = [](quint32 v) { return QByteArray(reinterpret_cast<const char*>(&v), 4); };
+        wav.write("RIFF" + u32(36 + donnees.size()) + "WAVEfmt " + u32(16) + u32(0x00020001) + u32(44100) + u32(176400) + u32(0x00100004) + "data" + u32(donnees.size()) + donnees);
+    }
+    m_pEffectsManager->setup();
+    const auto pUnite = m_pEffectsManager->getStandardEffectChain(0);
+    pUnite->getEffectSlot(0)->loadEffectWithDefaults(
+            m_pEffectsManager->getBackendManager()->getManifest(QStringLiteral("org.mixxx.effects.filter"), EffectBackendType::BuiltIn));
+    const QString unite = QStringLiteral("[EffectRack1_EffectUnit1]");
+    ControlObject::set(ConfigKey(unite, "mix"), 1.0);
+    ControlObject::set(ConfigKey(unite, "group_[Channel1]_enable"), 1.0);
+    ControlObject::set(ConfigKey(QStringLiteral("[EffectRack1_EffectUnit1_Effect1]"), "enabled"), 1.0);
+    ControlObject::set(ConfigKey(QStringLiteral("[EffectRack1_EffectUnit1_Effect1]"), "parameter1"), 300.0);
+    const auto stem = [&](int s, const char* cle, double v) { ControlObject::set(ConfigKey(QStringLiteral("[Channel1_Stem%1]").arg(s), cle), v); };
+
+    struct Son {
+        double grave, voix, saut;
+    };
+    // force de 200 Hz et de 3000 Hz (canal gauche) pendant `nombre` blocs, et le plus grand ecart entre deux echantillons
+    const double rythme = ControlObject::get(ConfigKey(QStringLiteral("[App]"), "samplerate"));
+    const auto ecouter = [&](int nombre, double vitesse, double hauteur) {
+        std::vector<float> x;
+        for (int b = 0; b < nombre; ++b) {
+            blocs(1);
+            const auto bloc = m_pEngineMixer->getMainBuffer();
+            for (std::size_t i = 0; i < static_cast<std::size_t>(kProcessBufferSize); i += 2) {
+                x.push_back(bloc[i]);
+            }
+        }
+        Q_UNUSED(vitesse);
+        const auto force = [&](double hz) {
+            std::complex<double> z;
+            for (std::size_t i = 0; i < x.size(); ++i) {
+                const double hann = 0.5 - 0.5 * std::cos(2 * 3.14159265358979 * i / x.size());
+                z += hann * x[i] * std::polar(1.0, -2 * 3.14159265358979 * hz * hauteur * i / rythme);
+            }
+            return std::abs(z) * 4 / x.size();
+        };
+        double saut = 0;
+        for (std::size_t i = 1; i < x.size(); ++i) {
+            saut = std::max(saut, static_cast<double>(std::abs(x[i] - x[i - 1])));
+        }
+        return Son{force(200), force(3000), saut};
+    };
+
+    for (const double moteur : {0.0, 2.0}) { // SoundTouch, puis Rubber Band
+        for (const bool keylock : {false, true}) {
+            SCOPED_TRACE(testing::Message() << "moteur " << moteur << " keylock " << keylock);
+            ControlObject::set(ConfigKey(QStringLiteral("[App]"), "keylock_engine"), moteur);
+            ControlObject::set(ConfigKey(m_sGroup1, "keylock"), keylock);
+            ControlObject::set(ConfigKey(m_sGroup1, "rate"), 0.5);
+            ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), Track::newTemporary(fichier)));
+            const double hauteur = keylock ? 1.0 : ControlObject::get(ConfigKey(m_sGroup1, "rate_ratio"));
+            mondj::StemMixer* const pStems = m_pChannel1->getEngineBuffer()->mondjStemMixer();
+            auto pData = std::make_shared<mondj::StemData>();
+            pData->key = pStems->expected();
+            pData->frames = kFrames;
+            pData->pcm.assign(static_cast<std::size_t>(kFrames) * mondj::StemData::kChannels, 0);
+            for (int i = 0; i < kFrames; ++i) {
+                pData->pcm[i * 6 + 2] = pData->pcm[i * 6 + 3] = static_cast<std::int16_t>(std::lround(partie(i, 200, 0.3) * 16384));
+                pData->pcm[i * 6 + 4] = pData->pcm[i * 6 + 5] = static_cast<std::int16_t>(std::lround(partie(i, 3000, 0.2) * 16384));
+            }
+            ASSERT_TRUE(pStems->publish(pData));
+            m_pChannel1->mondjSetStemsState(2, false);
+            QTest::qWait(20);
+            ControlObject::set(ConfigKey(unite, "enabled"), 0.0);
+            ControlObject::set(ConfigKey(m_sGroup1, "play"), 1.0);
+            blocs(40);
+            const Son normal = ecouter(60, 0, hauteur);
+            ASSERT_GT(normal.voix, 0.02);
+
+            // effets eteints, on choisit la voix pendant que ca joue : on ne doit RIEN entendre
+            EXPECT_EQ(2, m_pChannel1->getEngineBuffer()->getChannelCount());
+            stem(4, "mondj_fx", 1);
+            const Son passage = ecouter(6, 0, hauteur);
+            EXPECT_EQ(4, m_pChannel1->getEngineBuffer()->getChannelCount());
+            EXPECT_LT(passage.saut, 1.6 * normal.saut);
+            blocs(20);
+            const Son choisi = ecouter(60, 0, hauteur);
+            EXPECT_NEAR(choisi.voix, normal.voix, 0.05 * normal.voix);
+            EXPECT_NEAR(choisi.grave, normal.grave, 0.05 * normal.grave);
+
+            // passe-bas ON : la voix part, la bass reste
+            ControlObject::set(ConfigKey(unite, "enabled"), 1.0);
+            blocs(20);
+            const Son voix = ecouter(60, 0, hauteur);
+            EXPECT_LT(voix.voix, 0.1 * normal.voix);
+            EXPECT_NEAR(voix.grave, normal.grave, 0.05 * normal.grave);
+            // seulement la bass : la voix revient intacte
+            stem(4, "mondj_fx", 0);
+            stem(2, "mondj_fx", 1);
+            blocs(20);
+            const Son bass = ecouter(60, 0, hauteur);
+            EXPECT_NEAR(bass.voix, normal.voix, 0.05 * normal.voix);
+            // aucun stem choisi : toute la chanson dans l'effet
+            stem(2, "mondj_fx", 0);
+            blocs(20);
+            const Son tout = ecouter(60, 0, hauteur);
+            EXPECT_LT(tout.voix, 0.1 * normal.voix);
+            // couper un stem marche toujours, l'autre continue
+            ControlObject::set(ConfigKey(unite, "enabled"), 0.0);
+            stem(2, "mute", 1);
+            blocs(20);
+            const Son coupe = ecouter(60, 0, hauteur);
+            EXPECT_LT(coupe.grave, 0.01 * normal.grave);
+            EXPECT_NEAR(coupe.voix, normal.voix, 0.05 * normal.voix);
+            stem(2, "mute", 0);
+            stem(4, "mondj_fx", 1);
+            // saut dans la chanson, boucle : toujours la
+            ControlObject::set(ConfigKey(m_sGroup1, "playposition"), 0.6);
+            blocs(20);
+            EXPECT_NEAR(ecouter(60, 0, hauteur).grave, normal.grave, 0.05 * normal.grave);
+            EXPECT_NEAR(ControlObject::get(ConfigKey(m_sGroup1, "playposition")), 0.6, 0.1);
+
+            ControlObject::set(ConfigKey(m_sGroup1, "play"), 0.0);
+            blocs(5);
+        }
+    }
+    // nouvelle chanson : plus rien de choisi, chemin normal
+    ASSERT_TRUE(loadTrack(m_pMixerDeck1.get(), chanson()));
+    QTest::qWait(20);
+    EXPECT_EQ(2, m_pChannel1->getEngineBuffer()->getChannelCount());
+    EXPECT_EQ(0.0, ControlObject::get(ConfigKey(QStringLiteral("[Channel1_Stem4]"), "mondj_fx")));
 }
 
 // La reserve : ecrire, relire a l'identique, fichier abime, place maximum.

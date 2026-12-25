@@ -189,6 +189,10 @@ add("mondj_jump_back")
 add("mondj_jump_forward")
         << tr("BEAT JUMP")
         << tr("Jumps ahead by this many beats.");
+add("mondj_stem_fx")
+        << tr("FX")
+        << tr("This part of the song gets BEAT FX and PAD FX.")
+        << tr("None chosen: the whole song.");
 add("mondj_stem")
         << tr("STEMS")
         << tr("Mutes this part of the song, or brings it back.")

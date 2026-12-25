@@ -123,6 +123,11 @@ class EngineBuffer : public EngineObject {
     bool getScratching() const;
     /// DDJ-1000BOX : stems de la chanson chargee (voir mondj/stemmixer.h)
     mondj::StemMixer* mondjStemMixer() const;
+    /// Fil audio : passe le deck en deux sons (effets / reste) jusqu'a la prochaine chanson, avec un fondu.
+    void mondjStartSplit(std::size_t stereoBufferSize);
+    bool mondjSplit() const {
+        return m_mondjSplit.load(std::memory_order_relaxed);
+    }
     bool isReverse() const;
     /// Returns current bpm value (not thread-safe)
     mixxx::Bpm getBpm() const;
@@ -467,6 +472,7 @@ class EngineBuffer : public EngineObject {
 
     // Object used for vinyl-style interpolation scaling of the audio
     EngineBufferScaleLinear* m_pScaleLinear;
+    std::atomic<bool> m_mondjSplit{false};
     // Objects used for pitch-indep time stretch (key lock) scaling of the audio
     EngineBufferScaleST* m_pScaleST;
 #ifdef __RUBBERBAND__

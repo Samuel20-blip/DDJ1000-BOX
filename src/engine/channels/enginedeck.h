@@ -81,6 +81,8 @@ class EngineDeck : public EngineChannel, public AudioDestination {
     }
     ChannelHandle subChannelHandle(int index) const override;
     void copySubChannel(CSAMPLE* pDest, int index, std::size_t numSamples) const override;
+    bool subChannelFx(int index) const override;
+    bool subChannelsAreSplit() const override;
 #endif
 
   signals:
@@ -123,6 +125,7 @@ class EngineDeck : public EngineChannel, public AudioDestination {
     std::unique_ptr<ControlObject> m_pMondjStemsState;
     std::vector<std::unique_ptr<ControlPotmeter>> m_stemGain;
     std::vector<std::unique_ptr<ControlPushButton>> m_stemMute;
+    std::vector<std::unique_ptr<ControlPushButton>> m_mondjStemFx; // [ChannelN_StemK],mondj_fx
     bool m_stemClonedState;
     // Number of stems prepared by processStem() for ChannelMixer in the current
     // engine callback. Reset to 0 at the beginning of process(), so that

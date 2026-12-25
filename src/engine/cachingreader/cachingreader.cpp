@@ -8,6 +8,7 @@
 #include "util/assert.h"
 #include "util/compatibility/qatomic.h"
 #include "util/counter.h"
+#include "util/defs.h"
 #include "util/logger.h"
 #include "util/sample.h"
 
@@ -99,6 +100,10 @@ CachingReader::CachingReader(const QString& group,
                 m_mondjSampleRate.store(sampleRate.toDouble());
             },
             Qt::DirectConnection);
+
+    if (group.startsWith(QStringLiteral("[Channel"))) {
+        m_mondjStereo = mixxx::SampleBuffer(MAX_BUFFER_LEN / 2);
+    }
 
     m_worker.start(QThread::HighPriority);
 }
@@ -355,6 +360,33 @@ CachingReader::ReadResult CachingReader::read(SINT startSample,
         return ReadResult::AVAILABLE; // nothing to do
     }
 
+    if (channelCount == 4 && m_mondjSplit.load(std::memory_order_relaxed)) {
+        // DDJ-1000BOX : lire la chanson stereo, puis la separer (effets / reste)
+        const SINT stereoSamples = numSamples / 2;
+        VERIFY_OR_DEBUG_ASSERT(stereoSamples <= m_mondjStereo.size()) {
+            return ReadResult::UNAVAILABLE;
+        }
+        m_mondjRaw = true;
+        const ReadResult stereoResult = read(startSample / 2,
+                stereoSamples,
+                reverse,
+                m_mondjStereo.data(),
+                mixxx::audio::ChannelCount::stereo());
+        m_mondjRaw = false;
+        if (stereoResult != ReadResult::UNAVAILABLE) {
+            const SINT frames = stereoSamples / 2;
+            m_mondjStems.processSplit(m_mondjStereo.data(),
+                    buffer,
+                    startSample / 4 - (reverse ? frames : 0),
+                    static_cast<int>(frames),
+                    m_mondjFrom,
+                    m_mondjTo,
+                    reverse,
+                    m_mondjSampleRate.load(std::memory_order_relaxed));
+        }
+        return stereoResult;
+    }
+
     // the samples are always read in forward direction
     // If reverse = true, the frames are copied in reverse order to the
     // destination buffer
@@ -545,13 +577,17 @@ CachingReader::ReadResult CachingReader::read(SINT startSample,
     if (channelCount == mixxx::audio::ChannelCount::stereo()) {
         const int frames = static_cast<int>(numSamples / 2);
         const int missing = static_cast<int>(samplesRemaining / 2);
-        m_mondjStems.process(pMondjBuffer,
-                sample / 2,
-                frames,
-                reverse ? missing : 0,
-                reverse ? frames : frames - missing,
-                reverse,
-                m_mondjSampleRate.load(std::memory_order_relaxed));
+        m_mondjFrom = reverse ? missing : 0;
+        m_mondjTo = reverse ? frames : frames - missing;
+        if (!m_mondjRaw) {
+            m_mondjStems.process(pMondjBuffer,
+                    sample / 2,
+                    frames,
+                    m_mondjFrom,
+                    m_mondjTo,
+                    reverse,
+                    m_mondjSampleRate.load(std::memory_order_relaxed));
+        }
     }
     if (samplesRemaining > 0) {
         SampleUtil::clear(buffer, samplesRemaining);

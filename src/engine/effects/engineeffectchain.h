@@ -23,6 +23,11 @@ class EngineEffect;
 /// the mix knob, and the chain enable switch.
 class EngineEffectChain final : public EffectsRequestHandler {
   public:
+    /// DDJ-1000BOX : bouton COLOR FX d'un deck (par opposition aux unites BEAT FX / PAD FX)
+    bool isQuickEffect() const {
+        return m_isQuickEffect;
+    }
+
     /// called from main thread
     EngineEffectChain(const QString& group,
             const QSet<ChannelHandleAndGroup>& registeredInputChannels,
@@ -66,6 +71,7 @@ class EngineEffectChain final : public EffectsRequestHandler {
     bool disableForInputChannel(ChannelHandle inputHandle);
 
     QString m_group;
+    const bool m_isQuickEffect;
     bool m_enableState;
     EffectChainMixMode::Type m_mixMode;
     CSAMPLE m_dMix;

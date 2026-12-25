@@ -67,7 +67,7 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
           // Two areas of kMaxEngineSamples samples: a per-sub-channel work
           // buffer for the stem mixing and the mix buffer of the headphone
           // pass (see ChannelMixer::applyEffects.. methods).
-          m_channelMixerTempBuffer(2 * kMaxEngineSamples),
+          m_channelMixerTempBuffer(3 * kMaxEngineSamples),
           m_pWorkerScheduler(make_parented<EngineWorkerScheduler>(this)),
           m_pEngineSync(std::make_unique<EngineSync>(pConfig)),
           m_pMainGain(std::make_unique<ControlAudioTaperPot>(

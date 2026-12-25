@@ -25,6 +25,7 @@ namespace {
 ///
 /// pTempBuffer receives one sub-channel at a time and pMixBuffer receives the
 /// mixed contribution. Both must hold at least bufferSize samples.
+/// DDJ-1000BOX : pTempBuffer a trois zones de kMaxEngineSamples (la 3e : stems avec effets).
 void mixSubChannel(EngineMixer::ChannelInfo* pChannelInfo,
         CSAMPLE* pMixBuffer,
         CSAMPLE* pTempBuffer,
@@ -40,12 +41,20 @@ void mixSubChannel(EngineMixer::ChannelInfo* pChannelInfo,
     const int subChannelCount = pChannel->subChannelCount();
     DEBUG_ASSERT(subChannelCount > 0);
 
+    // DDJ-1000BOX : effets sur un stem. Les stems choisis passent seuls dans BEAT FX et PAD FX,
+    // le reste les rejoint apres. Tous choisis (ou aucun) : comme avant.
+    CSAMPLE* const pFxBuffer = pTempBuffer + 2 * kMaxEngineSamples;
+    bool someDry = pChannel->subChannelsAreSplit();
+    for (int i = 0; i < subChannelCount; ++i) {
+        someDry = someDry || !pChannel->subChannelFx(i);
+    }
+    SampleUtil::clear(pFxBuffer, bufferSize);
     SampleUtil::clear(pMixBuffer, bufferSize);
     for (int i = 0; i < subChannelCount; ++i) {
         pChannel->copySubChannel(pTempBuffer, i, bufferSize);
         // Apply the gain first, so that the effects below run post-fader.
         SampleUtil::applyRampingGain(pTempBuffer, oldGain, newGain, bufferSize);
-        if (pEngineEffectsManager) {
+        if (pEngineEffectsManager && !pChannel->subChannelsAreSplit()) {
             pEngineEffectsManager->processPostFaderInPlace(
                     pChannel->subChannelHandle(i),
                     outputHandle,
@@ -57,7 +66,22 @@ void mixSubChannel(EngineMixer::ChannelInfo* pChannelInfo,
                     CSAMPLE_GAIN_ONE,
                     fadeout);
         }
-        SampleUtil::add(pMixBuffer, pTempBuffer, bufferSize);
+        SampleUtil::add(someDry && pChannel->subChannelFx(i) ? pFxBuffer : pMixBuffer, pTempBuffer, bufferSize);
+    }
+    if (someDry) {
+        if (pEngineEffectsManager) {
+            pEngineEffectsManager->processPostFaderInPlace(pChannelInfo->m_handle,
+                    outputHandle,
+                    pFxBuffer,
+                    bufferSize,
+                    sampleRate,
+                    pChannelInfo->m_features,
+                    CSAMPLE_GAIN_ONE,
+                    CSAMPLE_GAIN_ONE,
+                    fadeout,
+                    EngineEffectsManager::Chains::Units);
+        }
+        SampleUtil::add(pMixBuffer, pFxBuffer, bufferSize);
     }
     if (pEngineEffectsManager) {
         // The equalizer is normally applied in EngineDeck before mixing.
@@ -78,7 +102,8 @@ void mixSubChannel(EngineMixer::ChannelInfo* pChannelInfo,
                 pChannelInfo->m_features,
                 CSAMPLE_GAIN_ONE,
                 CSAMPLE_GAIN_ONE,
-                fadeout);
+                fadeout,
+                someDry ? EngineEffectsManager::Chains::Quick : EngineEffectsManager::Chains::All);
     }
 }
 

@@ -29,5 +29,10 @@ P.padActions[M](1,1,3,127);P.padActions[M](1,1,3,0);ok(mute()==='0000','appui tr
 engine.setValue(G,'mondj_stems_etat',2);engine.setValue(G,'stem_count',4);sent=[];avance(3000);
 const n=sent.filter(x=>x[0]===P.padStatus(1,false)&&x[1]===M*16).length;ok(n<=1&&pads().every(x=>x!==P.color.off),'prets : allumes, ne clignotent plus ('+n+')');
 P.padActions[M](1,1,3,127);P.padActions[M](1,1,3,0);ok(mute()==='0001','pad 4 = INSTRUMENTAL');P.padActions[M](1,1,3,127);ok(mute()==='0000','   et retour');
-P.padActions[M](1,1,7,127);P.padActions[M](1,1,7,0);ok(mute()==='1110','pad 8 = ACAPELLA');P.padActions[M](1,1,7,127);ok(mute()==='0000','   et retour');
-ctl['[Skin]mondj_pad_mode_1']=0;P.padActions[M](1,1,7,127);ok(mute()==='1110','TRIGGER : tenu');P.padActions[M](1,1,7,0);ok(mute()==='0000','   relache');
+const ap=(p,sh)=>{P.padActions[M](1,1,p,127,sh);P.padActions[M](1,1,p,0,sh)},fx=()=>[1,2,3,4].map(s=>ctl[st(s)+'mondj_fx']||0).join('');
+ap(3,true);ok(mute()==='1110','SHIFT + pad 4 = ACAPELLA');ap(3,true);ok(mute()==='0000','   et retour');
+ap(7);ok(fx()==='0001'&&mute()==='0000','pad 8 : la voix recoit les effets');
+sent=[];avance(3000);const cl=n=>new Set(sent.filter(x=>x[0]===P.padStatus(1,false)&&x[1]===M*16+n).map(x=>x[2])).size;ok(cl(7)===2&&cl(6)<=1&&cl(3)<=1,'   le pad 8 clignote, pas les autres');
+ap(4);ok(fx()==='1001','plusieurs stems choisis');ap(4);ap(7);ok(fx()==='0000','   tout enleve');
+ctl['[Skin]mondj_pad_mode_1']=0;P.padActions[M](1,1,3,127,true);ok(mute()==='1110','TRIGGER : SHIFT + pad 4 tenu');P.padActions[M](1,1,3,0,false);ok(mute()==='0000','   relache (SHIFT deja lache)');
+ap(7);ok(fx()==='0001','TRIGGER : le choix des effets reste allume');

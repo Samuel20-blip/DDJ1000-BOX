@@ -13,6 +13,7 @@
 #include "preferences/usersettings.h"
 #include "track/track_decl.h"
 #include "util/fifo.h"
+#include "util/samplebuffer.h"
 #include "util/types.h"
 
 // A Hint is an indication to the CachingReader that a certain section of a
@@ -129,6 +130,11 @@ class CachingReader : public QObject {
         return &m_mondjStems;
     }
 
+    /// Lire en deux sons (4 canaux : effets / reste) une chanson stereo. Voir EngineBuffer::mondjSplit.
+    void mondjSetSplit(bool split) {
+        m_mondjSplit.store(split);
+    }
+
     void setScheduler(EngineWorkerScheduler* pScheduler) {
         m_worker.setScheduler(pScheduler);
     }
@@ -206,6 +212,12 @@ class CachingReader : public QObject {
 
     mondj::StemMixer m_mondjStems;
     std::atomic<double> m_mondjSampleRate{44100.0};
+    std::atomic<bool> m_mondjSplit{false};
+    // fil audio seulement
+    bool m_mondjRaw = false; // lecture interne : garder l'original, noter la partie lue
+    int m_mondjFrom = 0;
+    int m_mondjTo = 0;
+    mixxx::SampleBuffer m_mondjStereo;
 
     CachingReaderWorker m_worker;
 };

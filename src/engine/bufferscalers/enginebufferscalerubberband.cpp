@@ -146,9 +146,9 @@ void EngineBufferScaleRubberBand::prepareSpare(mixxx::audio::ChannelCount channe
 
 void EngineBufferScaleRubberBand::prepareStemSpare() {
     m_prepareStems = true;
-    prepareSpare(m_activeChannels == static_cast<int>(mixxx::audio::ChannelCount::stem())
-                    ? mixxx::audio::ChannelCount::stereo()
-                    : mixxx::audio::ChannelCount::stem());
+    // (25 dec.) la rechange sert aux effets sur les stems (4 canaux), pas aux fichiers .stem.mp4 (8)
+    const auto split = mixxx::audio::ChannelCount(4);
+    prepareSpare(m_activeChannels == static_cast<int>(split) ? mixxx::audio::ChannelCount::stereo() : split);
 }
 
 void EngineBufferScaleRubberBand::onSignalChanged() {
@@ -271,9 +271,10 @@ SINT EngineBufferScaleRubberBand::retrieveAndDeinterleave(
         //
         // Because of the unanticipated number of buffer and channel, we cannot
         // use any SampleUtil in this case
-        for (SINT frameIdx = 0; frameIdx < frames; ++frameIdx) {
+        // DDJ-1000BOX : seulement les images recues, apres le remplissage a jeter
+        for (SINT frameIdx = 0; frameIdx < received_frames; ++frameIdx) {
             for (int channel = 0; channel < chCount; channel++) {
-                pBuffer[frameIdx * chCount + channel] = m_buffers[channel].data()[frameIdx];
+                pBuffer[frameIdx * chCount + channel] = m_buffers[channel].data(frame_offset)[frameIdx];
             }
         }
     } break;

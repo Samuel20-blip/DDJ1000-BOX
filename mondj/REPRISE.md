@@ -461,3 +461,10 @@ le roll Pad 1/2 boucle bien à 230,8 ms et revient à la bonne place. Causes tro
 - 25 dec. 13 h 34, PADS STEMS, REPARTITION APPROUVEE (pas codee, attendre son go) : haut = couper / remettre un stem ; SHIFT + haut = garder ce stem seul (remplace la rangee du bas) ; bas = choisir le ou les stems qui recoivent BEAT FX et PAD FX (le pad clignote ; aucun choisi = toute la chanson ; efface au chargement).
   * Technique : le deck doit sortir deux sons (stems choisis / le reste) jusqu'aux effets : chemin multi-canaux d'EngineBuffer + ChannelMixer (effets par stem, apres le fader : la queue d'echo continue si on coupe la voix). Mesurer le processeur avec KEY LOCK. BEAT FX : selecteur sur le canal du deck, pas MASTER. Voyant dans la skin : image d'abord.
   * Ordre a confirmer : compiler l'etape A d'abord (conseille) ou ajouter les effets avant.
+- 25 dec. 13 h 36, SON GO : version poussee (8d3201c, run 51830270058). Et GO pour coder les effets sur les stems pendant ce temps, SANS compiler.
+  * CODE, commit local seulement : `[ChannelN_StemK],mondj_fx` ; StemMixer::processSplit (effets / reste) ; EngineBuffer::mondjStartSplit (passe en 4 canaux au premier choix, avec fondu, jusqu'a la prochaine chanson) ; ChannelMixer : unites BEAT FX / PAD FX sur les stems choisis, COLOR FX et EQ sur tout. Rechange Rubber Band preparee pour 4 canaux (plus pour les .stem.mp4 a 8).
+  * Mapping : SHIFT + haut = stem seul ; bas = choix pour les effets (toujours en bascule, meme en TRIGGER).
+  * Tests : StemsEffetsMelange, StemsEffetsDansLeDeck (SoundTouch et Rubber Band, avec et sans KEY LOCK, saut, coupure).
+  * Skin : petit voyant / bouton FX sous chaque potard, PAS APPLIQUE, image envoyee (mondj/propositions/voyant-fx-stems.patch), attendre son OK.
+  * PAD FX qui bougent la musique (roll, brake, backspin...) et ECHO OUT (arrete le deck) : toute la chanson, comme avant.
+  * Sur son PC, le mapping du dossier utilisateur (v116) passe avant celui du msi : pour voir les pads clignoter avec la version 8d3201c, copier SON mapping (outputs/Mon-DDJ-1000-Vocal.js), avec sa permission. Le mapping des effets ne va qu'avec la compilation suivante.

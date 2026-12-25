@@ -119,7 +119,8 @@ void EngineEffectsManager::processPostFaderInPlace(
         const GroupFeatureState& groupFeatures,
         CSAMPLE_GAIN oldGain,
         CSAMPLE_GAIN newGain,
-        bool fadeout) {
+        bool fadeout,
+        Chains which) {
     processInner(SignalProcessingStage::Postfader,
             inputHandle,
             outputHandle,
@@ -130,7 +131,8 @@ void EngineEffectsManager::processPostFaderInPlace(
             groupFeatures,
             oldGain,
             newGain,
-            fadeout);
+            fadeout,
+            which);
 }
 
 void EngineEffectsManager::processPostFaderAndMix(
@@ -168,7 +170,8 @@ void EngineEffectsManager::processInner(
         const GroupFeatureState& groupFeatures,
         CSAMPLE_GAIN oldGain,
         CSAMPLE_GAIN newGain,
-        bool fadeout) {
+        bool fadeout,
+        Chains which) {
     const QList<EngineEffectChain*>& chains = m_chainsByStage.value(stage);
 
     if (pIn == pOut) {
@@ -176,7 +179,7 @@ void EngineEffectsManager::processInner(
         // modifying the original input buffer
         SampleUtil::applyRampingGain(pIn, oldGain, newGain, numSamples);
         for (EngineEffectChain* pChain : chains) {
-            if (pChain) {
+            if (pChain && (which == Chains::All || pChain->isQuickEffect() == (which == Chains::Quick))) {
                 if (pChain->process(inputHandle,
                             outputHandle,
                             pIn,

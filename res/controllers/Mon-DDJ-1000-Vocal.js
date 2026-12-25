@@ -1051,16 +1051,24 @@
         if (pad < 4) {
             return engine.getValue(stemGroupe(deck, s), "mute") ? c.off : STEM_COULEUR[s - 1];
         }
-        var seuls = stemsAudibles(deck);
-        return (seuls.length === 1 && seuls[0] === s) ? c.white : STEM_COULEUR[s - 1];
+        // en bas : clignote = ce stem recoit les effets
+        return engine.getValue(stemGroupe(deck, s), "mondj_fx") ? P.blinkColor(STEM_COULEUR[s - 1], c.off) : STEM_COULEUR[s - 1];
     };
 
-    P.padActions[P.mode.sampler] = function(deck, page, pad, value) {
+    // (25 dec.) haut : couper / remettre ; SHIFT + haut : ce stem seul ; bas : ce stem recoit BEAT FX et PAD FX
+    P.padActions[P.mode.sampler] = function(deck, page, pad, value, shifted) {
         if (!value || !aDesStems(deck)) {
             return;
         }
         var s = (pad % 4) + 1;
-        if (pad < 4) {
+        if (pad >= 4) {
+            P.toggle(stemGroupe(deck, s), "mondj_fx");
+            console.log("[MonDJ] effets sur les stems, deck " + deck + " : " + (["DRUMS", "BASS", "OTHER", "VOCALS"].filter(function(nom, i) {
+                return engine.getValue(stemGroupe(deck, i + 1), "mondj_fx");
+            }).join(" + ") || "toute la chanson"));
+            return;
+        }
+        if (!shifted) {
             P.toggle(stemGroupe(deck, s), "mute");
             return;
         }
@@ -2209,6 +2217,9 @@
                 P.renderMode(deck, P.mode.sampler);
             });
             for (var s = 1; s <= 4; s++) {
+                P.listen(stemGroupe(deck, s), "mondj_fx", function() {
+                    P.renderMode(deck, P.mode.sampler);
+                });
                 P.listen(stemGroupe(deck, s), "mute", function() {
                     P.renderMode(deck, P.mode.sampler);
                 });
@@ -2651,7 +2662,7 @@
     // STEMS en TRIGGER : le pad agit tant qu'on le tient, puis on remet les stems comme avant
     var stemsDeBase = P.padActions[P.mode.sampler];
     P.padActions[P.mode.sampler] = function(deck, page, pad, value, shifted) {
-        if (modeToggle(deck)) {
+        if (modeToggle(deck) || pad >= 4) {          // le choix pour les effets reste toujours allume
             return stemsDeBase(deck, page, pad, value, shifted);
         }
         if (value) {

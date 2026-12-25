@@ -95,6 +95,14 @@ class EngineChannel : public EngineObject {
     // Only called if subChannelCount() returns a value greater than index.
     virtual void copySubChannel(CSAMPLE*, int, std::size_t) const {
     }
+    /// DDJ-1000BOX : les effets (BEAT FX, PAD FX) touchent ce sous-canal.
+    virtual bool subChannelFx(int) const {
+        return true;
+    }
+    /// Sous-canaux faits par le logiciel (effets / reste) : sans effets propres a un stem.
+    virtual bool subChannelsAreSplit() const {
+        return false;
+    }
 
   protected:
     const ChannelHandleAndGroup m_group;

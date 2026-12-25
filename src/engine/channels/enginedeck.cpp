@@ -1,6 +1,7 @@
 #include "engine/channels/enginedeck.h"
 
 #include <QStringView>
+#include <algorithm>
 
 #include "control/controlpushbutton.h"
 #include "effects/effectsmanager.h"
@@ -84,6 +85,11 @@ EngineDeck::EngineDeck(
                 ConfigKey(getGroupForStem(getGroup(), stemIdx), QStringLiteral("mute")));
         pMuteButton->setButtonMode(mixxx::control::ButtonMode::PowerWindow);
         m_stemMute.push_back(std::move(pMuteButton));
+        // DDJ-1000BOX : ce stem recoit les effets. Aucun choisi : toute la chanson.
+        auto pFxButton = std::make_unique<ControlPushButton>(
+                ConfigKey(getGroupForStem(getGroup(), stemIdx), QStringLiteral("mondj_fx")));
+        pFxButton->setButtonMode(mixxx::control::ButtonMode::Toggle);
+        m_mondjStemFx.push_back(std::move(pFxButton));
     }
 #endif
 }
@@ -103,6 +109,9 @@ void EngineDeck::slotTrackLoaded(TrackPointer pNewTrack,
         }
     }
     m_stemClonedState = false;
+    for (const auto& pFx : m_mondjStemFx) {
+        pFx->set(0.0);
+    }
     if (pNewTrack) {
         int stemCount = pNewTrack->getStemInfo().size();
         if (stemCount == 0 && m_pBuffer->mondjStemMixer()->ready()) {
@@ -162,8 +171,10 @@ void EngineDeck::addStemHandle(const ChannelHandleAndGroup& stemHandleGroup) {
 void EngineDeck::processStem(CSAMPLE* pOut, const std::size_t bufferSize) {
     mixxx::audio::ChannelCount chCount = m_pBuffer->getChannelCount();
     unsigned int stemCount = chCount / mixxx::kEngineChannelOutputCount;
-    VERIFY_OR_DEBUG_ASSERT(stemCount <= m_stems.size() &&
-            stemCount <= m_stemMute.size() && stemCount <= m_stemGain.size()) {
+    // DDJ-1000BOX : deux sons faits par le logiciel (effets / reste), volumes deja appliques par StemMixer
+    const bool split = m_pBuffer->mondjSplit();
+    VERIFY_OR_DEBUG_ASSERT(split || (stemCount <= m_stems.size() &&
+            stemCount <= m_stemMute.size() && stemCount <= m_stemGain.size())) {
         // Cannot mix the stems without their controls, output silence.
         m_activeStemCount = 0;
         SampleUtil::clear(pOut, bufferSize);
@@ -194,7 +205,7 @@ void EngineDeck::processStem(CSAMPLE* pOut, const std::size_t bufferSize) {
     // effects assigned to a stem) once the deck's volume, crossfader and
     // orientation gains have been applied as well. This keeps the effect tails
     // audible when the deck is faded out or paused (post-fader, issue #16718).
-    for (unsigned int stemIdx = 0; stemIdx < stemCount; stemIdx++) {
+    for (unsigned int stemIdx = 0; stemIdx < stemCount && !split; stemIdx++) {
         int chOffset = stemIdx * mixxx::audio::ChannelCount::stereo();
         float stemGain = m_stemMute[stemIdx]->toBool()
                 ? 0.0f
@@ -251,6 +262,19 @@ void EngineDeck::cloneStemState(const EngineDeck* deckToClone) {
     m_stemClonedState = true;
 }
 
+bool EngineDeck::subChannelsAreSplit() const {
+    return m_pBuffer->mondjSplit();
+}
+
+bool EngineDeck::subChannelFx(int index) const {
+    if (m_pBuffer->mondjSplit()) {
+        return index == 0;
+    }
+    // vrai fichier .stem.mp4
+    return std::none_of(m_mondjStemFx.begin(), m_mondjStemFx.end(), [](const auto& p) { return p->toBool(); }) ||
+            m_mondjStemFx[index]->toBool();
+}
+
 ChannelHandle EngineDeck::subChannelHandle(int index) const {
     VERIFY_OR_DEBUG_ASSERT(index >= 0 && index < static_cast<int>(m_stems.size())) {
         return m_group.handle();
@@ -297,15 +321,20 @@ void EngineDeck::process(CSAMPLE* pOut, const std::size_t bufferSize) {
         }
 
 #ifdef __STEM__
+        if (m_stemGain.size() == mondj::kStemCount) {
+            mondj::StemMixer* const pStems = m_pBuffer->mondjStemMixer();
+            const bool anyFx = std::any_of(m_mondjStemFx.begin(), m_mondjStemFx.end(), [](const auto& p) { return p->toBool(); });
+            for (int i = 0; i < mondj::kStemCount; ++i) {
+                pStems->setGain(i, m_stemMute[i]->toBool() ? 0.0f : static_cast<float>(m_stemGain[i]->get()));
+                pStems->setFx(i, !anyFx || m_mondjStemFx[i]->toBool());
+            }
+            if (anyFx && !m_pBuffer->mondjSplit() && pStems->ready()) {
+                m_pBuffer->mondjStartSplit(bufferSize);
+            }
+        }
         // Process the raw audio
         if (m_pBuffer->getChannelCount() <= mixxx::kEngineChannelOutputCount) {
             // Process a single mono or stereo channel
-            if (m_stemGain.size() == mondj::kStemCount) {
-                mondj::StemMixer* const pStems = m_pBuffer->mondjStemMixer();
-                for (int i = 0; i < mondj::kStemCount; ++i) {
-                    pStems->setGain(i, m_stemMute[i]->toBool() ? 0.0f : static_cast<float>(m_stemGain[i]->get()));
-                }
-            }
             m_pBuffer->process(pOut, bufferSize);
             m_pPregain->setSpeedAndScratching(
                     m_pBuffer->getSpeed(), m_pBuffer->getScratching());

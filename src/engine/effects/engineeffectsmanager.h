@@ -26,6 +26,13 @@ class EngineEffectsManager final : public EffectsRequestHandler {
 
     void onCallbackStart();
 
+    /// DDJ-1000BOX : effets sur un stem. Quelles chaines appliquer apres le fader.
+    enum class Chains {
+        All,
+        Units, // BEAT FX, PAD FX
+        Quick, // COLOR FX
+    };
+
     /// Process the prefader EngineEffectChains on the pInOut buffer, modifying
     /// the contents of the input buffer.
     void processPreFaderInPlace(
@@ -46,7 +53,8 @@ class EngineEffectsManager final : public EffectsRequestHandler {
             const GroupFeatureState& groupFeatures,
             CSAMPLE_GAIN oldGain = CSAMPLE_GAIN_ONE,
             CSAMPLE_GAIN newGain = CSAMPLE_GAIN_ONE,
-            bool fadeout = false);
+            bool fadeout = false,
+            Chains which = Chains::All);
 
     /// Process the postfader EngineEffectChains, leaving the pIn buffer unmodified
     /// and mixing the output into the pOut buffer. Using EngineEffectsManager's
@@ -94,7 +102,8 @@ class EngineEffectsManager final : public EffectsRequestHandler {
             const GroupFeatureState& groupFeatures,
             CSAMPLE_GAIN oldGain = CSAMPLE_GAIN_ONE,
             CSAMPLE_GAIN newGain = CSAMPLE_GAIN_ONE,
-            bool fadeout = false);
+            bool fadeout = false,
+            Chains which = Chains::All);
 
     EffectsResponsePipe m_responsePipe;
     QHash<SignalProcessingStage, QList<EngineEffectChain*>> m_chainsByStage;

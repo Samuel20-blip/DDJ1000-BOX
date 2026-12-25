@@ -13440,6 +13440,18 @@ du signal d&apos;entrée, des temps de relâchement courts peuvent introduire un
         <translation>Avance de ce nombre de temps.</translation>
     </message>
     <message>
+        <source>FX</source>
+        <translation>FX</translation>
+    </message>
+    <message>
+        <source>This part of the song gets BEAT FX and PAD FX.</source>
+        <translation>Cette partie de la chanson reçoit BEAT FX et PAD FX.</translation>
+    </message>
+    <message>
+        <source>None chosen: the whole song.</source>
+        <translation>Aucune choisie : toute la chanson.</translation>
+    </message>
+    <message>
         <source>STEMS</source>
         <translation>STEMS</translation>
     </message>
