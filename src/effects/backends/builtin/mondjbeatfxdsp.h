@@ -178,6 +178,7 @@ class BeatFx {
         m_jetLpCoef = 1.0 - std::exp(-2.0 * kPi * 6500.0 / sampleRate);
         m_tapCoef = 1.0 - std::exp(-1.0 / (0.03 * sampleRate));
         m_echoInDecay = std::exp(-1.0 / (8.0 * sampleRate));
+        m_spiralInDecay = std::exp(-1.0 / (0.07 * sampleRate));
         m_echoLoopDecay = std::exp(-1.0 / (0.15 * sampleRate));
         m_echoDown = 1.0 - std::exp(-1.0 / (0.002 * sampleRate));
         m_echoUp = 1.0 - std::exp(-1.0 / (0.15 * sampleRate));
@@ -357,6 +358,8 @@ class BeatFx {
     double m_jetMusic = 0.4, m_jetSweep = 3.0; // dosage du jet : musique, souffle (version B, choisie le 24 dec. 0 h 19)
     double m_mtCut = -10.0; // MT DELAY : baisse des mids et des aigus (dB)
     double m_biteGain = 0.8, m_biteFade = 1.2; // SPIRAL : force et fondu de la premiere repetition
+    double m_biteBeats = 1.0;   // SPIRAL : nombre de repetitions nettes
+    double m_spiralLong = 0.4;  // SPIRAL : duree de la queue (0 = comme avant)
     double m_spinOct = 3.0, m_spinCut = -9.0; // SPIRAL : octaves au-dessus de 130 Hz, coupe des mids (dB)
 
     // vitesse du deck (1 = normale, 0 = arrete), pour le bruit de vinyle
@@ -570,6 +573,13 @@ class BeatFx {
         double dry = 1.0, send = 1.0;
         double fb = 0.45 + 0.30 * L;
         const double wet = 1.6 * std::pow(L, 1.6);
+        // (24 dec. 19 h 26 : « il disparait trop vite ») : quand la musique se tait (fader ferme ou
+        // OFF), la boucle perd moins a chaque tour. Pendant que la musique joue, rien ne change.
+        const double lin = std::max(std::abs(xl), std::abs(xr));
+        m_spiralIn = lin > m_spiralIn ? lin : m_spiralIn * m_spiralInDecay;
+        const double quiet = m_spiralIn < 0.01 ? 1.0 : 0.0;
+        m_spiralQuiet += (quiet - m_spiralQuiet) * (quiet > 0.5 ? m_spiralCoef * 2.0 : m_spiralCoef * 20.0);
+        fb += m_spiralLong * (1.0 - fb) * m_spiralQuiet;
         const double memory = captureFirstBeat(d, dry, send, fb);
         // les diffuseurs retardent le son : on lit un peu plus tot pour rester sur le temps
         const double early = std::max(1.0, d - std::min(0.25 * d, 0.016 * m_sr));
@@ -639,7 +649,7 @@ class BeatFx {
         if (!m_biteDone && m_since > d) {
             if (m_biteStart < 0.0) {
                 m_biteStart = m_since;
-                m_biteLen = d;
+                m_biteLen = d * m_biteBeats;
                 m_biteLow[0] = m_biteLow[1] = 0.0;
             }
             const double t = (m_since - m_biteStart) / m_biteLen; // 0 a 1 pendant ce beat
@@ -968,6 +978,7 @@ class BeatFx {
     double m_jetBand[2] = {};
     std::uint32_t m_jetSeed = 0x1234567;
     double m_spiralDelay = -1.0;
+    double m_spiralInDecay = 1.0, m_spiralIn = 0.0, m_spiralQuiet = 0.0; // SPIRAL : la musique s'est tue ?
     double m_biteStart = -1.0, m_biteLen = 1.0; // SPIRAL : premiere repetition nette
     double m_biteLow[2] = {};
     bool m_biteDone = true;
