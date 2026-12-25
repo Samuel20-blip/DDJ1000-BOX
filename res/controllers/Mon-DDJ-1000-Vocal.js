@@ -350,11 +350,17 @@
             engine.setValue(P.beatFxUnit, "enabled", 1);       // tourne meme eteint (memoire)
         }
     }
+    // MT DELAY (25 dec. : « trop fort trop vite, et de 80 a 100 % la musique s'eteint ») : l'effet
+    // etait plein a 50 % du knob et muet a 100 %. Version B choisie a l'oreille : il monte
+    // doucement et garde de l'intensite jusqu'au bout. Les autres effets recoivent le knob tel quel.
+    function niveauMoteur() {
+        return modeMondj() === 2 ? 0.7 * Math.pow(niveauBfx, 1.5) : niveauBfx;
+    }
     function mondjReglages() {
         if (!estMondj()) { return; }
         engine.setValue(SLOT_BFX, "parameter1", modeMondj());
         engine.setValue(SLOT_BFX, "parameter2", P.beatValue());
-        engine.setValue(SLOT_BFX, "parameter3", niveauBfx);
+        engine.setValue(SLOT_BFX, "parameter3", niveauMoteur());
         engine.setValue(SLOT_BFX, "parameter4", Math.max(40, Math.min(250, bpmCible())));
     }
     var bfxOnDeBase = P.setBeatFx;
@@ -497,7 +503,7 @@
         }
         if (P.beatFx.position !== null && estMondj()) {
             P.beatFx.levelMoved = true;
-            engine.setValue(SLOT_BFX, "parameter3", niveau);
+            engine.setValue(SLOT_BFX, "parameter3", niveauMoteur());
             return;
         }
         // (la valeur haute resolution est deja lue : on fait ici ce que fait la base)
